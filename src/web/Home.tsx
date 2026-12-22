@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useLocation } from 'wouter';
 import type { Shot } from '../inspect/crawl.ts';
 import { post, useApi } from './api.ts';
-import { fmtMs, fmtTime, Problem, Shell, Ticks, useTitle } from './ui.tsx';
+import { fmtMs, fmtTime, Problem, Shell, Ticks, useTitle, Scroll } from './ui.tsx';
 
 export interface StoreRow { host: string; name: string; demo: boolean; shot: Shot | null; runs: { id: string; started: number; findings: number; top: number; lcpMs: number | null }[] }
 export interface DemoRow { key: string; host: string; name: string; brief: string; tagline: string; port: number; hero: string; repairs: string[]; installed: { section: string; slot: string }[] }
@@ -87,8 +87,8 @@ export default function Home() {
       {others.length > 0 && (
         <section aria-labelledby="past-h">
           <h2 id="past-h">Shops you have inspected</h2>
-          <div className="scroll"><table className="list"><thead><tr><th>Shop</th><th className="n">Inspections</th><th className="n">Findings</th><th className="n">Main picture, product page</th><th>Last looked at</th></tr></thead>
-            <tbody>{others.map((s) => <tr key={s.host}><td><Link href={`/i/${s.runs[0].id}`}>{s.name}</Link><small>{s.host}</small></td><td className="n">{s.runs.length}</td><td className="n">{s.runs[0].findings}</td><td className="n">{s.runs[0].lcpMs ? fmtMs(s.runs[0].lcpMs) : 'Not measured'}</td><td>{fmtTime(s.runs[0].started)}</td></tr>)}</tbody></table></div>
+          <Scroll><table className="list"><thead><tr><th>Shop</th><th className="n">Inspections</th><th className="n">Findings</th><th className="n">Main picture, product page</th><th>Last looked at</th></tr></thead>
+            <tbody>{others.map((s) => <tr key={s.host}><td><Link href={`/i/${s.runs[0].id}`}>{s.name}</Link><small>{s.host}</small></td><td className="n">{s.runs.length}</td><td className="n">{s.runs[0].findings}</td><td className="n">{s.runs[0].lcpMs ? fmtMs(s.runs[0].lcpMs) : 'Not measured'}</td><td>{fmtTime(s.runs[0].started)}</td></tr>)}</tbody></table></Scroll>
         </section>
       )}
     </Shell>

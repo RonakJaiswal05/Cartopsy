@@ -14,7 +14,7 @@
     "start": "NODE_ENV=production tsx src/server/index.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "e2e": "playwright test",
+    "e2e": "node e2e/clean.js && playwright test --trace off",
     "check:theme": "tsx scripts/theme-check.ts",
     "build:images": "tsx scripts/build-demo-images.ts",
     "build:artifact": "vite build --config vite.artifact.config.ts",
@@ -30,7 +30,6 @@
     "@hono/node-server": "^2.1.13",
     "@vitejs/plugin-react": "^6.3.1",
     "cheerio": "^1.2.0",
-    "css-tree": "^3.2.1",
     "domhandler": "^5.0.3",
     "fflate": "^0.8.4",
     "hono": "^5.0.4",
@@ -45,15 +44,16 @@
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
     "@playwright/test": "^1.63.0",
-    "@shopify/theme-check-common": "^4.2.0",
-    "@shopify/theme-check-docs-updater": "^4.2.0",
     "@shopify/theme-check-node": "^4.2.0",
-    "@types/css-tree": "^3.2.0",
     "@types/node": "^22.20.8",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "fast-check": "^5.0.1",
     "typescript": "^7.1.2",
     "vitest": "^5.1.2"
+  },
+  "overrides": {
+    "parse5": "8.1.1",
+    "css-what": "8.1.0"
   }
 }

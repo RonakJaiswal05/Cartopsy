@@ -9,6 +9,20 @@ export const pct = (n: number, d = 1) => `${(n * 100).toFixed(d)}%`;
 export const num = (n: number) => Math.round(n).toLocaleString('en-GB');
 export const pageName = { home: 'Home page', collection: 'Collection page', product: 'Product page', cart: 'Cart' } as const;
 
+/** A wide table on a narrow screen. It takes keyboard focus only while there is something to scroll to. */
+export function Scroll({ children }: { children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [wide, setWide] = useState(false);
+  useEffect(() => {
+    const el = ref.current!, look = () => setWide(el.scrollWidth > el.clientWidth + 1);
+    const watch = new ResizeObserver(look);
+    watch.observe(el);
+    if (el.firstElementChild) watch.observe(el.firstElementChild);
+    return () => watch.disconnect();
+  }, []);
+  return <div className="scroll" ref={ref} {...(wide ? { tabIndex: 0, role: 'group', 'aria-label': 'Table, scrolls sideways' } : {})}>{children}</div>;
+}
+
 export function Shell({ children, wide }: { children: ReactNode; wide?: boolean }) {
   const [path] = useLocation();
   const item = (href: string, text: string, match: RegExp) => <Link href={href} aria-current={match.test(path) ? 'page' : undefined}>{text}</Link>;

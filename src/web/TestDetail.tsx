@@ -4,7 +4,7 @@ import type { Verdict } from '../stats/index.ts';
 import { api, post, useApi } from './api.ts';
 import { DifferenceChart, Key, LiftChart, type Day } from './charts.tsx';
 import { verdictWord, type Experiment } from './Tests.tsx';
-import { fmtDate, NumberBox, num, pct, Problem, Shell, useTitle, Waiting } from './ui.tsx';
+import { fmtDate, NumberBox, num, pct, Problem, Shell, useTitle, Waiting, Scroll } from './ui.tsx';
 
 interface Results { verdict: Verdict; ratio: { p: number; ok: boolean }; seq: { diff: number; low: number; high: number; decided: boolean }; progress: number; fullWeek: boolean; elapsed: number; plannedPerArm: number; a: { n: number; x: number }; b: { n: number; x: number }; history: Day[]; posterior: { chanceB: number; low: number; median: number; high: number; expectedLoss: number; lo: number; hi: number; bins: number[] } }
 interface Data { experiment: Experiment; results: Results }
@@ -36,15 +36,15 @@ export default function TestDetail({ id }: { id: string }) {
 
       {!empty && <>
         <section><h2>The counts</h2>
-          <div className="scroll"><table className="list"><thead><tr><th>Variant</th><th className="n">Visitors</th><th className="n">{goal[0].toUpperCase() + goal.slice(1)}</th><th className="n">Share</th></tr></thead><tbody>
+          <Scroll><table className="list"><thead><tr><th>Variant</th><th className="n">Visitors</th><th className="n">{goal[0].toUpperCase() + goal.slice(1)}</th><th className="n">Share</th></tr></thead><tbody>
             <tr><td><i className="swatch a" />A</td><td className="n">{num(r.a.n)}</td><td className="n">{num(r.a.x)}</td><td className="n">{rate(r.a)}</td></tr>
-            <tr><td><i className="swatch b" />B</td><td className="n">{num(r.b.n)}</td><td className="n">{num(r.b.x)}</td><td className="n">{rate(r.b)}</td></tr></tbody></table></div>
+            <tr><td><i className="swatch b" />B</td><td className="n">{num(r.b.n)}</td><td className="n">{num(r.b.x)}</td><td className="n">{rate(r.b)}</td></tr></tbody></table></Scroll>
           <p className={r.ratio.ok ? 'note' : 'problem'}>{r.ratio.ok ? `The split is what it should be (${pct(1 - e.share_b, 0)} to ${pct(e.share_b, 0)}).` : `The split is wrong. With ${pct(e.share_b, 0)} meant for B, counts this uneven would happen by chance about once in ${num(Math.min(1e9, 1 / Math.max(r.ratio.p, 1e-9)))} tests. Something loses visitors from one side, often a slow page, a redirect or a bot filter. Fix that and start again.`}</p>
         </section>
         <section><h2>The difference, day by day</h2>
           <p className="under">B minus A, in percentage points. The band is where the true difference plausibly lies. When the whole band leaves the zero line, the result is safe to act on.</p>
           <DifferenceChart days={r.history} planned={r.plannedPerArm} />
-          <details><summary>Show the numbers</summary><div className="scroll"><table className="list"><thead><tr><th className="n">Day</th><th className="n">A visitors</th><th className="n">A {goal}</th><th className="n">B visitors</th><th className="n">B {goal}</th><th className="n">Difference</th><th className="n">Range</th></tr></thead><tbody>{r.history.map((d) => <tr key={d.day}><td className="n">{d.day}</td><td className="n">{num(d.an)}</td><td className="n">{num(d.ax)}</td><td className="n">{num(d.bn)}</td><td className="n">{num(d.bx)}</td><td className="n">{points(d.diff)}</td><td className="n">{points(d.low)} to {points(d.high)}</td></tr>)}</tbody></table></div></details>
+          <details><summary>Show the numbers</summary><Scroll><table className="list"><thead><tr><th className="n">Day</th><th className="n">A visitors</th><th className="n">A {goal}</th><th className="n">B visitors</th><th className="n">B {goal}</th><th className="n">Difference</th><th className="n">Range</th></tr></thead><tbody>{r.history.map((d) => <tr key={d.day}><td className="n">{d.day}</td><td className="n">{num(d.an)}</td><td className="n">{num(d.ax)}</td><td className="n">{num(d.bn)}</td><td className="n">{num(d.bx)}</td><td className="n">{points(d.diff)}</td><td className="n">{points(d.low)} to {points(d.high)}</td></tr>)}</tbody></table></Scroll></details>
         </section>
         <section><h2>How big is the effect?</h2>
           <p className="under">There is {r.posterior.chanceB > 0.99 ? 'a more than 99%' : r.posterior.chanceB < 0.01 ? 'a less than 1%' : `a ${pct(r.posterior.chanceB, 0)}`} chance that B is better. The most likely size is around {pct(r.posterior.median, 0)}, and 95% of the possibilities lie between {pct(r.posterior.low, 0)} and {pct(r.posterior.high, 0)}. This is for judging size. The verdict above does not use it, because it does not protect against peeking.</p>

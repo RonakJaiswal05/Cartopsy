@@ -3,7 +3,7 @@ import { Link, useLocation } from 'wouter';
 import type { Verdict } from '../stats/index.ts';
 import { peekingRisk, sampleSize } from '../stats/index.ts';
 import { post, useApi } from './api.ts';
-import { fmtDate, NumberBox, num, pct, Problem, Shell, useTitle, Waiting } from './ui.tsx';
+import { fmtDate, NumberBox, num, pct, Problem, Shell, useTitle, Waiting, Scroll } from './ui.tsx';
 
 export interface Experiment { key: string; name: string; section: string; host: string | null; control: string; share_b: number; goal: 'cart' | 'order'; base_rate: number; lift: number; simulated: number; created: number; stopped: number | null }
 export const verdictWord: Record<Verdict, string> = { broken: 'Do not trust this', 'too-early': 'Too early to say', 'b-better': 'B is better', 'a-better': 'A is better', 'no-difference': 'No clear difference' };
@@ -27,8 +27,8 @@ export default function Tests() {
         <h2>Tests</h2>
         {list.error && <Problem retry={list.reload}>{list.error}</Problem>}
         {!list.data && !list.error && <Waiting />}
-        {list.data && <div className="scroll"><table className="list"><thead><tr><th>Test</th><th>Counts</th><th className="n">Visitors</th><th className="n">Planned size reached</th><th>Reading</th></tr></thead>
-          <tbody>{list.data.experiments.map((e) => <tr key={e.key}><td><Link href={`/tests/${e.key}`}>{e.name}</Link><small>{e.simulated ? 'Made-up visitors, for practice' : `Started ${fmtDate(e.created)}`}{e.stopped ? ', stopped' : ''}</small></td><td>{e.goal === 'cart' ? 'Added to cart' : 'Ordered'}</td><td className="n">{num(e.visitors)}</td><td className="n">{pct(e.progress, 0)}</td><td>{verdictWord[e.verdict]}</td></tr>)}</tbody></table></div>}
+        {list.data && <Scroll><table className="list"><thead><tr><th>Test</th><th>Counts</th><th className="n">Visitors</th><th className="n">Planned size reached</th><th>Reading</th></tr></thead>
+          <tbody>{list.data.experiments.map((e) => <tr key={e.key}><td><Link href={`/tests/${e.key}`}>{e.name}</Link><small>{e.simulated ? 'Made-up visitors, for practice' : `Started ${fmtDate(e.created)}`}{e.stopped ? ', stopped' : ''}</small></td><td>{e.goal === 'cart' ? 'Added to cart' : 'Ordered'}</td><td className="n">{num(e.visitors)}</td><td className="n">{pct(e.progress, 0)}</td><td>{verdictWord[e.verdict]}</td></tr>)}</tbody></table></Scroll>}
         {list.data?.experiments.length === 0 && <p className="empty">No tests yet. Open a section in the studio and choose "Test a change".</p>}
       </section>
       <div className="twocol">

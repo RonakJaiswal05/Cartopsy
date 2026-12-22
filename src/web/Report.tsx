@@ -6,7 +6,7 @@ import { post, useApi } from './api.ts';
 import type { DemoRow, StoreRow } from './Home.tsx';
 import { useInspect } from './Home.tsx';
 import ShareDialog from './Share.tsx';
-import { CopyButton, fmtBytes, fmtMs, fmtTime, NumberBox, num, pageName, pct, Problem, Prose, Shell, Ticks, useTitle, Waiting } from './ui.tsx';
+import { CopyButton, fmtBytes, fmtMs, fmtTime, NumberBox, num, pageName, pct, Problem, Prose, Shell, Ticks, useTitle, Waiting, Scroll } from './ui.tsx';
 
 export interface Job { id: string; host: string; url: string; status: 'queued' | 'running' | 'done' | 'failed'; error: string | null; started: number; finished: number | null; steps: { step: string; detail?: string; at: number }[]; result?: Inspection }
 
@@ -108,8 +108,8 @@ function Findings({ job, x }: { job: Job; x: Inspection }) {
       <section className="numbers" aria-labelledby="num-h">
         <h2 id="num-h">Lab measurements</h2>
         <p className="under">One load per page on a simulated mid-range phone: a 4× slower processor and a fast 4G connection. Real shoppers vary, and these move a little every time.</p>
-        <div className="scroll"><table className="list"><thead><tr><th>Page</th><th className="n">Main picture shown</th><th className="n">Layout movement</th><th className="n">Page frozen</th><th className="n">Downloaded</th><th className="n">Scripts</th><th className="n">Pictures</th><th className="n">Requests</th></tr></thead>
-          <tbody>{x.metrics.map((m) => <tr key={m.page}><td>{pageName[m.page]}</td><Grade v={m.lcpMs} good={2500} poor={4000} f={fmtMs} /><Grade v={m.cls} good={0.1} poor={0.25} f={(n) => n.toFixed(2)} /><Grade v={m.longTaskMs} good={300} poor={900} f={fmtMs} /><td className="n">{fmtBytes(m.transferBytes)}</td><td className="n">{fmtBytes(m.scriptBytes)}</td><td className="n">{fmtBytes(m.imageBytes)}</td><td className="n">{m.requests}</td></tr>)}</tbody></table></div>
+        <Scroll><table className="list"><thead><tr><th>Page</th><th className="n">Main picture shown</th><th className="n">Layout movement</th><th className="n">Page frozen</th><th className="n">Downloaded</th><th className="n">Scripts</th><th className="n">Pictures</th><th className="n">Requests</th></tr></thead>
+          <tbody>{x.metrics.map((m) => <tr key={m.page}><td>{pageName[m.page]}</td><Grade v={m.lcpMs} good={2500} poor={4000} f={fmtMs} /><Grade v={m.cls} good={0.1} poor={0.25} f={(n) => n.toFixed(2)} /><Grade v={m.longTaskMs} good={300} poor={900} f={fmtMs} /><td className="n">{fmtBytes(m.transferBytes)}</td><td className="n">{fmtBytes(m.scriptBytes)}</td><td className="n">{fmtBytes(m.imageBytes)}</td><td className="n">{m.requests}</td></tr>)}</tbody></table></Scroll>
         <p className="note">Main picture shown is Largest Contentful Paint: good is under 2.5 s, poor is over 4 s. Layout movement is Cumulative Layout Shift: good is under 0.1, poor is over 0.25. Page frozen is time in long tasks. Our own marks there are 300 and 900 ms.</p>
         {x.apps.length > 0 && <><h3>Apps found in the page</h3><ul className="apps" role="list">{x.apps.map((a) => <li key={a.name}><span>{a.name}</span><i style={{ width: `${Math.max(2, (a.bytes / Math.max(...x.apps.map((b) => b.bytes))) * 100)}%` }} /><b>{fmtBytes(a.bytes)}</b></li>)}</ul></>}
       </section>
@@ -124,7 +124,7 @@ function Findings({ job, x }: { job: Job; x: Inspection }) {
         </section>
       </div>
       <DemoPanel host={x.host} />
-      {history && history.runs.length > 1 && <section><h2>Every inspection of this shop</h2><div className="scroll"><table className="list"><thead><tr><th>When</th><th className="n">Findings</th><th className="n">Main picture, product page</th><th>Compare</th></tr></thead><tbody>{history.runs.map((r, i) => <tr key={r.id} aria-current={r.id === job.id ? 'true' : undefined}><td><Link href={`/i/${r.id}`}>{fmtTime(r.started)}</Link>{r.id === job.id && <small>You are here</small>}</td><td className="n">{r.findings}</td><td className="n">{r.lcpMs ? fmtMs(r.lcpMs) : 'Not measured'}</td><td>{history.runs[i + 1] ? <Link href={`/compare/${history.runs[i + 1].id}/${r.id}`}>With the one before</Link> : 'The first one'}</td></tr>)}</tbody></table></div></section>}
+      {history && history.runs.length > 1 && <section><h2>Every inspection of this shop</h2><Scroll><table className="list"><thead><tr><th>When</th><th className="n">Findings</th><th className="n">Main picture, product page</th><th>Compare</th></tr></thead><tbody>{history.runs.map((r, i) => <tr key={r.id} aria-current={r.id === job.id ? 'true' : undefined}><td><Link href={`/i/${r.id}`}>{fmtTime(r.started)}</Link>{r.id === job.id && <small>You are here</small>}</td><td className="n">{r.findings}</td><td className="n">{r.lcpMs ? fmtMs(r.lcpMs) : 'Not measured'}</td><td>{history.runs[i + 1] ? <Link href={`/compare/${history.runs[i + 1].id}/${r.id}`}>With the one before</Link> : 'The first one'}</td></tr>)}</tbody></table></Scroll></section>}
       {share && <ShareDialog inspection={job.id} before={before?.id} name={x.profile.name} onClose={() => setShare(false)} />}
     </>
   );
@@ -184,7 +184,7 @@ export function FindingBody({ f, host, forClient }: { f: Finding; host?: string;
 export function EvidenceView({ e, forClient }: { e: Evidence; forClient?: boolean }) {
   if (e.type === 'region') return null;
   if (e.type === 'snippet') return forClient ? null : <figure className="ev"><figcaption>{e.label ?? 'In the page'}{e.selector && <code>{e.selector}</code>}</figcaption><pre>{e.code}</pre></figure>;
-  if (e.type === 'table') return <figure className="ev"><figcaption>{e.label}</figcaption><div className="scroll"><table className="list"><thead><tr>{e.columns.map((c) => <th key={c}>{c}</th>)}</tr></thead><tbody>{e.rows.slice(0, forClient ? 4 : 12).map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j}>{c}</td>)}</tr>)}</tbody></table></div></figure>;
+  if (e.type === 'table') return <figure className="ev"><figcaption>{e.label}</figcaption><Scroll><table className="list"><thead><tr>{e.columns.map((c) => <th key={c}>{c}</th>)}</tr></thead><tbody>{e.rows.slice(0, forClient ? 4 : 12).map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j}>{c}</td>)}</tr>)}</tbody></table></Scroll></figure>;
   const top = Math.max(e.value, e.poor) * 1.15, at = (v: number) => `${Math.min(100, (v / top) * 100)}%`;
   return (
     <figure className="gauge">
@@ -224,14 +224,22 @@ function DemoPanel({ host }: { host: string }) {
   const demo = useApi<{ stores: DemoRow[]; repairs: { id: string; label: string; detail: string }[] }>(host.endsWith('.test') ? '/api/demo' : null);
   const { start, busy, error } = useInspect();
   const [failed, setFailed] = useState('');
+  const [wanted, setWanted] = useState<string[] | null>(null);
   const d = demo.data?.stores.find((s) => s.host === host);
   if (!d || !demo.data) return null;
-  const toggle = async (id: string, on: boolean) => { try { await post(`/api/demo/${d.key}/repair`, { repairs: on ? [...d.repairs, id] : d.repairs.filter((r) => r !== id) }); setFailed(''); await demo.reload(); } catch (e) { setFailed((e as Error).message); } };
+  const chosen = wanted ?? d.repairs;
+  const toggle = async (id: string, on: boolean) => {
+    if (wanted) return;
+    const next = on ? [...chosen, id] : chosen.filter((r) => r !== id);
+    setWanted(next); // The switch moves at once and goes back if the server says no.
+    try { await post(`/api/demo/${d.key}/repair`, { repairs: next }); setFailed(''); await demo.reload(); } catch (e) { setFailed((e as Error).message); }
+    setWanted(null);
+  };
   return (
     <section className="bench-panel" aria-labelledby="bench-h">
       <h2 id="bench-h">Repair this practice shop</h2>
       <p className="under">Sections from the studio can be installed here. These switches do the theme work a section cannot. Then inspect again and compare.</p>
-      <ul className="switches" role="list">{demo.data.repairs.map((r) => <li key={r.id}><label><input type="checkbox" checked={d.repairs.includes(r.id)} onChange={(e) => void toggle(r.id, e.target.checked)} /><span><b>{r.label}</b>{r.detail}</span></label></li>)}</ul>
+      <ul className="switches" role="list">{demo.data.repairs.map((r) => <li key={r.id}><label><input type="checkbox" checked={chosen.includes(r.id)} onChange={(e) => void toggle(r.id, e.target.checked)} /><span><b>{r.label}</b>{r.detail}</span></label></li>)}</ul>
       <p>{d.installed.length ? `Installed sections: ${d.installed.map((i) => i.section).join(', ')}.` : 'No sections installed yet.'}</p>
       <div className="row"><button className="btn" disabled={busy} onClick={() => void start(`http://${host}`)}>Inspect again</button><button className="btn quiet" onClick={() => post(`/api/demo/${d.key}/reset`).then(demo.reload, (e) => setFailed(e.message))}>Put all the faults back</button><a className="btn quiet" href={`http://localhost:${d.port}`} target="_blank" rel="noreferrer">Visit the shop</a></div>
       {(error || failed) && <p className="field-error" role="alert">{error || failed}</p>}
