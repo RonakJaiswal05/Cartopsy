@@ -1,0 +1,224 @@
+{%- comment -%}
+  Before and after. A native range input drives the reveal, so touch, mouse,
+  arrow keys and screen readers all work without extra code.
+{%- endcomment -%}
+{%- liquid
+  assign before = section.settings.before
+  assign after = section.settings.after
+  assign ratio = section.settings.ratio
+-%}
+<div
+  class="sw-ba"
+  style="
+    {%- if section.settings.background != blank %}--sw-bg: {{ section.settings.background }};{% endif -%}
+    {%- if section.settings.text != blank %}--sw-text: {{ section.settings.text }};{% endif -%}
+    --sw-radius: {{ section.settings.radius }}px; --sw-width: {{ section.settings.width }}px; --sw-pt: {{ section.settings.padding_top }}px; --sw-pb: {{ section.settings.padding_bottom }}px;"
+>
+  <div class="sw-ba__inner">
+    {%- if section.settings.heading != blank -%}
+      <h2 class="sw-ba__heading">{{ section.settings.heading }}</h2>
+    {%- endif -%}
+    <sw-before-after class="sw-ba__frame" style="--sw-ratio: {{ ratio }}; --sw-pos: {{ section.settings.start }}%;">
+      <div class="sw-ba__layer">
+        {%- if after != blank -%}
+          {{ after | image_url: width: 1800 | image_tag: loading: 'lazy', widths: '400, 800, 1200, 1800', sizes: '(min-width: 1000px) 960px, 100vw' }}
+        {%- else -%}
+          {{ 'lifestyle-2' | placeholder_svg_tag: 'sw-ba__empty' }}
+        {%- endif -%}
+        <span class="sw-ba__tag sw-ba__tag--after">{{ section.settings.after_label | default: 'After' | escape }}</span>
+      </div>
+      <div class="sw-ba__layer sw-ba__layer--before">
+        {%- if before != blank -%}
+          {{ before | image_url: width: 1800 | image_tag: loading: 'lazy', widths: '400, 800, 1200, 1800', sizes: '(min-width: 1000px) 960px, 100vw' }}
+        {%- else -%}
+          {{ 'lifestyle-1' | placeholder_svg_tag: 'sw-ba__empty' }}
+        {%- endif -%}
+        <span class="sw-ba__tag sw-ba__tag--before">{{ section.settings.before_label | default: 'Before' | escape }}</span>
+      </div>
+      <label class="sw-ba__sr" for="sw-ba-{{ section.id }}">{{ 'sections.sw-before-after.slider' | t }}</label>
+      <input class="sw-ba__range" id="sw-ba-{{ section.id }}" type="range" min="0" max="100" value="{{ section.settings.start }}">
+      <span class="sw-ba__handle" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7l-5 5 5 5M15 7l5 5-5 5"/></svg>
+      </span>
+    </sw-before-after>
+    {%- if section.settings.caption != blank -%}
+      <div class="sw-ba__caption">{{ section.settings.caption }}</div>
+    {%- endif -%}
+  </div>
+</div>
+
+{% stylesheet %}
+  .sw-ba {
+    padding: var(--sw-pt, 40px) 16px var(--sw-pb, 40px);
+    background: var(--sw-bg, transparent);
+    color: var(--sw-text, inherit);
+  }
+  .sw-ba__inner {
+    max-width: var(--sw-width, 960px);
+    margin: 0 auto;
+  }
+  .sw-ba__heading {
+    margin: 0 0 20px;
+    font-size: clamp(1.5rem, 1.2rem + 1.4vw, 2.25rem);
+    line-height: 1.15;
+    text-align: center;
+    text-wrap: balance;
+  }
+  .sw-ba__frame {
+    position: relative;
+    display: block;
+    overflow: hidden;
+    aspect-ratio: var(--sw-ratio, 4 / 3);
+    border-radius: var(--sw-radius, 4px);
+    isolation: isolate;
+  }
+  .sw-ba__layer {
+    position: absolute;
+    inset: 0;
+  }
+  .sw-ba__layer--before {
+    clip-path: inset(0 calc(100% - var(--sw-pos)) 0 0);
+  }
+  .sw-ba__layer img,
+  .sw-ba__empty {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .sw-ba__empty {
+    background: color-mix(in srgb, currentColor 10%, #fff);
+  }
+  .sw-ba__layer--before .sw-ba__empty {
+    background: color-mix(in srgb, currentColor 26%, #fff);
+  }
+  .sw-ba__tag {
+    position: absolute;
+    top: 12px;
+    padding: 5px 10px;
+    border-radius: min(var(--sw-radius, 4px), 14px);
+    background: rgb(20 20 20 / 82%);
+    color: #fff;
+    font-size: 0.875rem;
+    line-height: 1.3;
+  }
+  .sw-ba__tag--before {
+    left: 12px;
+  }
+  .sw-ba__tag--after {
+    right: 12px;
+  }
+  .sw-ba__range {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: ew-resize;
+    touch-action: pan-y;
+  }
+  .sw-ba__handle {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: var(--sw-pos);
+    z-index: 1;
+    display: grid;
+    width: 2px;
+    background: #fff;
+    color: #141414;
+    place-items: center;
+    pointer-events: none;
+  }
+  .sw-ba__handle svg {
+    box-sizing: content-box;
+    padding: 11px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 6px rgb(0 0 0 / 35%);
+  }
+  .sw-ba__range:focus-visible ~ .sw-ba__handle svg {
+    outline: 3px solid #141414;
+    outline-offset: 2px;
+  }
+  .sw-ba__caption {
+    margin-top: 12px;
+    font-size: 0.9375rem;
+    line-height: 1.5;
+    text-align: center;
+  }
+  .sw-ba__caption p {
+    margin: 0;
+  }
+  .sw-ba__sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+{% endstylesheet %}
+
+{% javascript %}
+  if (!customElements.get('sw-before-after')) {
+    customElements.define(
+      'sw-before-after',
+      class extends HTMLElement {
+        connectedCallback() {
+          this.range = this.querySelector('input');
+          this.move = () => this.style.setProperty('--sw-pos', `${this.range.value}%`);
+          this.range.addEventListener('input', this.move);
+        }
+        disconnectedCallback() {
+          this.range.removeEventListener('input', this.move);
+        }
+      }
+    );
+  }
+{% endjavascript %}
+
+{% schema %}
+{
+  "name": "Before and after",
+  "tag": "section",
+  "settings": [
+    { "type": "inline_richtext", "id": "heading", "label": "Heading", "default": "See the difference" },
+    { "type": "richtext", "id": "caption", "label": "Caption", "info": "Say how long it took and that the photos are unedited, if they are." },
+    { "type": "header", "content": "Before" },
+    { "type": "image_picker", "id": "before", "label": "Image" },
+    { "type": "text", "id": "before_label", "label": "Label", "default": "Before" },
+    { "type": "header", "content": "After" },
+    { "type": "image_picker", "id": "after", "label": "Image" },
+    { "type": "text", "id": "after_label", "label": "Label", "default": "After" },
+    { "type": "header", "content": "Appearance" },
+    { "type": "range", "id": "start", "label": "Starting position", "min": 10, "max": 90, "step": 5, "unit": "%", "default": 50 },
+    {
+      "type": "select",
+      "id": "ratio",
+      "label": "Shape",
+      "options": [
+        { "value": "4 / 3", "label": "Landscape" },
+        { "value": "1 / 1", "label": "Square" },
+        { "value": "4 / 5", "label": "Portrait" },
+        { "value": "16 / 9", "label": "Wide" }
+      ],
+      "default": "4 / 3"
+    },
+    { "type": "range", "id": "width", "label": "Width", "min": 400, "max": 1200, "step": 40, "unit": "px", "default": 960 },
+    { "type": "range", "id": "radius", "label": "Corner radius", "min": 0, "max": 40, "step": 2, "unit": "px", "default": 4 },
+    { "type": "color", "id": "background", "label": "Background" },
+    { "type": "color", "id": "text", "label": "Text" },
+    { "type": "range", "id": "padding_top", "label": "Space above", "min": 0, "max": 100, "step": 4, "unit": "px", "default": 48 },
+    { "type": "range", "id": "padding_bottom", "label": "Space below", "min": 0, "max": 100, "step": 4, "unit": "px", "default": 48 }
+  ],
+  "presets": [{ "name": "Before and after" }],
+  "locales": {
+    "en": { "slider": "Reveal the before image, in percent" },
+    "de": { "slider": "Vorher-Bild aufdecken, in Prozent" },
+    "fr": { "slider": "Dévoiler l'image avant, en pourcentage" },
+    "es": { "slider": "Mostrar la imagen anterior, en porcentaje" }
+  }
+}
+{% endschema %}

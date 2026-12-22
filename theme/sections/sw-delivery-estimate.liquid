@@ -1,0 +1,262 @@
+{%- comment -%}
+  Delivery estimate. Real dates, worked out in the shopper's browser from the
+  shop's own cut-off time, working days and holidays, so a cached page never
+  shows yesterday's promise. Without JavaScript it shows the plain day range.
+{%- endcomment -%}
+{%- liquid
+  assign min_total = section.settings.handling | plus: section.settings.transit_min
+  assign max_total = section.settings.handling | plus: section.settings.transit_max
+  assign locale = request.locale.iso_code
+-%}
+<div
+  class="sw-eta"
+  style="
+    {%- if section.settings.background != blank %}--sw-bg: {{ section.settings.background }};{% endif -%}
+    {%- if section.settings.text != blank %}--sw-text: {{ section.settings.text }};{% endif -%}
+    {%- if section.settings.accent != blank %}--sw-accent: {{ section.settings.accent }};{% endif -%}
+    --sw-radius: {{ section.settings.radius }}px; --sw-pt: {{ section.settings.padding_top }}px; --sw-pb: {{ section.settings.padding_bottom }}px;"
+>
+  <sw-delivery-estimate
+    class="sw-eta__card"
+    data-locale="{{ locale }}"
+    data-offset="{{ 'now' | date: '%z' }}"
+    data-cutoff="{{ section.settings.cutoff }}"
+    data-handling="{{ section.settings.handling }}"
+    data-min="{{ section.settings.transit_min }}"
+    data-max="{{ section.settings.transit_max }}"
+    data-saturday="{{ section.settings.saturday }}"
+    data-holidays="{{ section.settings.holidays | newline_to_br | strip_newlines | replace: '<br />', ',' | strip_html | escape }}"
+    data-hours="{{ 'sections.sw-delivery-estimate.hours' | t }}"
+    data-minutes="{{ 'sections.sw-delivery-estimate.minutes' | t }}"
+  >
+    <div class="sw-eta__main">
+      <svg class="sw-eta__icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true">
+        <path d="M2 6h12v10H2zM14 9h4l4 4v3h-8z"/><circle cx="7" cy="17.5" r="2"/><circle cx="17.5" cy="17.5" r="2"/>
+      </svg>
+      <div>
+        <p class="sw-eta__date">
+          <span data-label>{{ 'sections.sw-delivery-estimate.arrives' | t }}</span>
+          <strong data-dates>{{ 'sections.sw-delivery-estimate.range' | t: min: min_total, max: max_total }}</strong>
+        </p>
+        {%- if section.settings.countdown -%}
+          <p class="sw-eta__countdown" data-countdown hidden>
+            {{- 'sections.sw-delivery-estimate.order_within' | t }} <span data-left></span>
+          </p>
+        {%- endif -%}
+      </div>
+    </div>
+    {%- if section.settings.note != blank -%}
+      <p class="sw-eta__note">{{ section.settings.note }}</p>
+    {%- endif -%}
+    {%- if section.blocks.size > 0 -%}
+      <ul class="sw-eta__promises" role="list">
+        {%- for block in section.blocks -%}
+          <li {{ block.shopify_attributes }}>
+            <svg class="sw-eta__icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              {%- case block.settings.icon -%}
+                {%- when 'returns' -%}
+                  <path d="M4 9h11a5 5 0 0 1 0 10H8M4 9l4-4M4 9l4 4"/>
+                {%- when 'secure' -%}
+                  <path d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3"/>
+                {%- when 'support' -%}
+                  <path d="M4 5h16v11H11l-4 4v-4H4z"/>
+                {%- when 'made' -%}
+                  <path d="M12 20s-7-4.4-7-9.6A3.9 3.9 0 0 1 12 8a3.9 3.9 0 0 1 7 2.4C19 15.6 12 20 12 20z"/>
+                {%- else -%}
+                  <path d="M5 12.5l4.5 4.5L19 7.5"/>
+              {%- endcase -%}
+            </svg>
+            <span>
+              {%- if block.settings.link != blank -%}
+                <a href="{{ block.settings.link }}">{{ block.settings.text }}</a>
+              {%- else -%}
+                {{- block.settings.text -}}
+              {%- endif -%}
+            </span>
+          </li>
+        {%- endfor -%}
+      </ul>
+    {%- endif -%}
+  </sw-delivery-estimate>
+</div>
+
+{% stylesheet %}
+  .sw-eta {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: var(--sw-pt, 0) 16px var(--sw-pb, 0);
+  }
+  .sw-eta__card {
+    display: block;
+    padding: 16px 18px;
+    border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+    border-radius: var(--sw-radius, 4px);
+    background: var(--sw-bg, transparent);
+    color: var(--sw-text, inherit);
+    font-size: 1rem;
+    line-height: 1.45;
+  }
+  .sw-eta__main,
+  .sw-eta__promises li {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+  }
+  .sw-eta p {
+    margin: 0;
+  }
+  .sw-eta__icon {
+    flex: none;
+    color: var(--sw-accent, currentColor);
+  }
+  .sw-eta__date strong {
+    font-weight: 700;
+  }
+  .sw-eta .sw-eta__countdown,
+  .sw-eta .sw-eta__note {
+    margin-top: 2px;
+    font-size: 0.9375rem;
+    opacity: 0.85;
+  }
+  .sw-eta .sw-eta__note {
+    margin: 8px 0 0 36px;
+  }
+  .sw-eta__promises {
+    display: grid;
+    gap: 10px;
+    margin: 14px 0 0;
+    padding: 14px 0 0;
+    border-top: 1px solid color-mix(in srgb, currentColor 14%, transparent);
+    list-style: none;
+  }
+  .sw-eta__promises .sw-eta__icon {
+    margin-inline-start: 1px;
+  }
+  .sw-eta__promises a {
+    color: inherit;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+{% endstylesheet %}
+
+{% javascript %}
+  if (!customElements.get('sw-delivery-estimate')) {
+    customElements.define(
+      'sw-delivery-estimate',
+      class extends HTMLElement {
+        connectedCallback() {
+          this.update();
+          this.timer = setInterval(() => this.update(), 30000);
+        }
+        disconnectedCallback() {
+          clearInterval(this.timer);
+        }
+        /* A Date whose UTC fields read as the shop's wall clock. */
+        shopNow() {
+          const [, sign, hours, minutes] = this.dataset.offset.match(/([+-])(\d\d):?(\d\d)/) || [0, '+', 0, 0];
+          const offset = (sign === '-' ? -1 : 1) * (Number(hours) * 60 + Number(minutes));
+          return new Date(Date.now() + offset * 60000);
+        }
+        isWorkingDay(day) {
+          const weekday = day.getUTCDay();
+          if (weekday === 0 || (weekday === 6 && this.dataset.saturday !== 'true')) return false;
+          return !this.dataset.holidays.includes(day.toISOString().slice(0, 10));
+        }
+        addWorkingDays(from, count) {
+          const day = new Date(from);
+          while (!this.isWorkingDay(day)) day.setUTCDate(day.getUTCDate() + 1);
+          for (let left = count; left > 0; ) {
+            day.setUTCDate(day.getUTCDate() + 1);
+            if (this.isWorkingDay(day)) left -= 1;
+          }
+          return day;
+        }
+        update() {
+          const { cutoff, handling, min, max, locale } = this.dataset;
+          const now = this.shopNow();
+          const start = new Date(now);
+          const beforeCutoff = this.isWorkingDay(now) && now.getUTCHours() < Number(cutoff);
+          if (!beforeCutoff) start.setUTCDate(start.getUTCDate() + 1);
+          const ships = this.addWorkingDays(start, Number(handling));
+          const first = this.addWorkingDays(ships, Number(min));
+          const last = this.addWorkingDays(ships, Number(max));
+          const format = new Intl.DateTimeFormat(locale, { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+          this.querySelector('[data-dates]').textContent = +first === +last ? format.format(first) : format.formatRange ? format.formatRange(first, last) : `${format.format(first)} – ${format.format(last)}`;
+
+          const countdown = this.querySelector('[data-countdown]');
+          if (!countdown) return;
+          countdown.hidden = !beforeCutoff;
+          if (beforeCutoff) {
+            const minutes = Number(cutoff) * 60 - (now.getUTCHours() * 60 + now.getUTCMinutes());
+            const hours = Math.floor(minutes / 60);
+            this.querySelector('[data-left]').textContent = `${hours ? `${hours} ${this.dataset.hours} ` : ''}${minutes % 60} ${this.dataset.minutes}`;
+          }
+        }
+      }
+    );
+  }
+{% endjavascript %}
+
+{% schema %}
+{
+  "name": "Delivery estimate",
+  "tag": "section",
+  "settings": [
+    { "type": "header", "content": "Delivery" },
+    { "type": "range", "id": "cutoff", "label": "Same-day dispatch cut-off", "min": 0, "max": 23, "step": 1, "unit": "h", "default": 14, "info": "Hour of the day, in your shop's time zone." },
+    { "type": "range", "id": "handling", "label": "Handling time", "min": 0, "max": 15, "step": 1, "unit": "d", "default": 0, "info": "Working days before the parcel leaves." },
+    { "type": "range", "id": "transit_min", "label": "Fastest delivery", "min": 0, "max": 30, "step": 1, "unit": "d", "default": 2 },
+    { "type": "range", "id": "transit_max", "label": "Slowest delivery", "min": 0, "max": 30, "step": 1, "unit": "d", "default": 4 },
+    { "type": "checkbox", "id": "saturday", "label": "Saturday is a working day", "default": false },
+    { "type": "textarea", "id": "holidays", "label": "Holidays", "info": "One date per line, as 2026-12-25.", "placeholder": "2026-12-25" },
+    { "type": "checkbox", "id": "countdown", "label": "Show time left to order", "default": true, "info": "Counts down to the real cut-off and disappears once it has passed." },
+    { "type": "inline_richtext", "id": "note", "label": "Note" },
+    { "type": "header", "content": "Appearance" },
+    { "type": "color", "id": "background", "label": "Background" },
+    { "type": "color", "id": "text", "label": "Text" },
+    { "type": "color", "id": "accent", "label": "Icons" },
+    { "type": "range", "id": "radius", "label": "Corner radius", "min": 0, "max": 40, "step": 2, "unit": "px", "default": 4 },
+    { "type": "range", "id": "padding_top", "label": "Space above", "min": 0, "max": 100, "step": 4, "unit": "px", "default": 16 },
+    { "type": "range", "id": "padding_bottom", "label": "Space below", "min": 0, "max": 100, "step": 4, "unit": "px", "default": 16 }
+  ],
+  "blocks": [
+    {
+      "type": "promise",
+      "name": "Promise",
+      "limit": 5,
+      "settings": [
+        {
+          "type": "select",
+          "id": "icon",
+          "label": "Icon",
+          "options": [
+            { "value": "returns", "label": "Returns" },
+            { "value": "secure", "label": "Secure" },
+            { "value": "support", "label": "Support" },
+            { "value": "made", "label": "Made with care" },
+            { "value": "tick", "label": "Tick" }
+          ],
+          "default": "returns"
+        },
+        { "type": "inline_richtext", "id": "text", "label": "Text", "default": "Free returns within 30 days" },
+        { "type": "url", "id": "link", "label": "Link" }
+      ]
+    }
+  ],
+  "presets": [
+    {
+      "name": "Delivery estimate",
+      "blocks": [
+        { "type": "promise", "settings": { "icon": "returns", "text": "Returns accepted within 30 days" } },
+        { "type": "promise", "settings": { "icon": "support", "text": "Questions? We answer within one working day" } }
+      ]
+    }
+  ],
+  "locales": {
+    "en": { "arrives": "Order today, arrives", "range": "in {{ min }} to {{ max }} working days", "order_within": "To make these dates, order within", "hours": "h", "minutes": "min" },
+    "de": { "arrives": "Heute bestellt, Lieferung", "range": "in {{ min }} bis {{ max }} Werktagen", "order_within": "Dafür bestellen innerhalb von", "hours": "Std.", "minutes": "Min." },
+    "fr": { "arrives": "Commandé aujourd'hui, livré", "range": "sous {{ min }} à {{ max }} jours ouvrés", "order_within": "Pour ces dates, commandez d'ici", "hours": "h", "minutes": "min" },
+    "es": { "arrives": "Pide hoy y recíbelo", "range": "en {{ min }} a {{ max }} días laborables", "order_within": "Para estas fechas, pide en", "hours": "h", "minutes": "min" }
+  }
+}
+{% endschema %}

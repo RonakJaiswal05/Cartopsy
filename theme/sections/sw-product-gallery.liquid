@@ -1,0 +1,393 @@
+{%- comment -%}
+  Product gallery. A native scroller with snap points: swiping, trackpads and
+  keyboards work before any script loads. The first image is fetched early,
+  the rest wait. Follows the variant chosen in the theme's own form.
+{%- endcomment -%}
+{%- if product != blank and product.images.size > 0 -%}
+  {%- liquid
+    assign many = false
+    if product.images.size > 1
+      assign many = true
+    endif
+  -%}
+  <div
+    class="sw-gal sw-gal--{{ section.settings.thumbs }}"
+    style="--sw-ratio: {{ section.settings.ratio }}; --sw-fit: {{ section.settings.fit }}; --sw-radius: {{ section.settings.radius }}px; --sw-width: {{ section.settings.width }}px; --sw-pt: {{ section.settings.padding_top }}px; --sw-pb: {{ section.settings.padding_bottom }}px;
+      {%- if section.settings.background != blank %}--sw-bg: {{ section.settings.background }};{% endif -%}"
+  >
+    <sw-product-gallery class="sw-gal__inner" data-of="{{ 'sections.sw-product-gallery.of' | t: current: '000', total: product.images.size }}">
+      <div class="sw-gal__stage">
+        <ul class="sw-gal__track" role="list" tabindex="0" aria-label="{{ 'sections.sw-product-gallery.label' | t: title: product.title }}">
+          {%- for image in product.images -%}
+            <li class="sw-gal__slide" data-index="{{ forloop.index0 }}" data-image="{{ image.id }}">
+              {%- if forloop.first -%}
+                {{ image | image_url: width: 1600 | image_tag: loading: 'eager', fetchpriority: 'high', widths: '400, 600, 800, 1200, 1600', sizes: '(min-width: 900px) 600px, 100vw' }}
+              {%- else -%}
+                {{ image | image_url: width: 1600 | image_tag: loading: 'lazy', widths: '400, 600, 800, 1200, 1600', sizes: '(min-width: 900px) 600px, 100vw' }}
+              {%- endif -%}
+              {%- if section.settings.zoom -%}
+                <button type="button" class="sw-gal__zoom" data-zoom="{{ image | image_url: width: 2400 }}" data-alt="{{ image.alt | escape }}">
+                  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21M10.5 8v5M8 10.5h5"/></svg>
+                  <span class="sw-gal__sr">{{ 'sections.sw-product-gallery.zoom' | t: number: forloop.index }}</span>
+                </button>
+              {%- endif -%}
+            </li>
+          {%- endfor -%}
+        </ul>
+        {%- if many -%}
+          <div class="sw-gal__bar">
+            <button type="button" class="sw-gal__arrow" data-step="-1" aria-label="{{ 'sections.sw-product-gallery.previous' | t }}">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 5l-7 7 7 7"/></svg>
+            </button>
+            <span class="sw-gal__count" data-count>1 / {{ product.images.size }}</span>
+            <button type="button" class="sw-gal__arrow" data-step="1" aria-label="{{ 'sections.sw-product-gallery.next' | t }}">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 5l7 7-7 7"/></svg>
+            </button>
+          </div>
+        {%- endif -%}
+      </div>
+      {%- if many and section.settings.thumbs != 'none' -%}
+        <ul class="sw-gal__thumbs" role="list">
+          {%- for image in product.images -%}
+            <li>
+              <button type="button" data-go="{{ forloop.index0 }}" {% if forloop.first %}aria-current="true"{% endif %} aria-label="{{ 'sections.sw-product-gallery.show' | t: number: forloop.index }}">
+                {{ image | image_url: width: 200 | image_tag: loading: 'lazy', widths: '100, 200', sizes: '72px', alt: '' }}
+              </button>
+            </li>
+          {%- endfor -%}
+        </ul>
+      {%- endif -%}
+      {%- if section.settings.zoom -%}
+        <dialog class="sw-gal__dialog" aria-label="{{ 'sections.sw-product-gallery.large' | t }}">
+          <button type="button" class="sw-gal__close" data-close aria-label="{{ 'sections.sw-product-gallery.close' | t }}">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg>
+          </button>
+          <div class="sw-gal__canvas"></div>
+        </dialog>
+      {%- endif -%}
+      <script type="application/json" data-variants>
+        {
+          {%- for variant in product.variants -%}
+            "{{ variant.id }}": {{ variant.featured_image.id | json }}{% unless forloop.last %},{% endunless %}
+          {%- endfor -%}
+        }
+      </script>
+    </sw-product-gallery>
+  </div>
+{%- elsif request.design_mode -%}
+  <p>{{ 'sections.sw-product-gallery.empty' | t }}</p>
+{%- endif -%}
+
+{% stylesheet %}
+  .sw-gal {
+    padding: var(--sw-pt, 0) 0 var(--sw-pb, 0);
+    background: var(--sw-bg, transparent);
+  }
+  .sw-gal__inner {
+    display: grid;
+    gap: 12px;
+    max-width: var(--sw-width, 720px);
+    margin: 0 auto;
+  }
+  .sw-gal__stage {
+    position: relative;
+    min-width: 0;
+  }
+  .sw-gal__track {
+    display: flex;
+    margin: 0;
+    padding: 0;
+    overflow-x: auto;
+    list-style: none;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+    overscroll-behavior-x: contain;
+  }
+  .sw-gal__track::-webkit-scrollbar {
+    display: none;
+  }
+  .sw-gal__slide {
+    position: relative;
+    flex: 0 0 100%;
+    aspect-ratio: var(--sw-ratio, 1 / 1);
+    scroll-snap-align: start;
+  }
+  .sw-gal__slide img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: var(--sw-fit, cover);
+    border-radius: var(--sw-radius, 0);
+  }
+  .sw-gal__bar,
+  .sw-gal__zoom {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    border-radius: 999px;
+    background: rgb(255 255 255 / 94%);
+    color: #1a1a1a;
+  }
+  .sw-gal__bar {
+    right: 12px;
+    bottom: 12px;
+  }
+  .sw-gal__zoom {
+    top: 12px;
+    right: 12px;
+  }
+  .sw-gal__zoom,
+  .sw-gal__arrow,
+  .sw-gal__close {
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    cursor: pointer;
+  }
+  .sw-gal__arrow {
+    display: grid;
+    border-radius: 50%;
+    background: transparent;
+    color: inherit;
+    place-items: center;
+  }
+  .sw-gal__arrow[disabled] {
+    opacity: 0.35;
+    cursor: default;
+  }
+  .sw-gal__count {
+    min-width: 44px;
+    font-size: 0.875rem;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+  }
+  .sw-gal__thumbs {
+    display: flex;
+    gap: 8px;
+    margin: 0;
+    padding: 4px 16px;
+    overflow-x: auto;
+    list-style: none;
+  }
+  .sw-gal__thumbs button {
+    display: block;
+    width: 72px;
+    padding: 0;
+    border: 0;
+    border-radius: min(var(--sw-radius, 0px), 10px);
+    background: none;
+    outline: 1px solid transparent;
+    outline-offset: 2px;
+    cursor: pointer;
+  }
+  .sw-gal__thumbs img {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1;
+    object-fit: cover;
+    border-radius: inherit;
+  }
+  .sw-gal__thumbs [aria-current='true'] {
+    outline: 2px solid currentColor;
+  }
+  .sw-gal button:focus-visible,
+  .sw-gal__track:focus-visible {
+    outline: 3px solid currentColor;
+    outline-offset: 2px;
+  }
+  .sw-gal__dialog {
+    width: 100vw;
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: #fff;
+    color: #1a1a1a;
+  }
+  .sw-gal__canvas {
+    width: 100%;
+    height: 100%;
+    overflow: auto;
+  }
+  .sw-gal__canvas img {
+    display: block;
+    width: max(100%, 1400px);
+    height: auto;
+    margin: auto;
+  }
+  .sw-gal__close {
+    position: fixed;
+    top: 12px;
+    right: 12px;
+    z-index: 1;
+    display: grid;
+    border-radius: 50%;
+    background: #1a1a1a;
+    color: #fff;
+    place-items: center;
+  }
+  .sw-gal__sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  @media (min-width: 900px) {
+    .sw-gal--left .sw-gal__inner {
+      grid-template-columns: 72px minmax(0, 1fr);
+    }
+    .sw-gal--left .sw-gal__thumbs {
+      flex-direction: column;
+      grid-row: 1;
+      grid-column: 1;
+      padding: 4px;
+      margin: -4px;
+    }
+    .sw-gal__thumbs {
+      padding-inline: 4px;
+    }
+  }
+{% endstylesheet %}
+
+{% javascript %}
+  if (!customElements.get('sw-product-gallery')) {
+    customElements.define(
+      'sw-product-gallery',
+      class extends HTMLElement {
+        connectedCallback() {
+          this.track = this.querySelector('.sw-gal__track');
+          this.slides = [...this.querySelectorAll('.sw-gal__slide')];
+          this.thumbs = [...this.querySelectorAll('[data-go]')];
+          this.dialog = this.querySelector('dialog');
+          this.variants = JSON.parse(this.querySelector('[data-variants]').textContent);
+          this.index = 0;
+          this.abort = new AbortController();
+          const on = { signal: this.abort.signal };
+          this.addEventListener('click', (event) => this.press(event), on);
+          this.track.addEventListener('keydown', (event) => this.key(event), on);
+          document.addEventListener('change', () => requestAnimationFrame(() => this.follow()), on);
+          this.observer = new IntersectionObserver(
+            (entries) => {
+              const seen = entries.find((entry) => entry.isIntersecting);
+              if (seen) this.mark(Number(seen.target.dataset.index));
+            },
+            { root: this.track, threshold: 0.6 }
+          );
+          this.slides.forEach((slide) => this.observer.observe(slide));
+          this.mark(0);
+        }
+        disconnectedCallback() {
+          this.observer?.disconnect();
+          this.abort?.abort();
+        }
+        press(event) {
+          const button = event.target.closest('button');
+          if (!button) return;
+          if (button.dataset.step) this.go(this.index + Number(button.dataset.step));
+          else if (button.dataset.go) this.go(Number(button.dataset.go));
+          else if (button.dataset.zoom) this.zoom(button);
+          else if ('close' in button.dataset) this.dialog.close();
+        }
+        key(event) {
+          const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
+          if (!step) return;
+          event.preventDefault();
+          this.go(this.index + step);
+        }
+        go(index) {
+          const next = Math.max(0, Math.min(this.slides.length - 1, index));
+          const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+          this.track.scrollTo({ left: this.slides[next].offsetLeft - this.track.offsetLeft, behavior: still ? 'auto' : 'smooth' });
+          this.mark(next);
+        }
+        mark(index) {
+          this.index = index;
+          this.thumbs.forEach((thumb, i) => (i === index ? thumb.setAttribute('aria-current', 'true') : thumb.removeAttribute('aria-current')));
+          const [previous, next] = this.querySelectorAll('[data-step]');
+          if (!previous) return;
+          previous.disabled = index === 0;
+          next.disabled = index === this.slides.length - 1;
+          this.querySelector('[data-count]').textContent = this.dataset.of.replace('000', index + 1);
+        }
+        follow() {
+          const chosen = document.querySelector('form[action*="/cart/add"] [name="id"]')?.value;
+          if (!chosen || chosen === this.chosen) return;
+          this.chosen = chosen;
+          const at = this.slides.findIndex((slide) => slide.dataset.image === String(this.variants[chosen]));
+          if (at >= 0) this.go(at);
+        }
+        zoom(button) {
+          const image = new Image();
+          image.src = button.dataset.zoom;
+          image.alt = button.dataset.alt;
+          this.dialog.querySelector('.sw-gal__canvas').replaceChildren(image);
+          this.dialog.showModal();
+        }
+      }
+    );
+  }
+{% endjavascript %}
+
+{% schema %}
+{
+  "name": "Product gallery",
+  "tag": "section",
+  "limit": 1,
+  "enabled_on": { "templates": ["product"] },
+  "settings": [
+    {
+      "type": "select",
+      "id": "ratio",
+      "label": "Image shape",
+      "options": [
+        { "value": "1 / 1", "label": "Square" },
+        { "value": "4 / 5", "label": "Portrait" },
+        { "value": "3 / 4", "label": "Tall" },
+        { "value": "4 / 3", "label": "Landscape" }
+      ],
+      "default": "4 / 5"
+    },
+    {
+      "type": "select",
+      "id": "fit",
+      "label": "Image fit",
+      "options": [
+        { "value": "cover", "label": "Fill the frame" },
+        { "value": "contain", "label": "Show the whole image" }
+      ],
+      "default": "cover"
+    },
+    {
+      "type": "select",
+      "id": "thumbs",
+      "label": "Thumbnails",
+      "options": [
+        { "value": "below", "label": "Below" },
+        { "value": "left", "label": "Left on desktop" },
+        { "value": "none", "label": "Hidden" }
+      ],
+      "default": "left"
+    },
+    { "type": "checkbox", "id": "zoom", "label": "Allow zoom", "default": true },
+    { "type": "header", "content": "Appearance" },
+    { "type": "range", "id": "width", "label": "Largest width", "min": 400, "max": 1200, "step": 40, "unit": "px", "default": 720 },
+    { "type": "range", "id": "radius", "label": "Corner radius", "min": 0, "max": 40, "step": 2, "unit": "px", "default": 0 },
+    { "type": "color", "id": "background", "label": "Background" },
+    { "type": "range", "id": "padding_top", "label": "Space above", "min": 0, "max": 100, "step": 4, "unit": "px", "default": 0 },
+    { "type": "range", "id": "padding_bottom", "label": "Space below", "min": 0, "max": 100, "step": 4, "unit": "px", "default": 24 }
+  ],
+  "presets": [{ "name": "Product gallery" }],
+  "locales": {
+    "en": { "label": "Pictures of {{ title }}", "of": "{{ current }} / {{ total }}", "zoom": "Enlarge picture {{ number }}", "large": "Large picture", "close": "Close", "previous": "Previous picture", "next": "Next picture", "show": "Show picture {{ number }}", "empty": "This product has no pictures yet." },
+    "de": { "label": "Bilder von {{ title }}", "of": "{{ current }} / {{ total }}", "zoom": "Bild {{ number }} vergrößern", "large": "Großes Bild", "close": "Schließen", "previous": "Vorheriges Bild", "next": "Nächstes Bild", "show": "Bild {{ number }} zeigen", "empty": "Dieses Produkt hat noch keine Bilder." },
+    "fr": { "label": "Photos de {{ title }}", "of": "{{ current }} / {{ total }}", "zoom": "Agrandir la photo {{ number }}", "large": "Grande photo", "close": "Fermer", "previous": "Photo précédente", "next": "Photo suivante", "show": "Voir la photo {{ number }}", "empty": "Ce produit n'a pas encore de photos." },
+    "es": { "label": "Fotos de {{ title }}", "of": "{{ current }} / {{ total }}", "zoom": "Ampliar la foto {{ number }}", "large": "Foto grande", "close": "Cerrar", "previous": "Foto anterior", "next": "Foto siguiente", "show": "Ver la foto {{ number }}", "empty": "Este producto aún no tiene fotos." }
+  }
+}
+{% endschema %}

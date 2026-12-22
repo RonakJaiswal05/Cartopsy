@@ -1,0 +1,372 @@
+{%- comment -%}
+  Bundle builder. Tick what you want, pick options, add everything in one go
+  through the Cart API. The saving is shown only when it matches a real
+  automatic discount you have set up, because this section cannot create one.
+{%- endcomment -%}
+{%- liquid
+  assign count = 0
+  for block in section.blocks
+    if block.settings.product != blank and block.settings.product.available
+      assign count = count | plus: 1
+    endif
+  endfor
+-%}
+{%- if count > 0 -%}
+  <div
+    class="sw-bun"
+    style="
+      {%- if section.settings.background != blank %}--sw-bg: {{ section.settings.background }};{% endif -%}
+      {%- if section.settings.text != blank %}--sw-text: {{ section.settings.text }};{% endif -%}
+      {%- if section.settings.button != blank %}--sw-button: {{ section.settings.button }};{% endif -%}
+      {%- if section.settings.button_text != blank %}--sw-button-text: {{ section.settings.button_text }};{% endif -%}
+      --sw-radius: {{ section.settings.radius }}px; --sw-pt: {{ section.settings.padding_top }}px; --sw-pb: {{ section.settings.padding_bottom }}px;"
+  >
+    <sw-bundle-builder
+      class="sw-bun__inner"
+      data-add-url="{{ routes.cart_add_url }}"
+      data-cart-url="{{ routes.cart_url }}"
+      data-after="{{ section.settings.after_add }}"
+      data-money="{{ shop.money_format | strip_html | escape }}"
+      data-percent="{{ section.settings.discount }}"
+      data-needed="{{ section.settings.discount_from }}"
+      data-add-one="{{ 'sections.sw-bundle-builder.add_one' | t }}"
+      data-add-many="{{ 'sections.sw-bundle-builder.add_many' | t: count: '000' }}"
+      data-none="{{ 'sections.sw-bundle-builder.none' | t }}"
+      data-more="{{ 'sections.sw-bundle-builder.more' | t: count: '000', percent: section.settings.discount }}"
+      data-saving="{{ 'sections.sw-bundle-builder.saving' | t: amount: '000' }}"
+      data-added="{{ 'sections.sw-bundle-builder.added' | t }}"
+      data-failed="{{ 'sections.sw-bundle-builder.failed' | t }}"
+    >
+      {%- if section.settings.heading != blank -%}
+        <h2 class="sw-bun__heading">{{ section.settings.heading }}</h2>
+      {%- endif -%}
+      <form action="{{ routes.cart_add_url }}" method="post" class="sw-bun__form">
+        <ul class="sw-bun__items" role="list">
+          {%- for block in section.blocks -%}
+            {%- assign item = block.settings.product -%}
+            {%- if item != blank and item.available -%}
+              {%- assign chosen = item.selected_or_first_available_variant -%}
+              {%- assign field = section.id | append: '-' | append: block.id -%}
+              <li class="sw-bun__item" {{ block.shopify_attributes }}>
+                <input type="checkbox" id="sw-bun-{{ field }}" class="sw-bun__check" {% if block.settings.ticked %}checked{% endif %}>
+                <label for="sw-bun-{{ field }}" class="sw-bun__label">
+                  {%- if item.featured_image != blank -%}
+                    {{ item.featured_image | image_url: width: 400 | image_tag: loading: 'lazy', widths: '150, 300, 400', sizes: '150px', alt: '' }}
+                  {%- endif -%}
+                  <span class="sw-bun__name">{{ item.title | escape }}</span>
+                  <span class="sw-bun__price" data-price>{{ chosen.price | money }}</span>
+                </label>
+                {%- if item.has_only_default_variant -%}
+                  <input type="hidden" data-variant value="{{ chosen.id }}" data-cents="{{ chosen.price }}">
+                {%- else -%}
+                  <label class="sw-bun__option">
+                    <span class="sw-bun__sr">{{ 'sections.sw-bundle-builder.option' | t: title: item.title }}</span>
+                    <select data-variant>
+                      {%- for variant in item.variants -%}
+                        <option value="{{ variant.id }}" data-cents="{{ variant.price }}" {% unless variant.available %}disabled{% endunless %} {% if variant.id == chosen.id %}selected{% endif %}>
+                          {{- variant.title | escape }}{% unless variant.available %} ({{ 'sections.sw-bundle-builder.sold_out' | t }}){% endunless -%}
+                        </option>
+                      {%- endfor -%}
+                    </select>
+                  </label>
+                {%- endif -%}
+              </li>
+            {%- endif -%}
+          {%- endfor -%}
+        </ul>
+        <div class="sw-bun__sum">
+          <p class="sw-bun__total">
+            <span>{{ 'sections.sw-bundle-builder.total' | t }}</span>
+            <s data-full hidden></s>
+            <strong data-total></strong>
+          </p>
+          <p class="sw-bun__saving" data-saving-line></p>
+          <button type="submit" class="sw-bun__button">{{ 'sections.sw-bundle-builder.add_one' | t }}</button>
+          <p class="sw-bun__status" role="status"></p>
+        </div>
+      </form>
+    </sw-bundle-builder>
+  </div>
+{%- elsif request.design_mode -%}
+  <p class="sw-bun__empty">{{ 'sections.sw-bundle-builder.empty' | t }}</p>
+{%- endif -%}
+
+{% stylesheet %}
+  .sw-bun {
+    padding: var(--sw-pt, 40px) 16px var(--sw-pb, 40px);
+    background: var(--sw-bg, transparent);
+    color: var(--sw-text, inherit);
+  }
+  .sw-bun__inner {
+    display: block;
+    max-width: 1100px;
+    margin: 0 auto;
+  }
+  .sw-bun__heading {
+    margin: 0 0 20px;
+    font-size: clamp(1.5rem, 1.2rem + 1.4vw, 2.25rem);
+    line-height: 1.15;
+    text-wrap: balance;
+  }
+  .sw-bun__form {
+    display: grid;
+    gap: 20px;
+    margin: 0;
+  }
+  .sw-bun__items {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .sw-bun__item {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .sw-bun__check {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    z-index: 1;
+    width: 24px;
+    height: 24px;
+    margin: 0;
+    accent-color: var(--sw-button, #1c1c1c);
+    cursor: pointer;
+  }
+  .sw-bun__label {
+    display: grid;
+    gap: 2px;
+    cursor: pointer;
+  }
+  .sw-bun__label img {
+    display: block;
+    width: 100%;
+    height: auto;
+    margin-bottom: 6px;
+    aspect-ratio: 1;
+    object-fit: cover;
+    border-radius: var(--sw-radius, 4px);
+    outline: 2px solid transparent;
+    outline-offset: 2px;
+  }
+  .sw-bun__check:checked + .sw-bun__label img {
+    outline-color: var(--sw-button, #1c1c1c);
+  }
+  .sw-bun__check:not(:checked) + .sw-bun__label img {
+    opacity: 0.6;
+  }
+  .sw-bun__name {
+    font-weight: 600;
+    line-height: 1.3;
+  }
+  .sw-bun__option select {
+    width: 100%;
+    min-height: 44px;
+    padding: 0 10px;
+    border: 1px solid color-mix(in srgb, currentColor 45%, transparent);
+    border-radius: var(--sw-radius, 4px);
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: 1rem;
+  }
+  .sw-bun__sum {
+    align-self: start;
+    padding: 18px;
+    border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+    border-radius: var(--sw-radius, 4px);
+  }
+  .sw-bun__sum p {
+    margin: 0;
+  }
+  .sw-bun__total {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+  }
+  .sw-bun__total span {
+    margin-inline-end: auto;
+  }
+  .sw-bun__total strong {
+    font-size: 1.375rem;
+  }
+  .sw-bun__saving {
+    min-height: 1.5em;
+    font-size: 0.9375rem;
+  }
+  .sw-bun__button {
+    width: 100%;
+    min-height: 48px;
+    margin: 12px 0 0;
+    padding: 0 20px;
+    border: 0;
+    border-radius: var(--sw-radius, 4px);
+    background: var(--sw-button, #1c1c1c);
+    color: var(--sw-button-text, #fff);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .sw-bun__button[disabled] {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+  .sw-bun__status:not(:empty) {
+    margin-top: 10px;
+  }
+  .sw-bun :focus-visible {
+    outline: 3px solid currentColor;
+    outline-offset: 2px;
+  }
+  .sw-bun__sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  @media (min-width: 900px) {
+    .sw-bun__form {
+      grid-template-columns: minmax(0, 1fr) 300px;
+      gap: 32px;
+    }
+  }
+{% endstylesheet %}
+
+{% javascript %}
+  if (!customElements.get('sw-bundle-builder')) {
+    customElements.define(
+      'sw-bundle-builder',
+      class extends HTMLElement {
+        connectedCallback() {
+          this.button = this.querySelector('.sw-bun__button');
+          this.status = this.querySelector('[role="status"]');
+          this.abort = new AbortController();
+          const on = { signal: this.abort.signal };
+          this.addEventListener('change', () => this.paint(), on);
+          this.querySelector('form').addEventListener('submit', (event) => this.add(event), on);
+          this.paint();
+        }
+        disconnectedCallback() {
+          this.abort?.abort();
+        }
+        /* The ticked rows, each with its variant and price in cents. */
+        chosen() {
+          return [...this.querySelectorAll('.sw-bun__item')].filter((row) => row.querySelector('.sw-bun__check').checked).map((row) => {
+            const field = row.querySelector('[data-variant]');
+            return { id: Number(field.value), cents: Number((field.selectedOptions?.[0] ?? field).dataset.cents) };
+          });
+        }
+        paint() {
+          for (const row of this.querySelectorAll('.sw-bun__item')) {
+            const option = row.querySelector('select')?.selectedOptions[0];
+            if (option) row.querySelector('[data-price]').textContent = this.money(Number(option.dataset.cents));
+          }
+          const items = this.chosen();
+          const full = items.reduce((sum, item) => sum + item.cents, 0);
+          const percent = Number(this.dataset.percent);
+          const needed = Number(this.dataset.needed);
+          const earned = percent > 0 && items.length >= needed;
+          const total = earned ? items.reduce((sum, item) => sum + item.cents - Math.round((item.cents * percent) / 100), 0) : full;
+          const struck = this.querySelector('[data-full]');
+          struck.hidden = !earned;
+          struck.textContent = this.money(full);
+          this.querySelector('[data-total]').textContent = this.money(total);
+          this.querySelector('[data-saving-line]').textContent = earned
+            ? this.dataset.saving.replace('000', this.money(full - total))
+            : percent > 0 && items.length ? this.dataset.more.replace('000', needed - items.length) : '';
+          this.button.disabled = !items.length;
+          this.button.textContent = !items.length ? this.dataset.none : items.length === 1 ? this.dataset.addOne : this.dataset.addMany.replace('000', items.length);
+        }
+        async add(event) {
+          event.preventDefault();
+          this.button.disabled = true;
+          this.status.textContent = '';
+          try {
+            const response = await fetch(`${this.dataset.addUrl}.js`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+              body: JSON.stringify({ items: this.chosen().map(({ id }) => ({ id, quantity: 1 })) }),
+            });
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.description);
+            this.status.textContent = this.dataset.added;
+            document.dispatchEvent(new CustomEvent('cart:refresh', { bubbles: true, detail: data }));
+            if (this.dataset.after === 'cart') window.location.assign(this.dataset.cartUrl);
+          } catch (error) {
+            this.status.textContent = error.message || this.dataset.failed;
+          } finally {
+            this.button.disabled = false;
+          }
+        }
+        money(cents) {
+          return this.dataset.money.replace(/\{\{\s*(\w+)\s*\}\}/, (_, format) => {
+            const digits = format.includes('no_decimals') ? 0 : 2;
+            const text = (cents / 100).toLocaleString(format.includes('comma') ? 'de-DE' : 'en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+            return format.includes('space') ? text.replace(/,/g, ' ').replace('.', ',') : text;
+          });
+        }
+      }
+    );
+  }
+{% endjavascript %}
+
+{% schema %}
+{
+  "name": "Bundle builder",
+  "tag": "section",
+  "max_blocks": 8,
+  "settings": [
+    { "type": "inline_richtext", "id": "heading", "label": "Heading", "default": "Goes well together" },
+    {
+      "type": "select",
+      "id": "after_add",
+      "label": "After adding to cart",
+      "options": [
+        { "value": "cart", "label": "Go to the cart page" },
+        { "value": "stay", "label": "Stay on the page" }
+      ],
+      "default": "cart"
+    },
+    { "type": "header", "content": "Discount" },
+    { "type": "paragraph", "content": "This section shows a saving but cannot create one. First make an automatic discount in Shopify for these products, then enter the same numbers here." },
+    { "type": "range", "id": "discount", "label": "Discount", "min": 0, "max": 50, "step": 1, "unit": "%", "default": 0, "info": "0 hides every mention of a saving." },
+    { "type": "range", "id": "discount_from", "label": "From this many items", "min": 2, "max": 8, "step": 1, "default": 3 },
+    { "type": "header", "content": "Appearance" },
+    { "type": "color", "id": "background", "label": "Background" },
+    { "type": "color", "id": "text", "label": "Text" },
+    { "type": "color", "id": "button", "label": "Button", "default": "#1c1c1c" },
+    { "type": "color", "id": "button_text", "label": "Button text", "default": "#ffffff" },
+    { "type": "range", "id": "radius", "label": "Corner radius", "min": 0, "max": 40, "step": 2, "unit": "px", "default": 4 },
+    { "type": "range", "id": "padding_top", "label": "Space above", "min": 0, "max": 100, "step": 4, "unit": "px", "default": 48 },
+    { "type": "range", "id": "padding_bottom", "label": "Space below", "min": 0, "max": 100, "step": 4, "unit": "px", "default": 48 }
+  ],
+  "blocks": [
+    {
+      "type": "item",
+      "name": "Product",
+      "settings": [
+        { "type": "product", "id": "product", "label": "Product" },
+        { "type": "checkbox", "id": "ticked", "label": "Ticked to begin with", "default": true }
+      ]
+    }
+  ],
+  "presets": [
+    {
+      "name": "Bundle builder",
+      "blocks": [{ "type": "item" }, { "type": "item" }, { "type": "item" }]
+    }
+  ],
+  "locales": {
+    "en": { "total": "Total", "add_one": "Add to cart", "add_many": "Add {{ count }} items to cart", "none": "Choose at least one", "more": "Add {{ count }} more to save {{ percent }}%", "saving": "You save {{ amount }}", "option": "Options for {{ title }}", "sold_out": "sold out", "added": "Added to your cart", "failed": "That could not be added. Please try again.", "empty": "Choose the products for this bundle." },
+    "de": { "total": "Summe", "add_one": "In den Warenkorb", "add_many": "{{ count }} Artikel in den Warenkorb", "none": "Wähle mindestens eins", "more": "Noch {{ count }}, dann sparst du {{ percent }} %", "saving": "Du sparst {{ amount }}", "option": "Optionen für {{ title }}", "sold_out": "ausverkauft", "added": "Zum Warenkorb hinzugefügt", "failed": "Das hat nicht geklappt. Bitte versuche es noch einmal.", "empty": "Wähle die Produkte für dieses Set." },
+    "fr": { "total": "Total", "add_one": "Ajouter au panier", "add_many": "Ajouter {{ count }} articles au panier", "none": "Choisissez au moins un article", "more": "Encore {{ count }} pour économiser {{ percent }} %", "saving": "Vous économisez {{ amount }}", "option": "Options pour {{ title }}", "sold_out": "épuisé", "added": "Ajouté au panier", "failed": "L'ajout a échoué. Veuillez réessayer.", "empty": "Choisissez les produits de ce lot." },
+    "es": { "total": "Total", "add_one": "Añadir al carrito", "add_many": "Añadir {{ count }} artículos al carrito", "none": "Elige al menos uno", "more": "Añade {{ count }} más y ahorra un {{ percent }} %", "saving": "Ahorras {{ amount }}", "option": "Opciones de {{ title }}", "sold_out": "agotado", "added": "Añadido al carrito", "failed": "No se ha podido añadir. Inténtalo de nuevo.", "empty": "Elige los productos de este pack." }
+  }
+}
+{% endschema %}

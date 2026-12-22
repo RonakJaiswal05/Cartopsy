@@ -1,0 +1,175 @@
+{%- comment -%}
+  How far the cart is from free shipping. It learns about cart changes by
+  watching the page's own network activity for cart requests, so it works with
+  any theme or cart drawer and never patches anything.
+{%- endcomment -%}
+{%- liquid
+  assign threshold = section.settings.threshold | times: 100
+  assign total = cart.total_price
+  assign left = threshold | minus: total
+  if left < 0
+    assign left = 0
+  endif
+  assign percent = 100
+  if threshold > 0
+    assign percent = total | times: 100 | divided_by: threshold | at_most: 100
+  endif
+  assign token = '000111'
+  assign left_money = left | money
+-%}
+{%- if threshold > 0 -%}
+  <div
+    class="sw-ship"
+    style="
+      {%- if section.settings.background != blank %}--sw-bg: {{ section.settings.background }};{% endif -%}
+      {%- if section.settings.text != blank %}--sw-text: {{ section.settings.text }};{% endif -%}
+      {%- if section.settings.bar != blank %}--sw-bar: {{ section.settings.bar }};{% endif -%}
+      --sw-pt: {{ section.settings.padding_top }}px; --sw-pb: {{ section.settings.padding_bottom }}px;"
+  >
+    <sw-free-shipping
+      class="sw-ship__inner"
+      data-threshold="{{ threshold }}"
+      data-cart-url="{{ routes.cart_url }}"
+      data-money="{{ shop.money_format | strip_html | escape }}"
+      data-empty="{{ 'sections.sw-free-shipping-progress.empty' | t: amount: token }}"
+      data-left="{{ 'sections.sw-free-shipping-progress.left' | t: amount: token }}"
+      data-done="{{ 'sections.sw-free-shipping-progress.done' | t }}"
+    >
+      <p class="sw-ship__text" role="status">
+        {%- if left == 0 -%}
+          {{- 'sections.sw-free-shipping-progress.done' | t -}}
+        {%- elsif total == 0 -%}
+          {{- 'sections.sw-free-shipping-progress.empty' | t: amount: left_money -}}
+        {%- else -%}
+          {{- 'sections.sw-free-shipping-progress.left' | t: amount: left_money -}}
+        {%- endif -%}
+      </p>
+      <div class="sw-ship__track" aria-hidden="true"><span style="transform: scaleX({{ percent | divided_by: 100.0 }});"></span></div>
+      {%- if section.settings.small_print != blank -%}
+        <p class="sw-ship__small">{{ section.settings.small_print }}</p>
+      {%- endif -%}
+    </sw-free-shipping>
+  </div>
+{%- endif -%}
+
+{% stylesheet %}
+  .sw-ship {
+    padding: var(--sw-pt, 12px) 16px var(--sw-pb, 12px);
+    background: var(--sw-bg, transparent);
+    color: var(--sw-text, inherit);
+  }
+  .sw-ship__inner {
+    display: block;
+    max-width: 560px;
+    margin: 0 auto;
+    text-align: center;
+  }
+  .sw-ship__text,
+  .sw-ship__small {
+    margin: 0;
+    font-size: 0.9375rem;
+    line-height: 1.4;
+  }
+  .sw-ship__small {
+    margin-top: 6px;
+    font-size: 0.8125rem;
+    opacity: 0.8;
+  }
+  .sw-ship__track {
+    height: 6px;
+    margin-top: 8px;
+    overflow: hidden;
+    border-radius: 3px;
+    background: color-mix(in srgb, currentColor 18%, transparent);
+  }
+  .sw-ship__track span {
+    display: block;
+    height: 100%;
+    border-radius: 3px;
+    background: var(--sw-bar, currentColor);
+    transform-origin: left;
+    transition: transform 0.4s ease-out;
+  }
+  [dir='rtl'] .sw-ship__track span {
+    transform-origin: right;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .sw-ship__track span {
+      transition: none;
+    }
+  }
+{% endstylesheet %}
+
+{% javascript %}
+  if (!customElements.get('sw-free-shipping')) {
+    customElements.define(
+      'sw-free-shipping',
+      class extends HTMLElement {
+        connectedCallback() {
+          this.text = this.querySelector('[role="status"]');
+          this.fill = this.querySelector('.sw-ship__track span');
+          this.refresh = this.refresh.bind(this);
+          document.addEventListener('cart:refresh', this.refresh);
+          if ('PerformanceObserver' in window) {
+            this.observer = new PerformanceObserver((list) => {
+              if (list.getEntries().some((entry) => /\/cart\/(add|change|update|clear)/.test(entry.name))) this.refresh();
+            });
+            this.observer.observe({ type: 'resource' });
+          }
+        }
+        disconnectedCallback() {
+          document.removeEventListener('cart:refresh', this.refresh);
+          this.observer?.disconnect();
+        }
+        async refresh() {
+          try {
+            const response = await fetch(`${this.dataset.cartUrl}.js`, { headers: { Accept: 'application/json' } });
+            this.paint((await response.json()).total_price);
+          } catch {
+            /* Keep the last known amount. */
+          }
+        }
+        paint(total) {
+          const threshold = Number(this.dataset.threshold);
+          const left = Math.max(0, threshold - total);
+          this.fill.style.transform = `scaleX(${Math.min(1, total / threshold)})`;
+          this.text.textContent = left === 0 ? this.dataset.done : (total ? this.dataset.left : this.dataset.empty).replace('000111', this.money(left));
+        }
+        money(cents) {
+          return this.dataset.money.replace(/\{\{\s*(\w+)\s*\}\}/, (_, format) => {
+            const comma = format.includes('comma');
+            const text = (cents / 100).toLocaleString(comma ? 'de-DE' : 'en-US', {
+              minimumFractionDigits: format.includes('no_decimals') ? 0 : 2,
+              maximumFractionDigits: format.includes('no_decimals') ? 0 : 2,
+            });
+            return format.includes('space') ? text.replace(/,/g, ' ').replace('.', ',') : text;
+          });
+        }
+      }
+    );
+  }
+{% endjavascript %}
+
+{% schema %}
+{
+  "name": "Free shipping progress",
+  "tag": "section",
+  "settings": [
+    { "type": "number", "id": "threshold", "label": "Free shipping from", "default": 50, "info": "In your shop's currency. This only shows a message: set the same amount in Settings > Shipping and delivery." },
+    { "type": "inline_richtext", "id": "small_print", "label": "Small print", "info": "For example, which countries it applies to." },
+    { "type": "header", "content": "Appearance" },
+    { "type": "color", "id": "background", "label": "Background" },
+    { "type": "color", "id": "text", "label": "Text" },
+    { "type": "color", "id": "bar", "label": "Bar" },
+    { "type": "range", "id": "padding_top", "label": "Space above", "min": 0, "max": 60, "step": 2, "unit": "px", "default": 14 },
+    { "type": "range", "id": "padding_bottom", "label": "Space below", "min": 0, "max": 60, "step": 2, "unit": "px", "default": 14 }
+  ],
+  "presets": [{ "name": "Free shipping progress" }],
+  "locales": {
+    "en": { "empty": "Free shipping on orders from {{ amount }}", "left": "{{ amount }} away from free shipping", "done": "Your order ships free" },
+    "de": { "empty": "Kostenloser Versand ab {{ amount }}", "left": "Noch {{ amount }} bis zum kostenlosen Versand", "done": "Deine Bestellung wird kostenlos versendet" },
+    "fr": { "empty": "Livraison offerte dès {{ amount }}", "left": "Plus que {{ amount }} pour la livraison offerte", "done": "La livraison est offerte" },
+    "es": { "empty": "Envío gratis a partir de {{ amount }}", "left": "Te faltan {{ amount }} para el envío gratis", "done": "Tu pedido tiene envío gratis" }
+  }
+}
+{% endschema %}

@@ -1,0 +1,229 @@
+{%- comment -%}
+  Questions and answers with native disclosure elements: they open without
+  JavaScript, work with a keyboard and are found by the browser's page search.
+{%- endcomment -%}
+{%- liquid
+  assign level = section.settings.heading_level
+  assign answered = 0
+  for block in section.blocks
+    if block.settings.question != blank and block.settings.answer != blank
+      assign answered = answered | plus: 1
+    endif
+  endfor
+-%}
+<div
+  class="sw-faq"
+  style="
+    {%- if section.settings.background != blank %}--sw-bg: {{ section.settings.background }};{% endif -%}
+    {%- if section.settings.text != blank %}--sw-text: {{ section.settings.text }};{% endif -%}
+    {%- if section.settings.accent != blank %}--sw-accent: {{ section.settings.accent }};{% endif -%}
+    --sw-pt: {{ section.settings.padding_top }}px; --sw-pb: {{ section.settings.padding_bottom }}px;"
+>
+  <div class="sw-faq__inner{% if section.settings.layout == 'beside' %} sw-faq__inner--beside{% endif %}">
+    <div class="sw-faq__intro">
+      {%- if section.settings.heading != blank -%}
+        <{{ level }} class="sw-faq__heading">{{ section.settings.heading }}</{{ level }}>
+      {%- endif -%}
+      {%- if section.settings.intro != blank -%}
+        <div class="sw-faq__lead">{{ section.settings.intro }}</div>
+      {%- endif -%}
+      {%- if section.settings.contact_link != blank -%}
+        <a class="sw-faq__contact" href="{{ section.settings.contact_link }}">{{ 'sections.sw-faq.contact' | t }}</a>
+      {%- endif -%}
+    </div>
+    <div class="sw-faq__list">
+      {%- for block in section.blocks -%}
+        {%- if block.settings.question != blank -%}
+          <details
+            class="sw-faq__item"
+            {% if section.settings.one_at_a_time %}name="sw-faq-{{ section.id }}"{% endif %}
+            {% if section.settings.open_first and forloop.first %}open{% endif %}
+            {{ block.shopify_attributes }}
+          >
+            <summary class="sw-faq__question">
+              <span>{{ block.settings.question | escape }}</span>
+              <svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 10h14"/><path class="sw-faq__upright" d="M10 3v14"/></svg>
+            </summary>
+            <div class="sw-faq__answer">{{ block.settings.answer }}</div>
+          </details>
+        {%- endif -%}
+      {%- endfor -%}
+    </div>
+  </div>
+</div>
+{%- if section.settings.structured_data and answered > 0 -%}
+  <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "FAQPage",
+      "mainEntity": [
+        {%- assign written = 0 -%}
+        {%- for block in section.blocks -%}
+          {%- if block.settings.question != blank and block.settings.answer != blank -%}
+            {%- assign written = written | plus: 1 -%}
+            {
+              "@type": "Question",
+              "name": {{ block.settings.question | json }},
+              "acceptedAnswer": { "@type": "Answer", "text": {{ block.settings.answer | strip_newlines | json }} }
+            }{% if written < answered %},{% endif %}
+          {%- endif -%}
+        {%- endfor -%}
+      ]
+    }
+  </script>
+{%- endif -%}
+
+{% stylesheet %}
+  .sw-faq {
+    padding: var(--sw-pt, 40px) 16px var(--sw-pb, 40px);
+    background: var(--sw-bg, transparent);
+    color: var(--sw-text, inherit);
+  }
+  .sw-faq__inner {
+    display: grid;
+    gap: 24px;
+    max-width: 760px;
+    margin: 0 auto;
+  }
+  .sw-faq__heading {
+    margin: 0;
+    font-size: clamp(1.5rem, 1.2rem + 1.4vw, 2.25rem);
+    line-height: 1.15;
+    text-wrap: balance;
+  }
+  .sw-faq__lead {
+    margin-top: 10px;
+    font-size: 1rem;
+    line-height: 1.5;
+  }
+  .sw-faq__lead p {
+    margin: 0;
+  }
+  .sw-faq__contact {
+    display: inline-block;
+    margin-top: 14px;
+    padding: 4px 0;
+    color: inherit;
+    text-underline-offset: 4px;
+  }
+  .sw-faq__list {
+    border-top: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+  }
+  .sw-faq__item {
+    border-bottom: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+  }
+  .sw-faq__question {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-height: 56px;
+    padding: 12px 0;
+    font-size: 1.0625rem;
+    font-weight: 600;
+    line-height: 1.35;
+    list-style: none;
+    cursor: pointer;
+  }
+  .sw-faq__question::-webkit-details-marker {
+    display: none;
+  }
+  .sw-faq__question svg {
+    flex: none;
+    color: var(--sw-accent, currentColor);
+  }
+  .sw-faq__question:focus-visible {
+    outline: 2px solid var(--sw-accent, currentColor);
+    outline-offset: 2px;
+  }
+  .sw-faq__item[open] .sw-faq__upright {
+    visibility: hidden;
+  }
+  .sw-faq__answer {
+    max-width: 65ch;
+    padding: 0 36px 20px 0;
+    font-size: 1rem;
+    line-height: 1.6;
+  }
+  .sw-faq__answer > :first-child {
+    margin-top: 0;
+  }
+  .sw-faq__answer > :last-child {
+    margin-bottom: 0;
+  }
+  @media (min-width: 900px) {
+    .sw-faq__inner--beside {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+      gap: 48px;
+      max-width: 1200px;
+    }
+  }
+{% endstylesheet %}
+
+{% schema %}
+{
+  "name": "Questions and answers",
+  "tag": "section",
+  "settings": [
+    { "type": "inline_richtext", "id": "heading", "label": "Heading", "default": "Good questions" },
+    {
+      "type": "select",
+      "id": "heading_level",
+      "label": "Heading level",
+      "options": [
+        { "value": "h2", "label": "H2" },
+        { "value": "h3", "label": "H3" }
+      ],
+      "default": "h2"
+    },
+    { "type": "richtext", "id": "intro", "label": "Introduction" },
+    { "type": "url", "id": "contact_link", "label": "Contact page" },
+    { "type": "header", "content": "Behaviour" },
+    { "type": "checkbox", "id": "open_first", "label": "Start with the first one open", "default": true },
+    { "type": "checkbox", "id": "one_at_a_time", "label": "Close others when one opens", "default": false },
+    { "type": "checkbox", "id": "structured_data", "label": "Add FAQPage structured data", "default": true, "info": "Helps machines read the answers. Search engines rarely show it as a rich result for shops, so do not expect stars from it. Use it once per page." },
+    { "type": "header", "content": "Appearance" },
+    {
+      "type": "select",
+      "id": "layout",
+      "label": "Layout",
+      "options": [
+        { "value": "stacked", "label": "Heading above" },
+        { "value": "beside", "label": "Heading beside" }
+      ],
+      "default": "beside"
+    },
+    { "type": "color", "id": "background", "label": "Background" },
+    { "type": "color", "id": "text", "label": "Text" },
+    { "type": "color", "id": "accent", "label": "Icons" },
+    { "type": "range", "id": "padding_top", "label": "Space above", "min": 0, "max": 100, "step": 4, "unit": "px", "default": 48 },
+    { "type": "range", "id": "padding_bottom", "label": "Space below", "min": 0, "max": 100, "step": 4, "unit": "px", "default": 48 }
+  ],
+  "blocks": [
+    {
+      "type": "question",
+      "name": "Question",
+      "settings": [
+        { "type": "text", "id": "question", "label": "Question", "default": "What do people ask before they buy?" },
+        { "type": "richtext", "id": "answer", "label": "Answer", "default": "<p>Answer it here in two or three plain sentences.</p>" }
+      ]
+    }
+  ],
+  "presets": [
+    {
+      "name": "Questions and answers",
+      "blocks": [
+        { "type": "question", "settings": { "question": "When will my order arrive?", "answer": "<p>Say how long it takes to pack an order, how long delivery takes, and what happens at weekends.</p>" } },
+        { "type": "question", "settings": { "question": "Can I send it back?", "answer": "<p>Say how many days people have, what condition it should be in, and who pays for the return.</p>" } },
+        { "type": "question", "settings": { "question": "How do I look after it?", "answer": "<p>Give the care steps for this product, in the order someone would do them.</p>" } }
+      ]
+    }
+  ],
+  "locales": {
+    "en": { "contact": "Ask us something else" },
+    "de": { "contact": "Frag uns etwas anderes" },
+    "fr": { "contact": "Posez-nous une autre question" },
+    "es": { "contact": "Pregúntanos otra cosa" }
+  }
+}
+{% endschema %}

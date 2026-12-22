@@ -1,0 +1,371 @@
+{%- comment -%}
+  Size help. A size chart in a native dialog, a cm / inch switch, and a finder:
+  type one measurement and the matching row is marked. Values are entered once,
+  in centimetres, as a number or a range such as 24-26.
+{%- endcomment -%}
+{%- assign rows = section.blocks | where: 'type', 'size' -%}
+{%- if rows.size > 0 -%}
+  <div class="sw-size" style="--sw-radius: {{ section.settings.radius }}px; --sw-pt: {{ section.settings.padding_top }}px; --sw-pb: {{ section.settings.padding_bottom }}px;
+    {%- if section.settings.accent != blank %}--sw-accent: {{ section.settings.accent }};{% endif -%}
+    {%- if section.settings.accent_text != blank %}--sw-accent-text: {{ section.settings.accent_text }};{% endif -%}">
+    <sw-size-help
+      class="sw-size__inner"
+      data-match="{{ 'sections.sw-size-help.match' | t: size: '000' }}"
+      data-between="{{ 'sections.sw-size-help.between' | t: smaller: '000', larger: '111' }}"
+      data-outside="{{ 'sections.sw-size-help.outside' | t }}"
+    >
+      <button type="button" class="sw-size__open" data-open>
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 15.5l13-13 6 6-13 13zM6 12l2.5 2.5M9 9l3.5 3.5M12 6l2.5 2.5"/></svg>
+        <span>{{ section.settings.button | escape }}</span>
+      </button>
+      {%- if section.settings.fit_note != blank -%}
+        <p class="sw-size__fit">{{ section.settings.fit_note }}</p>
+      {%- endif -%}
+      <dialog class="sw-size__dialog" aria-labelledby="sw-size-{{ section.id }}">
+        <div class="sw-size__head">
+          <h2 id="sw-size-{{ section.id }}">{{ section.settings.heading }}</h2>
+          <button type="button" class="sw-size__close" data-close aria-label="{{ 'sections.sw-size-help.close' | t }}">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg>
+          </button>
+        </div>
+        <div class="sw-size__body">
+          {%- if section.settings.guide != blank -%}
+            {{ section.settings.guide | image_url: width: 900 | image_tag: loading: 'lazy', class: 'sw-size__guide', widths: '450, 900', sizes: '(min-width: 600px) 560px, 100vw' }}
+          {%- endif -%}
+          {%- if section.settings.how != blank -%}
+            <div class="sw-size__how">{{ section.settings.how }}</div>
+          {%- endif -%}
+          <div class="sw-size__tools">
+            <label class="sw-size__find">
+              <span>{{ 'sections.sw-size-help.your' | t: name: section.settings.column_1 }}</span>
+              <span class="sw-size__field"><input type="number" inputmode="decimal" min="0" step="any" data-find><span data-unit-name>cm</span></span>
+            </label>
+            <fieldset class="sw-size__units">
+              <legend class="sw-size__sr">{{ 'sections.sw-size-help.units' | t }}</legend>
+              <label><input type="radio" name="sw-unit-{{ section.id }}" value="cm" checked><span>cm</span></label>
+              <label><input type="radio" name="sw-unit-{{ section.id }}" value="in"><span>in</span></label>
+            </fieldset>
+          </div>
+          <p class="sw-size__answer" role="status"></p>
+          <div class="sw-size__scroll" tabindex="0" role="region" aria-label="{{ 'sections.sw-size-help.chart' | t }}">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">{{ 'sections.sw-size-help.size' | t }}</th>
+                  <th scope="col">{{ section.settings.column_1 | escape }}</th>
+                  {%- if section.settings.column_2 != blank -%}<th scope="col">{{ section.settings.column_2 | escape }}</th>{%- endif -%}
+                  {%- if section.settings.column_3 != blank -%}<th scope="col">{{ section.settings.column_3 | escape }}</th>{%- endif -%}
+                </tr>
+              </thead>
+              <tbody>
+                {%- for block in rows -%}
+                  <tr data-size="{{ block.settings.name | escape }}" {{ block.shopify_attributes }}>
+                    <th scope="row">{{ block.settings.name | escape }}</th>
+                    <td data-cm="{{ block.settings.value_1 | escape }}">{{ block.settings.value_1 | escape }}</td>
+                    {%- if section.settings.column_2 != blank -%}<td {% if section.settings.convert_2 %}data-cm="{{ block.settings.value_2 | escape }}"{% endif %}>{{ block.settings.value_2 | escape }}</td>{%- endif -%}
+                    {%- if section.settings.column_3 != blank -%}<td {% if section.settings.convert_3 %}data-cm="{{ block.settings.value_3 | escape }}"{% endif %}>{{ block.settings.value_3 | escape }}</td>{%- endif -%}
+                  </tr>
+                {%- endfor -%}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </dialog>
+    </sw-size-help>
+  </div>
+{%- endif -%}
+
+{% stylesheet %}
+  .sw-size {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: var(--sw-pt, 0) 16px var(--sw-pb, 0);
+  }
+  .sw-size__inner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 16px;
+  }
+  .sw-size__open {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+    cursor: pointer;
+  }
+  .sw-size__fit {
+    margin: 0;
+    font-size: 0.9375rem;
+  }
+  .sw-size__dialog {
+    width: min(600px, 100vw - 24px);
+    max-height: min(760px, 100dvh - 24px);
+    margin: auto;
+    padding: 0;
+    overflow: auto;
+    border: 0;
+    border-radius: var(--sw-radius, 4px);
+    background: #fff;
+    color: #1c1c1c;
+  }
+  .sw-size__dialog::backdrop {
+    background: rgb(20 20 20 / 55%);
+  }
+  .sw-size__head {
+    position: sticky;
+    top: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 12px 12px 20px;
+    border-bottom: 1px solid rgb(0 0 0 / 12%);
+    background: inherit;
+  }
+  .sw-size__head h2 {
+    margin: 0;
+    font-size: 1.25rem;
+    line-height: 1.2;
+  }
+  .sw-size__close {
+    display: grid;
+    width: 44px;
+    height: 44px;
+    border: 0;
+    background: none;
+    color: inherit;
+    cursor: pointer;
+    place-items: center;
+  }
+  .sw-size__body {
+    padding: 16px 20px 24px;
+  }
+  .sw-size__guide {
+    display: block;
+    width: 100%;
+    height: auto;
+    margin-bottom: 14px;
+    border-radius: var(--sw-radius, 4px);
+  }
+  .sw-size__how {
+    font-size: 1rem;
+    line-height: 1.5;
+  }
+  .sw-size__how p {
+    margin: 0 0 14px;
+  }
+  .sw-size__tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 14px;
+  }
+  .sw-size__find > span:first-child {
+    display: block;
+    margin-bottom: 4px;
+    font-weight: 600;
+  }
+  .sw-size__field {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .sw-size__field input {
+    width: 110px;
+    height: 44px;
+    padding: 0 10px;
+    border: 1px solid rgb(0 0 0 / 55%);
+    border-radius: var(--sw-radius, 4px);
+    background: #fff;
+    color: inherit;
+    font: inherit;
+    font-size: 1rem;
+  }
+  .sw-size__units {
+    display: flex;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  .sw-size__units label {
+    position: relative;
+    cursor: pointer;
+  }
+  .sw-size__units input {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+  .sw-size__units span {
+    display: grid;
+    min-width: 52px;
+    height: 44px;
+    border: 1px solid rgb(0 0 0 / 55%);
+    place-items: center;
+  }
+  .sw-size__units label + label span {
+    border-inline-start: 0;
+  }
+  .sw-size__units input:checked + span {
+    background: var(--sw-accent, #1c1c1c);
+    color: var(--sw-accent-text, #fff);
+  }
+  .sw-size__answer {
+    min-height: 1.5em;
+    margin: 12px 0;
+    font-weight: 600;
+  }
+  .sw-size__scroll {
+    overflow-x: auto;
+  }
+  .sw-size table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 1rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .sw-size table th,
+  .sw-size table td {
+    padding: 10px 12px;
+    border: 0;
+    border-bottom: 1px solid rgb(0 0 0 / 12%);
+    text-align: start;
+    white-space: nowrap;
+  }
+  .sw-size tr[data-found] > * {
+    background: var(--sw-accent, #1c1c1c);
+    color: var(--sw-accent-text, #fff);
+  }
+  .sw-size :focus-visible,
+  .sw-size__units input:focus-visible + span {
+    outline: 3px solid currentColor;
+    outline-offset: 2px;
+  }
+  .sw-size__sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+{% endstylesheet %}
+
+{% javascript %}
+  if (!customElements.get('sw-size-help')) {
+    customElements.define(
+      'sw-size-help',
+      class extends HTMLElement {
+        connectedCallback() {
+          this.dialog = this.querySelector('dialog');
+          this.input = this.querySelector('[data-find]');
+          this.answer = this.querySelector('[role="status"]');
+          this.abort = new AbortController();
+          const on = { signal: this.abort.signal };
+          this.querySelector('[data-open]').addEventListener('click', () => this.dialog.showModal(), on);
+          this.querySelector('[data-close]').addEventListener('click', () => this.dialog.close(), on);
+          this.dialog.addEventListener('click', (event) => event.target === this.dialog && this.dialog.close(), on);
+          this.input.addEventListener('input', () => this.find(), on);
+          this.addEventListener('change', (event) => event.target.type === 'radio' && this.convert(event.target.value), on);
+          this.unit = 'cm';
+        }
+        disconnectedCallback() {
+          this.abort?.abort();
+        }
+        range(text) {
+          const numbers = (text.replace(/,/g, '.').match(/\d+(\.\d+)?/g) || []).map(Number);
+          return numbers.length ? [numbers[0], numbers[1] ?? numbers[0]] : null;
+        }
+        convert(unit) {
+          const before = Number(this.input.value);
+          if (this.input.value && unit !== this.unit) this.input.value = Math.round((unit === 'in' ? before / 2.54 : before * 2.54) * 10) / 10;
+          this.unit = unit;
+          this.querySelector('[data-unit-name]').textContent = unit;
+          for (const cell of this.querySelectorAll('[data-cm]')) {
+            cell.textContent = unit === 'cm' ? cell.dataset.cm : cell.dataset.cm.replace(/\d+([.,]\d+)?/g, (n) => Math.round((Number(n.replace(',', '.')) / 2.54) * 10) / 10);
+          }
+        }
+        find() {
+          const value = Number(this.input.value) * (this.unit === 'in' ? 2.54 : 1);
+          const rows = [...this.querySelectorAll('tr[data-size]')].map((row) => ({ row, range: this.range(row.cells[1].dataset.cm) })).filter((r) => r.range);
+          rows.forEach(({ row }) => row.removeAttribute('data-found'));
+          this.answer.textContent = '';
+          if (!value) return;
+          /* Half a millimetre of grace, so 9.4 in finds the 24 cm row. */
+          const hit = rows.find(({ range }) => value >= range[0] - 0.13 && value <= range[1] + 0.13);
+          if (hit) {
+            hit.row.setAttribute('data-found', '');
+            this.answer.textContent = this.dataset.match.replace('000', hit.row.dataset.size);
+            return;
+          }
+          const above = rows.find(({ range }) => range[0] > value);
+          const below = rows.filter(({ range }) => range[1] < value).pop();
+          this.answer.textContent = above && below ? this.dataset.between.replace('000', below.row.dataset.size).replace('111', above.row.dataset.size) : this.dataset.outside;
+        }
+      }
+    );
+  }
+{% endjavascript %}
+
+{% schema %}
+{
+  "name": "Size help",
+  "tag": "section",
+  "settings": [
+    { "type": "text", "id": "button", "label": "Button text", "default": "Find my size" },
+    { "type": "inline_richtext", "id": "fit_note", "label": "Fit note", "info": "One honest line, such as: runs small, take one size up." },
+    { "type": "header", "content": "Chart" },
+    { "type": "inline_richtext", "id": "heading", "label": "Heading", "default": "Size chart" },
+    { "type": "richtext", "id": "how", "label": "How to measure", "default": "<p>Stand on a sheet of paper, mark heel and toe, and measure between the marks.</p>" },
+    { "type": "image_picker", "id": "guide", "label": "Measuring picture" },
+    { "type": "text", "id": "column_1", "label": "First column", "default": "Foot length", "info": "Shoppers search this one. Always in centimetres." },
+    { "type": "text", "id": "column_2", "label": "Second column", "default": "UK size" },
+    { "type": "checkbox", "id": "convert_2", "label": "Second column is in centimetres", "default": false },
+    { "type": "text", "id": "column_3", "label": "Third column", "default": "EU size" },
+    { "type": "checkbox", "id": "convert_3", "label": "Third column is in centimetres", "default": false },
+    { "type": "header", "content": "Appearance" },
+    { "type": "color", "id": "accent", "label": "Highlight" },
+    { "type": "color", "id": "accent_text", "label": "Text on highlight" },
+    { "type": "range", "id": "radius", "label": "Corner radius", "min": 0, "max": 40, "step": 2, "unit": "px", "default": 4 },
+    { "type": "range", "id": "padding_top", "label": "Space above", "min": 0, "max": 100, "step": 4, "unit": "px", "default": 8 },
+    { "type": "range", "id": "padding_bottom", "label": "Space below", "min": 0, "max": 100, "step": 4, "unit": "px", "default": 8 }
+  ],
+  "blocks": [
+    {
+      "type": "size",
+      "name": "Size",
+      "settings": [
+        { "type": "text", "id": "name", "label": "Size", "default": "M" },
+        { "type": "text", "id": "value_1", "label": "First column", "default": "24-26" },
+        { "type": "text", "id": "value_2", "label": "Second column" },
+        { "type": "text", "id": "value_3", "label": "Third column" }
+      ]
+    }
+  ],
+  "presets": [
+    {
+      "name": "Size help",
+      "blocks": [
+        { "type": "size", "settings": { "name": "S", "value_1": "22-24", "value_2": "3-5", "value_3": "36-38" } },
+        { "type": "size", "settings": { "name": "M", "value_1": "24.5-26.5", "value_2": "6-8", "value_3": "39-42" } },
+        { "type": "size", "settings": { "name": "L", "value_1": "27-29.5", "value_2": "9-12", "value_3": "43-47" } }
+      ]
+    }
+  ],
+  "locales": {
+    "en": { "close": "Close", "your": "Your {{ name }}", "units": "Units", "size": "Size", "chart": "Size chart", "match": "Your size is {{ size }}.", "between": "You are between {{ smaller }} and {{ larger }}. Take the larger one for a looser fit.", "outside": "That is outside our size range." },
+    "de": { "close": "Schließen", "your": "{{ name }} bei dir", "units": "Einheiten", "size": "Größe", "chart": "Größentabelle", "match": "Deine Größe ist {{ size }}.", "between": "Du liegst zwischen {{ smaller }} und {{ larger }}. Für mehr Weite nimm die größere.", "outside": "Das liegt außerhalb unserer Größen." },
+    "fr": { "close": "Fermer", "your": "{{ name }} chez vous", "units": "Unités", "size": "Taille", "chart": "Guide des tailles", "match": "Votre taille est {{ size }}.", "between": "Vous êtes entre {{ smaller }} et {{ larger }}. Prenez la plus grande pour plus d'aisance.", "outside": "C'est en dehors de nos tailles." },
+    "es": { "close": "Cerrar", "your": "Tu medida: {{ name }}", "units": "Unidades", "size": "Talla", "chart": "Guía de tallas", "match": "Tu talla es {{ size }}.", "between": "Estás entre {{ smaller }} y {{ larger }}. Elige la mayor si lo prefieres holgado.", "outside": "Está fuera de nuestras tallas." }
+  }
+}
+{% endschema %}

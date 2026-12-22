@@ -1,0 +1,210 @@
+{%- comment -%}
+  Reviews summary. The score comes only from Shopify's standard review
+  metafields (reviews.rating and reviews.rating_count), which review apps fill
+  in. No score, no stars: it never shows a number that was typed by hand.
+{%- endcomment -%}
+{%- liquid
+  assign rating = product.metafields.reviews.rating.value
+  assign count = product.metafields.reviews.rating_count.value | default: 0
+  assign score = rating.rating | times: 1.0
+  assign best = rating.scale_max | default: '5.0' | times: 1.0
+  assign has_score = false
+  if rating != blank and count > 0
+    assign has_score = true
+  endif
+-%}
+{%- if has_score or section.blocks.size > 0 -%}
+  <div
+    class="sw-rev"
+    style="
+      {%- if section.settings.background != blank %}--sw-bg: {{ section.settings.background }};{% endif -%}
+      {%- if section.settings.text != blank %}--sw-text: {{ section.settings.text }};{% endif -%}
+      {%- if section.settings.stars != blank %}--sw-stars: {{ section.settings.stars }};{% endif -%}
+      --sw-radius: {{ section.settings.radius }}px; --sw-pt: {{ section.settings.padding_top }}px; --sw-pb: {{ section.settings.padding_bottom }}px;"
+  >
+    <div class="sw-rev__inner">
+      <div class="sw-rev__head">
+        {%- if section.settings.heading != blank -%}
+          <h2 class="sw-rev__heading">{{ section.settings.heading }}</h2>
+        {%- endif -%}
+        {%- if has_score -%}
+          {%- assign shown = score | round: 1 -%}
+          <p class="sw-rev__score">
+            <strong>{{ shown }}</strong>
+            <span class="sw-rev__stars" role="img" aria-label="{{ 'sections.sw-reviews-summary.out_of' | t: score: shown, best: best }}" style="--sw-fill: {{ score | times: 100.0 | divided_by: best }}%;"></span>
+            <span>
+              {%- if count == 1 -%}
+                {{- 'sections.sw-reviews-summary.count_one' | t: count: count -}}
+              {%- else -%}
+                {{- 'sections.sw-reviews-summary.count_many' | t: count: count -}}
+              {%- endif -%}
+            </span>
+          </p>
+          {%- if section.settings.anchor != blank -%}
+            <a class="sw-rev__all" href="{{ section.settings.anchor | escape }}">{{ 'sections.sw-reviews-summary.all' | t }}</a>
+          {%- endif -%}
+        {%- elsif request.design_mode -%}
+          <p class="sw-rev__hint">{{ 'sections.sw-reviews-summary.no_score' | t }}</p>
+        {%- endif -%}
+      </div>
+      {%- if section.blocks.size > 0 -%}
+        <ul class="sw-rev__quotes" role="list">
+          {%- for block in section.blocks -%}
+            <li class="sw-rev__quote" {{ block.shopify_attributes }}>
+              <figure>
+                {%- if block.settings.stars > 0 -%}
+                  {%- assign full = block.settings.stars | times: 20 -%}
+                  <span class="sw-rev__stars" role="img" aria-label="{{ 'sections.sw-reviews-summary.out_of' | t: score: block.settings.stars, best: 5 }}" style="--sw-fill: {{ full }}%;"></span>
+                {%- endif -%}
+                <blockquote>{{ block.settings.quote }}</blockquote>
+                {%- if block.settings.author != blank -%}
+                  <figcaption>
+                    {{- block.settings.author | escape -}}
+                    {%- if block.settings.detail != blank -%}<span>{{ block.settings.detail | escape }}</span>{%- endif -%}
+                  </figcaption>
+                {%- endif -%}
+              </figure>
+            </li>
+          {%- endfor -%}
+        </ul>
+      {%- endif -%}
+    </div>
+  </div>
+{%- endif -%}
+
+{% stylesheet %}
+  .sw-rev {
+    padding: var(--sw-pt, 40px) 16px var(--sw-pb, 40px);
+    background: var(--sw-bg, transparent);
+    color: var(--sw-text, inherit);
+  }
+  .sw-rev__inner {
+    max-width: 1200px;
+    margin: 0 auto;
+  }
+  .sw-rev__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 6px 24px;
+    margin-bottom: 20px;
+  }
+  .sw-rev__heading {
+    margin: 0;
+    font-size: clamp(1.5rem, 1.2rem + 1.4vw, 2.25rem);
+    line-height: 1.15;
+  }
+  .sw-rev__score {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+  }
+  .sw-rev__score strong {
+    font-size: 1.25rem;
+  }
+  .sw-rev__all {
+    color: inherit;
+    text-underline-offset: 4px;
+  }
+  .sw-rev__hint {
+    margin: 0;
+    font-size: 0.9375rem;
+    font-style: italic;
+  }
+  .sw-rev__stars {
+    --star: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M10 1.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8L10 14.9l-5.2 2.7 1-5.8L1.6 7.7l5.8-.8z'/%3E%3C/svg%3E");
+    display: inline-block;
+    width: 100px;
+    height: 20px;
+    background: linear-gradient(90deg, var(--sw-stars, currentColor) var(--sw-fill), color-mix(in srgb, currentColor 22%, transparent) var(--sw-fill));
+    -webkit-mask: var(--star) 0 / 20px 20px repeat-x;
+    mask: var(--star) 0 / 20px 20px repeat-x;
+  }
+  [dir='rtl'] .sw-rev__stars {
+    transform: scaleX(-1);
+  }
+  .sw-rev__quotes {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .sw-rev__quote figure {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    height: 100%;
+    margin: 0;
+    padding: 18px;
+    border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+    border-radius: var(--sw-radius, 4px);
+  }
+  .sw-rev__quote blockquote {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    font-size: 1.0625rem;
+    font-style: normal;
+    line-height: 1.5;
+  }
+  .sw-rev__quote blockquote p {
+    margin: 0;
+  }
+  .sw-rev__quote figcaption {
+    margin-top: auto;
+    font-size: 0.9375rem;
+    font-weight: 600;
+  }
+  .sw-rev__quote figcaption span {
+    display: block;
+    font-weight: 400;
+    opacity: 0.8;
+  }
+{% endstylesheet %}
+
+{% schema %}
+{
+  "name": "Reviews summary",
+  "tag": "section",
+  "settings": [
+    { "type": "inline_richtext", "id": "heading", "label": "Heading", "default": "What customers say" },
+    { "type": "paragraph", "content": "The score and count are read from your review app through Shopify's standard metafields. They cannot be typed in." },
+    { "type": "text", "id": "anchor", "label": "Link to all reviews", "info": "For example #reviews, or the id your review app uses." },
+    { "type": "header", "content": "Appearance" },
+    { "type": "color", "id": "stars", "label": "Stars" },
+    { "type": "color", "id": "background", "label": "Background" },
+    { "type": "color", "id": "text", "label": "Text" },
+    { "type": "range", "id": "radius", "label": "Corner radius", "min": 0, "max": 40, "step": 2, "unit": "px", "default": 4 },
+    { "type": "range", "id": "padding_top", "label": "Space above", "min": 0, "max": 100, "step": 4, "unit": "px", "default": 48 },
+    { "type": "range", "id": "padding_bottom", "label": "Space below", "min": 0, "max": 100, "step": 4, "unit": "px", "default": 48 }
+  ],
+  "blocks": [
+    {
+      "type": "quote",
+      "name": "Customer quote",
+      "limit": 6,
+      "settings": [
+        { "type": "richtext", "id": "quote", "label": "Quote", "default": "<p>Paste a real customer's words here, exactly as they wrote them.</p>" },
+        { "type": "text", "id": "author", "label": "Name", "default": "Customer name" },
+        { "type": "text", "id": "detail", "label": "Detail", "info": "What they bought, or when." },
+        { "type": "range", "id": "stars", "label": "Their rating", "min": 0, "max": 5, "step": 1, "default": 0, "info": "0 hides the stars." }
+      ]
+    }
+  ],
+  "presets": [
+    {
+      "name": "Reviews summary",
+      "blocks": [{ "type": "quote" }, { "type": "quote" }, { "type": "quote" }]
+    }
+  ],
+  "locales": {
+    "en": { "out_of": "{{ score }} out of {{ best }}", "count_one": "from {{ count }} review", "count_many": "from {{ count }} reviews", "all": "Read all reviews", "no_score": "No review score found for this product. Shoppers will not see this line." },
+    "de": { "out_of": "{{ score }} von {{ best }}", "count_one": "aus {{ count }} Bewertung", "count_many": "aus {{ count }} Bewertungen", "all": "Alle Bewertungen lesen", "no_score": "Keine Bewertung für dieses Produkt gefunden. Kunden sehen diese Zeile nicht." },
+    "fr": { "out_of": "{{ score }} sur {{ best }}", "count_one": "sur {{ count }} avis", "count_many": "sur {{ count }} avis", "all": "Lire tous les avis", "no_score": "Aucune note trouvée pour ce produit. Les clients ne voient pas cette ligne." },
+    "es": { "out_of": "{{ score }} de {{ best }}", "count_one": "de {{ count }} opinión", "count_many": "de {{ count }} opiniones", "all": "Leer todas las opiniones", "no_score": "Este producto no tiene puntuación. Los clientes no ven esta línea." }
+  }
+}
+{% endschema %}

@@ -1,0 +1,352 @@
+{%- comment -%}
+  Sticky buy bar. Stays out of the way until the page's own buy button has
+  scrolled off, then offers the same product, variant and price at the bottom.
+  Works on any product template: it watches the theme's existing buy button.
+{%- endcomment -%}
+{%- if product != blank -%}
+  {%- liquid
+    assign current = product.selected_or_first_available_variant
+    assign bar_image = current.featured_image | default: product.featured_image
+  -%}
+  <sw-sticky-buy-bar
+    class="sw-bar{% unless section.settings.show_desktop %} sw-bar--phone{% endunless %}"
+    data-watch="{{ section.settings.watch | default: 'form[action*="/cart/add"] [type="submit"]' | escape }}"
+    data-after="{{ section.settings.after_add }}"
+    data-add-url="{{ routes.cart_add_url }}"
+    data-cart-url="{{ routes.cart_url }}"
+    data-added="{{ 'sections.sw-sticky-buy-bar.added' | t }}"
+    data-failed="{{ 'sections.sw-sticky-buy-bar.failed' | t }}"
+    data-add="{{ 'sections.sw-sticky-buy-bar.add' | t }}"
+    data-sold-out="{{ 'sections.sw-sticky-buy-bar.sold_out' | t }}"
+    style="
+      {%- if section.settings.background != blank %}--sw-bg: {{ section.settings.background }};{% endif -%}
+      {%- if section.settings.text != blank %}--sw-text: {{ section.settings.text }};{% endif -%}
+      {%- if section.settings.button != blank %}--sw-button: {{ section.settings.button }};{% endif -%}
+      {%- if section.settings.button_text != blank %}--sw-button-text: {{ section.settings.button_text }};{% endif -%}
+      --sw-radius: {{ section.settings.radius }}px;"
+    role="region"
+    aria-label="{{ 'sections.sw-sticky-buy-bar.label' | t }}"
+    hidden
+  >
+    <div class="sw-bar__inner">
+      {%- if section.settings.show_image and bar_image != blank -%}
+        {{ bar_image | image_url: width: 120 | image_tag: class: 'sw-bar__image', loading: 'lazy', widths: '60, 120', sizes: '48px', alt: '' }}
+      {%- endif -%}
+      <div class="sw-bar__text">
+        <p class="sw-bar__title">{{ product.title | escape }}</p>
+        <p class="sw-bar__price">
+          <span data-price>{{ current.price | money }}</span>
+          <s data-compare {% unless current.compare_at_price > current.price %}hidden{% endunless %}>{{ current.compare_at_price | money }}</s>
+        </p>
+      </div>
+      {%- assign form_id = 'sw-bar-form-' | append: section.id -%}
+      {%- form 'product', product, id: form_id, class: 'sw-bar__form', novalidate: 'novalidate' -%}
+        {%- if product.has_only_default_variant -%}
+          <input type="hidden" name="id" value="{{ current.id }}">
+        {%- else -%}
+          <label class="sw-bar__select">
+            <span class="sw-bar__sr">{{ 'sections.sw-sticky-buy-bar.choose' | t }}</span>
+            <select name="id">
+              {%- for variant in product.variants -%}
+                <option
+                  value="{{ variant.id }}"
+                  data-price="{{ variant.price | money | strip_html | escape }}"
+                  data-compare="{% if variant.compare_at_price > variant.price %}{{ variant.compare_at_price | money | strip_html | escape }}{% endif %}"
+                  {% unless variant.available %}data-sold-out{% endunless %}
+                  {% if variant.id == current.id %}selected{% endif %}
+                >
+                  {{- variant.title | escape }}{% unless variant.available %} ({{ 'sections.sw-sticky-buy-bar.sold_out' | t }}){% endunless -%}
+                </option>
+              {%- endfor -%}
+            </select>
+          </label>
+        {%- endif -%}
+        <button type="submit" class="sw-bar__button" {% unless current.available %}disabled{% endunless %}>
+          {%- if current.available -%}
+            {{- 'sections.sw-sticky-buy-bar.add' | t -}}
+          {%- else -%}
+            {{- 'sections.sw-sticky-buy-bar.sold_out' | t -}}
+          {%- endif -%}
+        </button>
+      {%- endform -%}
+    </div>
+    <p class="sw-bar__status" role="status"></p>
+  </sw-sticky-buy-bar>
+{%- endif -%}
+
+{% stylesheet %}
+  .sw-bar {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 30;
+    display: block;
+    padding-bottom: env(safe-area-inset-bottom, 0);
+    background: var(--sw-bg, #fff);
+    color: var(--sw-text, #1c1c1c);
+    border-top: 1px solid color-mix(in srgb, currentColor 16%, transparent);
+    transition: transform 0.22s ease-out, visibility 0.22s;
+  }
+  .sw-bar[hidden] {
+    display: block;
+    visibility: hidden;
+    transform: translateY(100%);
+  }
+  .sw-bar__inner {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 10px 16px;
+  }
+  .sw-bar__image {
+    flex: none;
+    width: 48px;
+    height: 48px;
+    object-fit: cover;
+    border-radius: min(var(--sw-radius, 4px), 12px);
+  }
+  .sw-bar__text {
+    flex: 1;
+    min-width: 0;
+  }
+  .sw-bar__title,
+  .sw-bar__price {
+    margin: 0;
+    font-size: 0.9375rem;
+    line-height: 1.3;
+  }
+  .sw-bar__title {
+    overflow: hidden;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .sw-bar__price s {
+    margin-inline-start: 6px;
+    opacity: 0.7;
+  }
+  .sw-bar__form {
+    display: flex;
+    gap: 8px;
+    margin: 0;
+  }
+  .sw-bar__select select {
+    max-width: 180px;
+    min-height: 44px;
+    padding: 0 10px;
+    border: 1px solid color-mix(in srgb, currentColor 40%, transparent);
+    border-radius: var(--sw-radius, 4px);
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: 1rem;
+  }
+  .sw-bar__button {
+    min-height: 44px;
+    padding: 0 22px;
+    border: 0;
+    border-radius: var(--sw-radius, 4px);
+    background: var(--sw-button, #1c1c1c);
+    color: var(--sw-button-text, #fff);
+    font: inherit;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .sw-bar__button[disabled] {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+  .sw-bar :focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+  }
+  .sw-bar__status {
+    margin: 0;
+    padding: 0 16px;
+    font-size: 0.875rem;
+    text-align: center;
+  }
+  .sw-bar__status:not(:empty) {
+    padding-bottom: 10px;
+  }
+  .sw-bar__sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  @media (min-width: 750px) {
+    .sw-bar--phone {
+      display: none !important;
+    }
+  }
+  @media (max-width: 479px) {
+    .sw-bar__image {
+      display: none;
+    }
+    .sw-bar__select select {
+      max-width: 104px;
+    }
+    .sw-bar__button {
+      padding: 0 16px;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .sw-bar {
+      transition: none;
+    }
+  }
+{% endstylesheet %}
+
+{% javascript %}
+  if (!customElements.get('sw-sticky-buy-bar')) {
+    customElements.define(
+      'sw-sticky-buy-bar',
+      class extends HTMLElement {
+        connectedCallback() {
+          this.form = this.querySelector('form');
+          this.button = this.querySelector('.sw-bar__button');
+          this.select = this.querySelector('select[name="id"]');
+          this.status = this.querySelector('[role="status"]');
+          this.abort = new AbortController();
+          const on = { signal: this.abort.signal };
+          this.select?.addEventListener('change', () => this.paint(), on);
+          this.form.addEventListener('submit', (event) => this.add(event), on);
+          document.addEventListener('change', (event) => this.follow(event), on);
+
+          const target = [...document.querySelectorAll(this.dataset.watch)].find((el) => !this.contains(el));
+          if (!target) {
+            this.hidden = false;
+            return;
+          }
+          this.observer = new IntersectionObserver(([entry]) => {
+            this.hidden = entry.isIntersecting || entry.boundingClientRect.top > 0;
+          });
+          this.observer.observe(target);
+        }
+        disconnectedCallback() {
+          this.observer?.disconnect();
+          this.abort?.abort();
+        }
+        /* Keep the same variant selected as the theme's own form. */
+        follow(event) {
+          if (!this.select || this.contains(event.target)) return;
+          requestAnimationFrame(() => {
+            const main = [...document.querySelectorAll('form[action*="/cart/add"] [name="id"]')].find((el) => !this.contains(el));
+            if (main?.value && main.value !== this.select.value) {
+              this.select.value = main.value;
+              this.paint();
+            }
+          });
+        }
+        paint() {
+          const option = this.select.selectedOptions[0];
+          const soldOut = option.hasAttribute('data-sold-out');
+          const compare = this.querySelector('[data-compare]');
+          this.querySelector('[data-price]').textContent = option.dataset.price;
+          compare.textContent = option.dataset.compare;
+          compare.hidden = !option.dataset.compare;
+          this.button.disabled = soldOut;
+          this.button.textContent = soldOut ? this.dataset.soldOut : this.dataset.add;
+          this.status.textContent = '';
+        }
+        async add(event) {
+          if (this.dataset.after !== 'stay') return;
+          event.preventDefault();
+          this.button.disabled = true;
+          try {
+            const response = await fetch(`${this.dataset.addUrl}.js`, {
+              method: 'POST',
+              headers: { Accept: 'application/json' },
+              body: new FormData(this.form),
+            });
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.description);
+            this.status.textContent = this.dataset.added;
+            document.dispatchEvent(new CustomEvent('cart:refresh', { bubbles: true, detail: data }));
+          } catch (error) {
+            this.status.textContent = error.message || this.dataset.failed;
+          } finally {
+            this.button.disabled = false;
+          }
+        }
+      }
+    );
+  }
+{% endjavascript %}
+
+{% schema %}
+{
+  "name": "Sticky buy bar",
+  "tag": "section",
+  "class": "sw-section-bar",
+  "limit": 1,
+  "enabled_on": { "templates": ["product"] },
+  "settings": [
+    { "type": "header", "content": "Behaviour" },
+    {
+      "type": "select",
+      "id": "after_add",
+      "label": "After adding to cart",
+      "options": [
+        { "value": "cart", "label": "Go to the cart page" },
+        { "value": "stay", "label": "Stay on the page" }
+      ],
+      "default": "cart",
+      "info": "If your theme has a cart drawer, \"Stay\" sends it a cart:refresh event."
+    },
+    { "type": "checkbox", "id": "show_desktop", "label": "Show on desktop too", "default": true },
+    { "type": "checkbox", "id": "show_image", "label": "Show product image", "default": true },
+    {
+      "type": "text",
+      "id": "watch",
+      "label": "Buy button to watch",
+      "info": "CSS selector. Leave empty to use the theme's add to cart button."
+    },
+    { "type": "header", "content": "Colours" },
+    { "type": "color", "id": "background", "label": "Background", "default": "#ffffff" },
+    { "type": "color", "id": "text", "label": "Text", "default": "#1c1c1c" },
+    { "type": "color", "id": "button", "label": "Button", "default": "#1c1c1c" },
+    { "type": "color", "id": "button_text", "label": "Button text", "default": "#ffffff" },
+    { "type": "range", "id": "radius", "label": "Corner radius", "min": 0, "max": 40, "step": 2, "unit": "px", "default": 4 }
+  ],
+  "presets": [{ "name": "Sticky buy bar" }],
+  "locales": {
+    "en": {
+      "label": "Buy this product",
+      "add": "Add to cart",
+      "sold_out": "Sold out",
+      "choose": "Choose an option",
+      "added": "Added to your cart",
+      "failed": "That could not be added. Please try again."
+    },
+    "de": {
+      "label": "Dieses Produkt kaufen",
+      "add": "In den Warenkorb",
+      "sold_out": "Ausverkauft",
+      "choose": "Variante wählen",
+      "added": "Zum Warenkorb hinzugefügt",
+      "failed": "Das hat nicht geklappt. Bitte versuche es noch einmal."
+    },
+    "fr": {
+      "label": "Acheter ce produit",
+      "add": "Ajouter au panier",
+      "sold_out": "Épuisé",
+      "choose": "Choisir une option",
+      "added": "Ajouté au panier",
+      "failed": "L'ajout a échoué. Veuillez réessayer."
+    },
+    "es": {
+      "label": "Comprar este producto",
+      "add": "Añadir al carrito",
+      "sold_out": "Agotado",
+      "choose": "Elige una opción",
+      "added": "Añadido al carrito",
+      "failed": "No se ha podido añadir. Inténtalo de nuevo."
+    }
+  }
+}
+{% endschema %}

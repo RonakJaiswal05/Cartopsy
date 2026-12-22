@@ -1,0 +1,58 @@
+{
+  "name": "storewright",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A conversion lab for Shopify stores: inspect the public pages, see the evidence, and build the fix as real Online Store 2.0 sections.",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "dev": "tsx src/server/index.ts",
+    "build": "vite build",
+    "start": "NODE_ENV=production tsx src/server/index.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "e2e": "playwright test",
+    "check:theme": "tsx scripts/theme-check.ts",
+    "build:images": "tsx scripts/build-demo-images.ts",
+    "build:artifact": "vite build --config vite.artifact.config.ts",
+    "reset": "node -e \"require('node:fs').rmSync('data',{recursive:true,force:true})\""
+  },
+  "dependencies": {
+    "@fontsource-variable/archivo": "^5.3.1",
+    "@fontsource/bagel-fat-one": "^5.3.1",
+    "@fontsource/dm-sans": "^5.3.1",
+    "@fontsource/figtree": "^5.3.1",
+    "@fontsource/gilda-display": "^5.3.1",
+    "@fontsource/rethink-sans": "^5.3.1",
+    "@hono/node-server": "^2.1.13",
+    "@vitejs/plugin-react": "^6.3.1",
+    "cheerio": "^1.2.0",
+    "css-tree": "^3.2.1",
+    "fflate": "^0.8.4",
+    "hono": "^5.0.4",
+    "liquidjs": "^10.31.1",
+    "playwright-core": "^1.63.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tsx": "^4.23.16",
+    "vite": "^8.4.5",
+    "wouter": "^3.13.0"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.63.0",
+    "@shopify/theme-check-common": "^4.2.0",
+    "@shopify/theme-check-docs-updater": "^4.2.0",
+    "@shopify/theme-check-node": "^4.2.0",
+    "@types/css-tree": "^3.2.0",
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "fast-check": "^5.0.1",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}

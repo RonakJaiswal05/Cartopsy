@@ -1,0 +1,223 @@
+{%- comment -%}
+  Compare products side by side. A real table with real headers; on a phone it
+  scrolls sideways while the row names stay put. Type yes or no in a cell to
+  get a tick or a dash that screen readers announce as words.
+{%- endcomment -%}
+{%- liquid
+  assign items = section.settings.products
+  assign columns = items.size
+-%}
+{%- if columns > 0 -%}
+  <div
+    class="sw-cmp"
+    style="
+      {%- if section.settings.background != blank %}--sw-bg: {{ section.settings.background }};{% endif -%}
+      {%- if section.settings.text != blank %}--sw-text: {{ section.settings.text }};{% endif -%}
+      {%- if section.settings.highlight != blank %}--sw-high: {{ section.settings.highlight }};{% endif -%}
+      --sw-radius: {{ section.settings.radius }}px; --sw-pt: {{ section.settings.padding_top }}px; --sw-pb: {{ section.settings.padding_bottom }}px;"
+  >
+    <div class="sw-cmp__inner">
+      {%- if section.settings.heading != blank -%}
+        <h2 class="sw-cmp__heading" id="sw-cmp-{{ section.id }}">{{ section.settings.heading }}</h2>
+      {%- endif -%}
+      <div class="sw-cmp__scroll" role="region" tabindex="0" aria-label="{{ 'sections.sw-comparison-table.label' | t }}">
+        <table class="sw-cmp__table">
+          <thead>
+            <tr>
+              <td></td>
+              {%- for item in items -%}
+                {%- assign here = false -%}
+                {%- if product.id == item.id -%}{%- assign here = true -%}{%- endif -%}
+                <th scope="col" {% if here %}class="sw-cmp__here"{% endif %}>
+                  {%- if item.featured_image != blank -%}
+                    {{ item.featured_image | image_url: width: 480 | image_tag: loading: 'lazy', widths: '180, 360, 480', sizes: '180px', alt: '' }}
+                  {%- endif -%}
+                  {%- if here -%}
+                    <span class="sw-cmp__name">{{ item.title | escape }}</span>
+                    <span class="sw-cmp__note">{{ 'sections.sw-comparison-table.viewing' | t }}</span>
+                  {%- else -%}
+                    <a class="sw-cmp__name" href="{{ item.url }}">{{ item.title | escape }}</a>
+                  {%- endif -%}
+                </th>
+              {%- endfor -%}
+            </tr>
+          </thead>
+          <tbody>
+            {%- if section.settings.show_price -%}
+              <tr>
+                <th scope="row">{{ 'sections.sw-comparison-table.price' | t }}</th>
+                {%- for item in items -%}
+                  <td {% if product.id == item.id %}class="sw-cmp__here"{% endif %}>
+                    {%- if item.price_varies -%}{{ 'sections.sw-comparison-table.from' | t }} {% endif -%}
+                    {{- item.price_min | money -}}
+                  </td>
+                {%- endfor -%}
+              </tr>
+            {%- endif -%}
+            {%- for block in section.blocks -%}
+              <tr {{ block.shopify_attributes }}>
+                <th scope="row">{{ block.settings.label | escape }}</th>
+                {%- for item in items -%}
+                  {%- liquid
+                    assign key = 'value_' | append: forloop.index
+                    assign value = block.settings[key]
+                    assign word = value | downcase | strip
+                  -%}
+                  <td {% if product.id == item.id %}class="sw-cmp__here"{% endif %}>
+                    {%- if word == 'yes' -%}
+                      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="{{ 'sections.sw-comparison-table.yes' | t }}"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+                    {%- elsif word == 'no' or word == '' -%}
+                      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" role="img" aria-label="{{ 'sections.sw-comparison-table.no' | t }}" opacity=".6"><path d="M7 12h10"/></svg>
+                    {%- else -%}
+                      {{- value | escape -}}
+                    {%- endif -%}
+                  </td>
+                {%- endfor -%}
+              </tr>
+            {%- endfor -%}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+{%- elsif request.design_mode -%}
+  <p class="sw-cmp__empty">{{ 'sections.sw-comparison-table.empty' | t }}</p>
+{%- endif -%}
+
+{% stylesheet %}
+  .sw-cmp {
+    padding: var(--sw-pt, 40px) 16px var(--sw-pb, 40px);
+    background: var(--sw-bg, transparent);
+    color: var(--sw-text, inherit);
+  }
+  .sw-cmp__inner {
+    max-width: 1000px;
+    margin: 0 auto;
+  }
+  .sw-cmp__heading {
+    margin: 0 0 20px;
+    font-size: clamp(1.5rem, 1.2rem + 1.4vw, 2.25rem);
+    line-height: 1.15;
+    text-wrap: balance;
+  }
+  .sw-cmp__scroll {
+    margin-inline: -16px;
+    padding-inline: 16px;
+    overflow-x: auto;
+  }
+  .sw-cmp__scroll:focus-visible {
+    outline: 2px solid currentColor;
+  }
+  .sw-cmp__table {
+    width: 100%;
+    border: 0;
+    border-spacing: 0;
+    border-collapse: separate;
+    font-size: 1rem;
+    line-height: 1.4;
+  }
+  .sw-cmp__table th,
+  .sw-cmp__table td {
+    min-width: 132px;
+    padding: 12px;
+    border: 0;
+    border-bottom: 1px solid color-mix(in srgb, currentColor 16%, transparent);
+    font-weight: inherit;
+    text-align: center;
+    vertical-align: middle;
+  }
+  .sw-cmp__table thead th,
+  .sw-cmp__table thead td {
+    vertical-align: bottom;
+  }
+  .sw-cmp__table tr > :first-child {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    min-width: 108px;
+    max-width: 200px;
+    padding-inline-start: 0;
+    background: var(--sw-bg, var(--color-background-solid, #fff));
+    font-weight: 600;
+    text-align: start;
+  }
+  .sw-cmp__table img {
+    display: block;
+    width: 100%;
+    max-width: 180px;
+    height: auto;
+    margin: 0 auto 10px;
+    aspect-ratio: 1;
+    object-fit: cover;
+    border-radius: var(--sw-radius, 4px);
+  }
+  .sw-cmp__name {
+    display: block;
+    color: inherit;
+    font-weight: 600;
+    text-underline-offset: 3px;
+  }
+  .sw-cmp__note {
+    display: block;
+    font-size: 0.875rem;
+  }
+  .sw-cmp__table .sw-cmp__here {
+    background: var(--sw-high, color-mix(in srgb, currentColor 6%, transparent));
+  }
+  .sw-cmp__table thead .sw-cmp__here {
+    border-radius: var(--sw-radius, 4px) var(--sw-radius, 4px) 0 0;
+  }
+  .sw-cmp__table svg {
+    display: inline-block;
+    vertical-align: middle;
+  }
+{% endstylesheet %}
+
+{% schema %}
+{
+  "name": "Comparison table",
+  "tag": "section",
+  "settings": [
+    { "type": "inline_richtext", "id": "heading", "label": "Heading", "default": "Which one is right for you?" },
+    { "type": "product_list", "id": "products", "label": "Products", "limit": 4, "info": "The first product fills the first column, and so on. On a product page, the product being viewed is highlighted." },
+    { "type": "checkbox", "id": "show_price", "label": "Show prices", "default": true },
+    { "type": "header", "content": "Appearance" },
+    { "type": "color", "id": "background", "label": "Background" },
+    { "type": "color", "id": "text", "label": "Text" },
+    { "type": "color", "id": "highlight", "label": "Current product column" },
+    { "type": "range", "id": "radius", "label": "Corner radius", "min": 0, "max": 40, "step": 2, "unit": "px", "default": 4 },
+    { "type": "range", "id": "padding_top", "label": "Space above", "min": 0, "max": 100, "step": 4, "unit": "px", "default": 48 },
+    { "type": "range", "id": "padding_bottom", "label": "Space below", "min": 0, "max": 100, "step": 4, "unit": "px", "default": 48 }
+  ],
+  "blocks": [
+    {
+      "type": "row",
+      "name": "Row",
+      "settings": [
+        { "type": "text", "id": "label", "label": "Row name", "default": "Best for" },
+        { "type": "paragraph", "content": "Type yes or no for a tick or a dash." },
+        { "type": "text", "id": "value_1", "label": "First product" },
+        { "type": "text", "id": "value_2", "label": "Second product" },
+        { "type": "text", "id": "value_3", "label": "Third product" },
+        { "type": "text", "id": "value_4", "label": "Fourth product" }
+      ]
+    }
+  ],
+  "presets": [
+    {
+      "name": "Comparison table",
+      "blocks": [
+        { "type": "row", "settings": { "label": "Best for", "value_1": "Every day", "value_2": "Gifts", "value_3": "Travel" } },
+        { "type": "row", "settings": { "label": "Machine washable", "value_1": "yes", "value_2": "yes", "value_3": "no" } },
+        { "type": "row", "settings": { "label": "Weight", "value_1": "Light", "value_2": "Medium", "value_3": "Heavy" } }
+      ]
+    }
+  ],
+  "locales": {
+    "en": { "label": "Product comparison", "viewing": "You are looking at this one", "price": "Price", "from": "from", "yes": "Yes", "no": "No", "empty": "Choose two to four products to compare." },
+    "de": { "label": "Produktvergleich", "viewing": "Dieses siehst du gerade an", "price": "Preis", "from": "ab", "yes": "Ja", "no": "Nein", "empty": "Wähle zwei bis vier Produkte zum Vergleichen." },
+    "fr": { "label": "Comparaison de produits", "viewing": "Vous regardez celui-ci", "price": "Prix", "from": "à partir de", "yes": "Oui", "no": "Non", "empty": "Choisissez deux à quatre produits à comparer." },
+    "es": { "label": "Comparación de productos", "viewing": "Estás viendo este", "price": "Precio", "from": "desde", "yes": "Sí", "no": "No", "empty": "Elige de dos a cuatro productos para comparar." }
+  }
+}
+{% endschema %}
