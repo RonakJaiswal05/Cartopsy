@@ -109,7 +109,8 @@ The server fetches addresses that strangers type, so this got the most care.
 - Chromium's own sandbox stays on. It cannot start as root, as in many containers; then the server says so and runs without it.
 - `robots.txt` patterns are matched without regular expressions, so none can be written to hang the server.
 - A shop's text can try to give Claude orders. It is fenced off and marked as material, Claude has no tools to misuse, its answer has a fixed shape and is shown as plain text, and its claims are looked up.
-- The most a call can cost is set aside before it starts, so calls at the same time cannot pass the daily limit together. A call with an unknown cost counts in full.
+- The most a call is likely to cost is written down before it starts and corrected afterwards, so calls at the same time cannot pass the daily limit together, and a restart forgets nothing. A call with an unknown cost counts in full.
+- An address that leads to another site starts again at that site's front door, under that site's `robots.txt`.
 - Previews run in a frame with no origin and no network. Store text is escaped by the sections and capped when it is read.
 - The API checks host and origin, so another website cannot drive a copy running on your machine.
 
@@ -122,7 +123,7 @@ npm run build
 PUBLIC_ORIGIN=https://lab.example.com ADMIN_PASSWORD='at least 12 characters' TRUST_PROXY=1 npm start
 ```
 
-To let anyone paste a shop, add `PUBLIC_AUDITS=1` and a key. Visitors can audit, read, ask and compare. They cannot see which shops others looked at, what an audit cost, or anything in the studio, tests and client reports. Each visitor gets four shops an hour, a shop that was read in the last day is not read again, and visitors' shops are deleted after two weeks.
+To let anyone paste a shop, add `PUBLIC_AUDITS=1` and a key. Visitors can audit, read, ask and compare. They cannot see which shops others looked at, anything you looked at yourself, what an audit cost, or the studio, tests and client reports. Each visitor gets four shops an hour and at most half of the daily limit, all visitors together at most four fifths, a shop that was read in the last day is not read again, and visitors' shops are deleted after two weeks.
 
 Run it as a normal user behind a reverse proxy that handles https. Client reports, their pictures and PDFs, and the A/B collector stay open, because clients and shoppers have no password. Everything else needs the login. The practice shops can be inspected but not visited from outside.
 
@@ -132,7 +133,7 @@ All from this repository, on a 4-core Linux container.
 
 | What | Result |
 | --- | --- |
-| Unit and integration tests | 316 pass, about 45 s |
+| Unit and integration tests | 327 pass, about 45 s |
 | Browser tests on the production build | 84 pass, about 2 min |
 | Claims in an audit of a real shop, written by Claude from the brief alone | 32 of 32 found on the pages |
 | Cost of an audit with 17 pages and 14 pictures, worked out from its size | About $0.37 to $0.53 with the default model, $0.05 to $0.07 with Claude Haiku 5.5 |

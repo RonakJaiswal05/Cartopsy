@@ -9,6 +9,7 @@ import { savedAudit } from '../src/audit/saved.ts';
 import { createApp, type AppOptions } from '../src/server/app.ts';
 import { registerDemoHost } from '../src/net/guard.ts';
 import { openDb } from '../src/server/db.ts';
+import { network } from '../src/server/limits.ts';
 
 const HOME = 'http://localhost:5180', PASSWORD = 'a long test password', dirs: string[] = [];
 afterAll(() => dirs.forEach((d) => rmSync(d, { recursive: true, force: true })));
@@ -50,6 +51,11 @@ describe('audits', () => {
     expect(await say(new BrainError('Claude is busy.'))).toBe('Claude is busy.');
     expect(await say(new Error('secret /root/path'))).not.toContain('secret');
   });
+  it('asks once more when the shape is wrong, and pays for both', async () => {
+    let n = 0; const s = setup({ brain: brain({ audit: async () => { if (!n++) throw new BrainError('Not finished.', 0.3, true); return { answer: savedAudit('kettlewick')!.answer, model: 'm', cost: 0.2 }; } }) });
+    s.add('one'); await s.call('/api/inspections/one/audit', {}); expect((await s.settled('one')).cost).toBeCloseTo(0.5);
+    expect((s.db.prepare('SELECT usd FROM spending').get() as { usd: number }).usd).toBeCloseTo(0.5);
+  });
   it('says so when there is no key, or the shop was read before audits existed', async () => {
     const s = setup(); s.add('one'); expect((await s.call('/api/inspections/one/audit', {})).status).toBe(503);
     expect((await s.settled('one')).status).toBe('off');
@@ -84,24 +90,39 @@ describe('questions', () => {
 describe('open to visitors', () => {
   const open = { password: PASSWORD, publicAudits: true, brain: brain() };
   it('lets a visitor audit and read, and nothing else', async () => {
-    const s = setup(open); s.add('one'); s.add('demo', 'kettlewick.test');
+    const s = setup(open); s.add('one', 'a.example', { visitor: 1 }); s.add('mine', 'b.example'); s.add('demo', 'kettlewick.test');
     expect((await s.call('/api/inspections/one')).status).toBe(200);
+    for (const path of ['/api/inspections/mine', '/api/compare/one/mine', '/shots/mine-home-phone.jpg']) expect((await s.call(path)).status, path).toBe(401);
+    expect((await s.call('/api/inspections/mine/ask', ask('q'))).status).toBe(401);
+    expect((await s.call('/api/inspections', null)).status).toBe(400);
     for (const [path, body, method] of [['/api/agency'], ['/api/experiments'], ['/api/inspections/one/audit', {}], ['/api/inspections/one', undefined, 'DELETE'], ['/api/reports', {}], ['/api/demo/kettlewick/repair', { repairs: [] }], ['/api/demo/kettlewick/reset', {}], ['/api/experiments', {}], ['/shots/one-home-phone-part1.jpg']] as [string, unknown?, string?][]) expect((await s.call(path, body, {}, method)).status, path).toBe(401);
   });
   it('does not show visitors which shops others looked at, or what an audit cost', async () => {
     registerDemoHost('kettlewick.test', 1);
-    const s = setup(open); s.add('one'); s.add('demo', 'kettlewick.test'); const h = await s.login();
+    const s = setup(open); s.add('one', 'a.example', { visitor: 1 }); s.add('demo', 'kettlewick.test'); const h = await s.login();
     await s.call('/api/inspections/one/audit', {}, h); expect((await s.settled('one', h)).cost).toBe(0.2);
     expect((await s.settled('one')).cost).toBeNull();
     const hosts = async (x = {}) => ((await (await s.call('/api/stores', undefined, x)).json()) as { stores: { host: string }[] }).stores.map((y) => y.host);
     expect(await hosts()).toEqual(['kettlewick.test']); expect(await hosts(h)).toContain('a.example');
   });
   it('limits each visitor, limits the day, and reuses an audit of the same shop', async () => {
-    const s = setup({ ...open, publicDaily: 6 }); s.add('one', 'known.example', { started: Date.now() - 3 * 3_600_000 });
+    const s = setup({ ...open, publicDaily: 7 }); s.add('one', 'known.example', { visitor: 1, started: Date.now() - 3 * 3_600_000 }); s.add('mine', 'private.example', { started: Date.now() - 1000 });
     expect(await (await s.call('/api/inspections', { url: 'known.example' })).json()).toMatchObject({ id: 'one' });
+    expect(((await (await s.call('/api/inspections', { url: 'private.example/?key=x' }, { 'x-ip': 'c' })).json()) as { id: string }).id).not.toBe('mine');
     const tries = async (ip: string, n: number) => { const out: number[] = []; for (let i = 0; i < n; i++) { out.push((await s.call('/api/inspections', { url: `http://${ip}${i}.invalid` }, { 'x-ip': ip })).status); await new Promise((r) => setTimeout(r, 30)); } return out; };
     expect(await tries('a', 5)).toEqual([200, 200, 200, 200, 429]);
-    expect(await tries('b', 3)).toEqual([200, 200, 429]); // six for everybody
+    expect(await tries('b', 3)).toEqual([200, 429, 429]); // seven for everybody, with the two above
+  });
+  it('counts a whole IPv6 block as one visitor', () => {
+    expect(network('2001:db8:1:2:3::1')).toBe(network('2001:0db8:1:2:ffff::9')); expect(network('2001:db8:1:3::1')).not.toBe(network('2001:db8:1:2::1'));
+    expect(network('::ffff:10.0.0.1')).toBe('10.0.0.1'); expect(network('10.0.0.2')).toBe('10.0.0.2'); expect(network('local')).toBe('local');
+  });
+  it('tries only the audit again when Claude could not finish, and keeps the owner\'s troubles private', async () => {
+    let works = false; const s = setup({ ...open, brain: brain({ audit: async () => { if (!works) throw new BrainError('The Claude account has no credit left.'); return { answer: savedAudit('kettlewick')!.answer, model: 'm', cost: 0.2 }; } }) });
+    s.add('one', 'known.example', { visitor: 1 }); const h = await s.login(); await s.call('/api/inspections/one/audit', {}, h);
+    expect((await s.settled('one', h)).error).toMatch(/credit/); expect((await s.settled('one')).error).not.toMatch(/credit/);
+    works = true; expect(await (await s.call('/api/inspections', { url: 'known.example' })).json()).toMatchObject({ id: 'one' });
+    expect((await s.settled('one')).status).toBe('done');
   });
   it('stays closed without the switch', async () => { const s = setup({ password: PASSWORD, brain: brain() }); s.add('one'); expect((await s.call('/api/inspections/one')).status).toBe(401); expect((await s.call('/api/inspections', { url: 'a.example' })).status).toBe(401); });
   it('forgets visitors\' shops after two weeks, and keeps the owner\'s', () => {

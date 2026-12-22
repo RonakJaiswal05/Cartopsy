@@ -38,7 +38,7 @@ const FULL = 12_000, REST = 5000, ANSWERS = new Set(['delivery', 'returns', 'que
 const start = (p: ReadPage) => { const most = p.views.length || p.n <= 4 || ANSWERS.has(p.kind) ? FULL : REST; return safe(p.text.slice(0, most)) + (p.text.length > most ? '\n<cut>The page goes on. You were not given the rest.</cut>' : ''); };
 
 export function describeShop(reading: Reading, x: Inspection): string {
-  const page = (p: ReadPage) => `<page n="${p.n}" kind="${kindName[p.kind] ?? p.kind}" path="${safe(new URL(p.url).pathname)}">\n<title>${safe(p.title)}</title>\n${p.description ? `<search_description>${safe(p.description)}</search_description>\n` : ''}${start(p)}\n</page>`;
+  const page = (p: ReadPage) => `<page n="${p.n}" kind="${kindName[p.kind] ?? p.kind}" path="${safe(new URL(p.url).pathname.slice(0, 300))}">\n<title>${safe(p.title)}</title>\n${p.description ? `<search_description>${safe(p.description)}</search_description>\n` : ''}${start(p)}\n</page>`;
   const goods = x.profile.products.slice(0, 24).map((p) => { const v = p.variants[0]; return `- ${safe(p.title)}${p.product_type ? ` (${safe(p.product_type)})` : ''}: ${v.price} ${x.profile.currency}${v.compare_at_price && Number(v.compare_at_price) > Number(v.price) ? `, was ${v.compare_at_price}` : ''}${p.variants.every((y) => y.available === false) ? ', sold out' : ''}`; });
   return `<shop address="${safe(x.host)}">
 ${reading.pages.map(page).join('\n')}

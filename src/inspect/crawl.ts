@@ -55,7 +55,7 @@ async function run(input: string, opts: InspectOptions, stops: Stops): Promise<I
   const analyst = startAnalyst();
   stops.list.push(analyst.stop);
   const say = opts.progress ?? (() => {});
-  const start = parsePublicUrl(/^https?:\/\//i.test(input) ? input : `${/\.test(\/|$)/.test(input) ? 'http' : 'https'}://${input}`);
+  let start = parsePublicUrl(/^https?:\/\//i.test(input) ? input : `${/\.test(\/|$)/.test(input) ? 'http' : 'https'}://${input}`);
   const demo = isDemoHost(start.hostname);
   if (demo) start.protocol = 'http:';
   let requests = 0, robots: RobotsRules = parseRobots(''), last = 0;
@@ -74,15 +74,26 @@ async function run(input: string, opts: InspectOptions, stops: Stops): Promise<I
   };
 
   say('robots', 'Reading robots.txt');
-  const robotsFile = await guardedFetch(new URL('/robots.txt', start).href, { maxBytes: 600_000, timeoutMs: 10_000 }).catch((e: GuardError) => {
-    if (e.code === 'blocked_address' || e.code === 'dns' || e.code === 'bad_url') throw e;
-    return null;
-  });
-  requests++;
-  if (robotsFile?.status === 200) robots = parseRobots(robotsFile.body.toString('utf8'));
+  const readRobots = async () => {
+    const robotsFile = await guardedFetch(new URL('/robots.txt', start).href, { maxBytes: 600_000, timeoutMs: 10_000 }).catch((e: GuardError) => {
+      if (e.code === 'blocked_address' || e.code === 'dns' || e.code === 'bad_url') throw e;
+      return null;
+    });
+    requests++;
+    robots = parseRobots(robotsFile?.status === 200 ? robotsFile.body.toString('utf8') : '');
+  };
+  await readRobots();
 
   say('pages', 'Fetching the home page');
-  const home = await get(new URL('/', start).href);
+  let home = await get(new URL('/', start).href);
+  // An address may lead to another one, as shop.com does to www.shop.com. That one has its own rules, and we start at its front door: otherwise anybody could have an odd page of somebody else's shop shown as its home page.
+  for (let moves = 0; new URL(home.url).host !== start.host; moves++) {
+    if (moves === 2) throw new GuardError('network', 'This address keeps sending us somewhere else.');
+    start = new URL('/', home.url);
+    if (!demo && isDemoHost(start.hostname)) throw new GuardError('network', 'This address leads to a practice shop.');
+    await readRobots();
+    if (home.url !== start.href || !robots.allows('/')) home = await get(start.href);
+  }
   if (home.status === 401 || /\/password$/.test(new URL(home.url).pathname)) throw new GuardError('network', 'This shop is behind a password, so there is nothing public to inspect.');
   if (home.status === 403 || home.status === 429) throw new GuardError('network', 'The site turned our request away, so we stopped there.');
   if (home.status >= 400) throw new GuardError('network', `The home page answered with an error (${home.status}).`);
@@ -94,13 +105,14 @@ async function run(input: string, opts: InspectOptions, stops: Stops): Promise<I
     pages.push(p);
     return p;
   };
+  const sameHost = (l: { href: string }) => { try { return new URL(l.href).host === base.host; } catch { return false; } };
   const homePage = await addPage('home', home);
   const attempt = async (kind: PageKind, url: string) => {
     if (!robots.allows(new URL(url).pathname)) return void robotsBlocked.push(kind);
     say('pages', `Fetching the ${kind} page`);
     try {
       const r = await get(url);
-      if (r.status === 200) return await addPage(kind, r);
+      if (r.status === 200 && sameHost({ href: r.url })) return await addPage(kind, r);
     } catch (e) {
       if (!(e instanceof GuardError)) throw e;
     }
@@ -115,8 +127,8 @@ async function run(input: string, opts: InspectOptions, stops: Stops): Promise<I
     } catch { /* not every shop exposes it */ }
   } else robotsBlocked.push('products.json');
 
-  const sameHost = (l: { href: string }) => { try { return new URL(l.href).host === base.host; } catch { return false; } };
-  const pathOf = (l: { href: string }) => new URL(l.href).pathname;
+  /** Two slashes at the start would make it the name of another site. */
+  const pathOf = (l: { href: string }) => new URL(l.href).pathname.replace(/^\/{2,}/, '/');
   const collectionLink = homePage.doc.links.filter(sameHost).find((l) => /\/collections\/[^/]+\/?$/.test(pathOf(l)));
   const collection = await attempt('collection', new URL(collectionLink ? pathOf(collectionLink) : '/collections/all', base).href);
   const linked = [...(collection?.doc.links ?? []), ...homePage.doc.links].filter(sameHost).map(pathOf).filter((p) => /\/products\/[^/]+\/?$/.test(p)).map((p) => p.replace(/^.*(\/products\/[^/]+).*$/, '$1'));
@@ -155,7 +167,7 @@ async function run(input: string, opts: InspectOptions, stops: Stops): Promise<I
     say('read', `Reading ${c.path}`);
     try {
       const r = await get(new URL(c.path, base).href, 3_000_000);
-      if (r.status !== 200 || !/html/i.test(r.headers['content-type'] ?? 'html')) continue;
+      if (r.status !== 200 || !sameHost({ href: r.url }) || !/html/i.test(r.headers['content-type'] ?? 'html')) continue;
       const doc = await analyst.parse(r.body.toString('utf8'), r.url);
       if (doc.mainText.length > 40) extra.push({ kind: c.kind, url: r.url, title: doc.title, description: doc.description, text: doc.mainText });
     } catch (e) { if (!(e instanceof GuardError)) throw e; } // one page we could not read
@@ -197,7 +209,7 @@ async function run(input: string, opts: InspectOptions, stops: Stops): Promise<I
   const signals = [...new Set([...pages.flatMap((p) => p.doc.signals), ...(products.length ? ['Public product list at /products.json'] : []), ...(/shopify/i.test(home.headers['powered-by'] ?? '') || home.headers['x-shopid'] ? ['Shopify response headers'] : [])])];
   const theme = pages.find((p) => p.doc.themeName)?.doc;
   const facts: Facts = {
-    host: base.hostname, url: base.href, isShopify: signals.length >= 2, signals, theme: theme ? { name: theme.themeName!, version: theme.themeVersion } : null, pages, productsJson: products.length > 0, robotsBlocked,
+    host: base.hostname, url: `${base.origin}${base.pathname}`, isShopify: signals.length >= 2, signals, theme: theme ? { name: theme.themeName!, version: theme.themeVersion } : null, pages, productsJson: products.length > 0, robotsBlocked,
     browser: usedBrowser && pages.some((p) => p.phone), reviewsKnown: products.some((p) => p.rating && productPage?.url.endsWith(`/${p.handle}`)),
   };
   const { findings, passed, skipped } = await analyst.judge(facts);
@@ -214,7 +226,7 @@ async function run(input: string, opts: InspectOptions, stops: Stops): Promise<I
   const apps = new Map<string, { bytes: number; files: number }>();
   for (const r of productPage?.phone?.resources ?? homePage.phone?.resources ?? []) if (r.app) { const a = apps.get(r.app) ?? { bytes: 0, files: 0 }; a.bytes += r.bytes; a.files++; apps.set(r.app, a); }
   return {
-    url: base.href, host: base.hostname, findings, passed, skipped, theme: facts.theme, isShopify: facts.isShopify, signals, browser: facts.browser, robotsBlocked, requests,
+    url: `${base.origin}${base.pathname}`, host: base.hostname, findings, passed, skipped, theme: facts.theme, isShopify: facts.isShopify, signals, browser: facts.browser, robotsBlocked, requests,
     pages: pages.map((p) => ({ kind: p.kind, url: p.url, title: p.doc.title, ttfbMs: p.ttfbMs, phone: shot(p.phone), desktop: shot(p.desktop) })),
     metrics: pages.filter((p) => p.phone).map((p) => ({ page: p.kind, lcpMs: p.phone!.lcpMs, cls: p.phone!.cls, longTaskMs: p.phone!.longTaskMs, transferBytes: p.phone!.transferBytes, requests: p.phone!.resources.length, scriptBytes: sum(p, 'script'), imageBytes: sum(p, 'image') })),
     apps: [...apps].map(([name, a]) => ({ name, ...a })).sort((a, b) => b.bytes - a.bytes),

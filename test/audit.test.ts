@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { describeShop, INSTRUCTIONS, pictures } from '../src/audit/brief.ts';
 import { budget } from '../src/audit/budget.ts';
-import { BrainError, claude, costOf } from '../src/audit/claude.ts';
+import { BrainError, claude, costOf, tokensAtMost } from '../src/audit/claude.ts';
 import { savedAudit } from '../src/audit/saved.ts';
 import type { AuditAnswer } from '../src/audit/schema.ts';
 import { holds, mentions, squash, unsureFigures, verify } from '../src/audit/verify.ts';
@@ -59,6 +59,11 @@ describe('looking up what Claude says', () => {
   it('believes "seen" only where there was a picture', () => {
     expect(check({ issues: [issue({ page: 3, seen: 'dark' })] }).issues).toHaveLength(1);
     expect(check({ issues: [issue({ page: 5, seen: 'dark' })] }).issues).toHaveLength(0);
+  });
+  it('stays quick on a page made to be slow', () => {
+    const slow = structuredClone(reading); slow.pages = Array.from({ length: 21 }, (_, i) => ({ ...reading.pages[0], n: i + 1, text: '\ufdfa'.repeat(60_000) }));
+    const t = performance.now(); verify(answer({ issues: Array.from({ length: 16 }, () => issue({ page: 1, missing: Array.from({ length: 8 }, (_, i) => `word${i}`), missing_from: 'shop' })) }), slow, x, { model: 'm', at: 1, saved: false });
+    expect(performance.now() - t).toBeLessThan(4000);
   });
   it('leaves out a rewrite of words nobody wrote, and warns about new figures', () => {
     const r = { page: 1, place: 'headline', before: 'Loud socks.', after: 'Loved by 12,000 people. Back in 30 days. From [99] EUR', why: '' };
@@ -121,13 +126,20 @@ describe('the Claude client', () => {
     expect(body.output_config.format.type).toBe('json_schema');
     expect(body.messages[0].content.map((c: { type: string }) => c.type)).toEqual(['text', 'text', 'image', 'text']);
   });
-  it('asks once more when the answer has the wrong shape, then gives up and says what it cost', async () => {
-    const twice = await start((_, n) => ({ text: n === 1 ? '{"shop":1}' : good }));
-    expect((await twice.brain.audit(ask)).cost).toBeCloseTo(0.28, 6);
-    stop();
-    const never = await start(() => ({ text: 'Sorry' }));
-    await expect(never.brain.audit(ask)).rejects.toMatchObject({ cost: expect.closeTo(0.28, 6) });
-    expect(never.asked).toHaveLength(2);
+  it('says so when the answer has the wrong shape, and what it cost', async () => {
+    const f = await start(() => ({ text: 'Sorry' }));
+    await expect(f.brain.audit(ask)).rejects.toMatchObject({ again: true, cost: expect.closeTo(0.14, 6) });
+  });
+  it('counts what was read when an answer breaks off', async () => {
+    const f = await start(() => ({ text: 'Half an answer', hang: true })), c = new AbortController();
+    setTimeout(() => c.abort(), 300);
+    const e = await f.brain.audit({ ...ask, signal: c.signal }).catch((y) => y);
+    expect(e.cost).toBeGreaterThan(0.04); expect(e.cost).toBeLessThan(0.1);
+  });
+  it('sets more aside than any script can cost', () => {
+    const b = claude({ apiKey: 'x' }), of = (t: string) => b.most('chat', t, []) - b.most('chat', '', []);
+    expect(of('delivery '.repeat(1000))).toBeLessThan(of('配送'.repeat(4500)));
+    expect(tokensAtMost('配'.repeat(1000))).toBe(3000);
   });
   it('tells a refusal, a cut-off answer and a bad key apart', async () => {
     const say = async (s: ReturnType<Script>) => { const f = await start(() => s); const e = await f.brain.audit(ask).catch((y) => y); stop(); return e as BrainError; };
@@ -144,7 +156,7 @@ describe('the Claude client', () => {
     expect(f.asked[0].body.system[1].cache_control).toEqual({ type: 'ephemeral' });
     stop();
     const h = await start(() => ({ text: 'Fix', hang: true })), c = new AbortController();
-    await expect(h.brain.chat({ system: 'S', context: 'C', turns: [{ role: 'user', text: 'q' }], signal: c.signal, onText: () => c.abort() })).rejects.toMatchObject({ cost: null });
+    await expect(h.brain.chat({ system: 'S', context: 'C', turns: [{ role: 'user', text: 'q' }], signal: c.signal, onText: () => c.abort() })).rejects.toMatchObject({ cost: expect.closeTo(0.0704, 2) });
   });
 });
 
@@ -152,7 +164,7 @@ describe('the daily limit', () => {
   it('sets the most aside first, so two calls at once cannot overrun it', async () => {
     const b = budget(openDb(':memory:'), 1);
     let free = () => {}; const slow = b.pay(0.7, () => new Promise<{ cost: number }>((r) => (free = () => r({ cost: 0.1 }))));
-    expect(await b.pay(0.7, async () => ({ cost: 0.1 }))).toBeNull();
+    expect(await b.pay(0.7, async () => ({ cost: 0.1 }))).toBe('busy');
     free(); await slow;
     expect(b.spent).toBeCloseTo(0.1);
     expect(await b.pay(0.7, async () => ({ cost: 0.2 }))).toEqual({ cost: 0.2 });
@@ -163,5 +175,12 @@ describe('the daily limit', () => {
     await expect(b.pay(1, async () => { throw new BrainError('x', null); })).rejects.toThrow();
     expect(b.spent).toBeCloseTo(1.25);
   });
-  it('starts again the next day', async () => { let day = '2026-01-01'; const b = budget(openDb(':memory:'), 1, () => day); await b.pay(1, async () => ({ cost: 1 })); expect(await b.pay(0.5, async () => ({ cost: 0 }))).toBeNull(); day = '2026-01-02'; expect(await b.pay(0.5, async () => ({ cost: 0 }))).toBeTruthy(); });
+  it('has counted a running call already when the server stops', () => { const db = openDb(':memory:'); void budget(db, 5).pay(1, () => new Promise<{ cost: number }>(() => {})); expect(budget(db, 5).spent).toBe(1); });
+  it('keeps a part for the owner and for other visitors', async () => {
+    const b = budget(openDb(':memory:'), 1), take = (usd: number, who?: string) => b.pay(usd, async () => ({ cost: usd }), who);
+    expect(await take(0.6, 'ann')).toBe('spent'); expect(await take(0.4, 'ann')).toEqual({ cost: 0.4 }); expect(await take(0.2, 'ann')).toBe('spent');
+    expect(await take(0.4, 'bob')).toEqual({ cost: 0.4 }); expect(await take(0.1, 'cat')).toBe('spent');
+    expect(await take(0.2)).toEqual({ cost: 0.2 });
+  });
+  it('starts again the next day', async () => { let day = '2026-01-01'; const b = budget(openDb(':memory:'), 1, () => day); await b.pay(1, async () => ({ cost: 1 })); expect(await b.pay(0.5, async () => ({ cost: 0 }))).toBe('spent'); day = '2026-01-02'; expect(await b.pay(0.5, async () => ({ cost: 0 }))).toBeTruthy(); });
 });

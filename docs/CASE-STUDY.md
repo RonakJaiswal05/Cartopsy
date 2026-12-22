@@ -71,7 +71,7 @@ Two other bugs came from measuring honestly. Layout shift was always zero on the
 | --- | --- |
 | Practice shop, before and after the tool's own fixes | 11 findings, then 3 |
 | Claims in an audit of a real shop, written by Claude from the brief alone | 32 of 32 found on the pages |
-| Tests | 316 unit and integration, 84 in the browser |
+| Tests | 327 unit and integration, 84 in the browser |
 | Accessibility violations found by axe | 0 on 15 views at 4 widths, 0 in 10 sections |
 | Size of a section's CSS and JavaScript, gzipped | 0.7 to 2.3 KB |
 

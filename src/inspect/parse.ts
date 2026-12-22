@@ -86,7 +86,7 @@ export function parsePage(html: string, url: string): Doc {
   const gallery = $('main img').toArray().filter((n) => !$(n).closest('[class*="card"],[class*="recommend"],header,footer,form,sw-sticky-buy-bar,[class*="thumb"],.sw-bun,.sw-cmp').length);
 
   return {
-    title: clip($('head title').first().text() || $('title').first().text(), 300), description: meta('description'), canonical: absolute($('link[rel="canonical"]').first().attr('href')) || null,
+    title: clip($('head title').first().text() || $('title').first().text(), 300), description: meta('description') === null ? null : clip(meta('description')!, 500), canonical: absolute($('link[rel="canonical"]').first().attr('href')) || null,
     lang: $('html').attr('lang')?.trim() || null, viewport: meta('viewport'), robots: meta('robots'),
     h1: spots('h1'), headings: $('h1,h2,h3,h4,h5,h6').toArray().slice(0, 500).filter((n) => !inert(n)).map((n) => ({ level: Number(n.name[1]), text: clip($(n).text(), 80), selector: selector(n) })),
     jsonld,

@@ -20,10 +20,12 @@ export function holds(text: string, quote: string): boolean {
   return true;
 }
 /** "return" finds "returns" and "returned", and "size" does not find "oversized". */
-export function mentions(text: string, term: string): boolean {
-  const words = term.normalize('NFKC').toLowerCase().trim();
+export const mentions = (text: string, term: string) => within(plain(text), term);
+/** One sign can become eighteen when it is written out, so a page of them is cut afterwards. */
+const plain = (s: string) => s.normalize('NFKC').toLowerCase().slice(0, 150_000);
+function within(t: string, term: string): boolean {
+  const words = plain(term).trim();
   if (words.length < 2) return false;
-  const t = text.normalize('NFKC').toLowerCase();
   for (let i = t.indexOf(words); i >= 0; i = t.indexOf(words, i + 1)) if (i === 0 || !/[\p{L}\p{N}]/u.test(t[i - 1])) return true;
   return false;
 }
@@ -37,9 +39,9 @@ const clip = (s: unknown, n: number) => { const t = String(s ?? '').replace(/\s+
 const rank = { high: 0, medium: 1, low: 2 };
 
 export function verify(raw: AuditAnswer, reading: Reading, x: Inspection, by: { model: string; at: number; saved: boolean }): Audit {
-  const pages = reading.pages.map((p) => ({ ...p, flat: squash(`${p.title} ${p.description ?? ''} ${p.text}`), words: `${p.title} ${p.description ?? ''} ${p.text}` }));
+  const pages = reading.pages.map((p) => { const words = `${p.title} ${p.description ?? ''} ${p.text}`, low = plain(words); return { ...p, flat: squash(low), words, low }; });
   type P = (typeof pages)[number];
-  const everything = pages.map((p) => p.words).join(' ');
+  const everything = pages.map((p) => p.words).join(' '), all = pages.map((p) => p.low).join(' ');
   const ref = (p: ReadPage): PageRef => ({ n: p.n, kind: p.kind, url: p.url, title: p.title });
   const at = (n: number | null) => pages.find((p) => p.n === n);
   const dropped: Audit['checked']['dropped'] = [];
@@ -80,7 +82,7 @@ export function verify(raw: AuditAnswer, reading: Reading, x: Inspection, by: { 
     const terms = i.missing.map((t) => clip(t, 60)).filter((t) => t.length > 1).slice(0, 8);
     if (terms.length) {
       claims++;
-      const where = i.missing_from === 'shop' ? everything : page.words, there = terms.find((t) => mentions(where, t));
+      const where = i.missing_from === 'shop' ? all : page.low, there = terms.find((t) => within(where, t));
       if (there && !finding) return drop(`It said "${there}" was missing, and we found it on ${i.missing_from === 'shop' ? 'the site' : 'that page'}.`);
       if (!there) { proofs.push('absent'); held++; }
     }

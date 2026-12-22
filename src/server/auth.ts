@@ -15,11 +15,11 @@ const LOOPBACK = /^(localhost|127(\.\d+){3}|::1|\[::1\])$/;
 
 /** What stops this configuration from starting, or null. */
 export function refusal(env: NodeJS.ProcessEnv): string | null {
-  const open = !LOOPBACK.test(env.HOST || '127.0.0.1') || !!env.PUBLIC_ORIGIN;
+  const open = !LOOPBACK.test(env.HOST || '127.0.0.1') || !!env.PUBLIC_ORIGIN || env.PUBLIC_AUDITS === '1';
   if (env.PUBLIC_ORIGIN) { try { if (!/^https?:$/.test(new URL(env.PUBLIC_ORIGIN).protocol)) throw 0; } catch { return 'PUBLIC_ORIGIN must be a full address such as https://lab.example.com.'; } }
   if (env.ADMIN_PASSWORD && env.ADMIN_PASSWORD.length < 12) return 'ADMIN_PASSWORD must have at least 12 characters.';
   if (!open) return null;
-  if (!env.ADMIN_PASSWORD) return 'Others can reach this server (HOST or PUBLIC_ORIGIN is set), so it needs ADMIN_PASSWORD, 12 characters or more.';
+  if (!env.ADMIN_PASSWORD) return 'Others can reach this server (HOST, PUBLIC_ORIGIN or PUBLIC_AUDITS is set), so it needs ADMIN_PASSWORD, 12 characters or more.';
   if (env.NODE_ENV !== 'production') return 'The development server is for your own computer. To let others in, use "npm run build" and "npm start".';
   return null;
 }

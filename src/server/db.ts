@@ -41,6 +41,7 @@ export function openDb(path: string, visiting = false): Db {
   const columns = new Set((db.prepare('PRAGMA table_info(inspections)').all() as { name: string }[]).map((c) => c.name));
   if (!columns.has('reading')) db.exec('ALTER TABLE inspections ADD COLUMN reading TEXT');
   if (!columns.has('visitor')) db.exec('ALTER TABLE inspections ADD COLUMN visitor INTEGER NOT NULL DEFAULT 0');
+  if (!columns.has('asked')) db.exec('ALTER TABLE inspections ADD COLUMN asked TEXT');
   if (visiting) return db;
   // A restart in the middle of an inspection must not leave it running for ever.
   db.prepare("UPDATE inspections SET status = 'failed', error = 'The server restarted during this inspection.' WHERE status IN ('queued', 'running')").run();

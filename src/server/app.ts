@@ -18,7 +18,7 @@ import { addAuth } from './auth.ts';
 import { addAudits } from './audits.ts';
 import type { Brain } from '../audit/claude.ts';
 import type { Reading } from '../inspect/survey.ts';
-import { bucket, queue } from './limits.ts';
+import { bucket, network, queue } from './limits.ts';
 
 export interface AppOptions { db: Db; dataDir: string; origins: () => string[]; demoPorts: () => Record<string, number>; clientIp?: (c: Context) => string; browser?: boolean; selfUrl: () => string; password?: string; secureCookie?: boolean; hosted?: boolean;
   /** Claude, when there is a key. Without one only the practice shops have an audit. */ brain?: Brain; /** Dollars a day. */ dailyLimit?: number;
@@ -38,7 +38,7 @@ export function createApp(o: AppOptions) {
   mkdirSync(shots, { recursive: true });
   const jobs = queue(2, 6), pdfs = queue(1, 4);
   const inspectLimit = bucket(12, 4), collectLimit = bucket(240, 240), pdfLimit = bucket(6, 6), writeLimit = bucket(120, 120);
-  const ip = o.clientIp ?? (() => 'local');
+  const ip = (c: Context) => network(o.clientIp?.(c) ?? 'local');
   let secret = setting<string>(db, 'secret', '');
   if (!secret) saveSetting(db, 'secret', (secret = randomBytes(32).toString('hex')));
 
@@ -69,7 +69,11 @@ export function createApp(o: AppOptions) {
   });
   // Open to everyone: what shoppers send, what clients are sent, and the bundled pictures. All else is for the owner.
   const reported = db.prepare('SELECT 1 FROM reports WHERE inspection_id = ? OR before_id = ?');
-  const openToAll = (c: Context) => !!o.publicAudits && (c.req.method === 'GET'
+  /** Visitors see what visitors asked for, and the practice shops. What the owner looks at is private. */
+  const shared = db.prepare('SELECT host, visitor FROM inspections WHERE id = ?');
+  const forVisitors = (id: string) => { const r = shared.get(id) as { host: string; visitor: number } | undefined; return !r || !!r.visitor || !!demoStore(r.host); };
+  const ids = (path: string) => path.match(/^\/api\/inspections\/([\w-]+)/)?.slice(1) ?? path.match(/^\/api\/compare\/([\w-]+)\/([\w-]+)$/)?.slice(1) ?? path.match(/^\/shots\/([\w-]+)-(?:home|collection|product|cart)-(?:phone|desktop)\.jpg$/)?.slice(1) ?? [];
+  const openToAll = (c: Context) => !!o.publicAudits && ids(c.req.path).every(forVisitors) && (c.req.method === 'GET'
     ? /^\/api\/(inspections\/[\w-]+|compare\/[\w-]+\/[\w-]+|stores|demo|sections|rules)$|^\/shots\/[\w-]+-(home|collection|product|cart)-(phone|desktop)\.jpg$/.test(c.req.path)
     : c.req.method === 'POST' && /^\/api\/inspections(\/[\w-]+\/ask)?$/.test(c.req.path));
   const { inside } = addAuth(app, {
@@ -85,7 +89,9 @@ export function createApp(o: AppOptions) {
 
   /* ---------- inspections ---------- */
   const demoState = (key: string) => setting<DemoState>(db, `demo:${key}`, { repairs: [], installed: [] });
-  const row = (id: string) => db.prepare('SELECT * FROM inspections WHERE id = ?').get(id) as Record<string, any> | undefined;
+  const row = (id: string) => db.prepare('SELECT id, host, url, status, error, started, finished, result, visitor FROM inspections WHERE id = ?').get(id) as Record<string, any> | undefined;
+  /** Up to a megabyte of page text, so it is fetched only when Claude needs it. */
+  const readingOf = (id: string) => (db.prepare('SELECT reading FROM inspections WHERE id = ?').get(id) as { reading: string | null } | undefined)?.reading ?? null;
   const full = (id: string) => { const r = row(id); need(r?.status === 'done', 'That inspection was not found.', 404); return { ...(JSON.parse(r.result) as Inspection), id, started: r.started as number }; };
   const steps = new Map<string, { step: string; detail?: string; at: number }[]>();
 
@@ -98,12 +104,14 @@ export function createApp(o: AppOptions) {
   tidy();
   setInterval(tidy, 6 * 3_600_000).unref();
   const visitorLimit = bucket(4, 4 / 60);
-  const audits = addAudits(app, { db, shots, ip, inside, row, brain: o.brain, dailyLimit: o.dailyLimit ?? 3 });
+  /** A visitor in the spending table. Not the address itself. */
+  const who = (c: Context) => createHmac('sha256', secret).update(ip(c)).digest('base64url').slice(0, 12);
+  const audits = addAudits(app, { db, shots, ip, who, inside, row, readingOf, brain: o.brain, dailyLimit: o.dailyLimit ?? 3 });
 
-  const startInspection = (url: URL, visitor = false) => {
+  const startInspection = (url: URL, visitor?: string) => {
     const id = newId();
     const host = url.hostname.toLowerCase();
-    db.prepare("INSERT INTO inspections (id, host, url, status, started, visitor) VALUES (?, ?, ?, 'queued', ?, ?)").run(id, host, url.href, Date.now(), visitor ? 1 : 0);
+    db.prepare("INSERT INTO inspections (id, host, asked, url, status, started, visitor) VALUES (?, ?, ?, ?, 'queued', ?, ?)").run(id, host, host, `${url.origin}/`, Date.now(), visitor ? 1 : 0);
     const store = demoStore(host), untouched = () => { const s = store && demoState(store.key); return !!s && !s.repairs.length && !s.installed.length; }, before = untouched();
     steps.set(id, []);
     void jobs.run(async () => {
@@ -111,7 +119,7 @@ export function createApp(o: AppOptions) {
       try {
         const { reading, ...result } = await inspect(url.href, { shotDir: shots, id, browser: o.browser, progress: (step, detail) => steps.get(id)?.push({ step, detail, at: Date.now() }) });
         db.prepare("UPDATE inspections SET status = 'done', finished = ?, host = ?, result = ?, reading = ? WHERE id = ?").run(Date.now(), result.host, JSON.stringify(result), JSON.stringify(reading satisfies Reading), id);
-        try { audits.start(id, before && untouched() ? store!.key : undefined); } catch (e) { console.error('[audit]', e); } // the inspection stands on its own
+        try { audits.start(id, before && untouched() ? store!.key : undefined, visitor); } catch (e) { console.error('[audit]', e); } // the inspection stands on its own
       } catch (e) {
         if (!(e instanceof GuardError)) console.error('[inspection]', e);
         db.prepare("UPDATE inspections SET status = 'failed', finished = ?, error = ? WHERE id = ?").run(Date.now(), e instanceof GuardError ? e.message : 'The inspection stopped because of an unexpected error.', id);
@@ -123,17 +131,22 @@ export function createApp(o: AppOptions) {
   };
 
   app.post('/api/inspections', async (c) => {
-    const body = (await c.req.json()) as Record<string, any>;
-    const raw = text(body.url, 2000);
+    const body = (await c.req.json()) as Record<string, any> | null;
+    const raw = text(body?.url, 2000);
     need(raw, 'Paste the address of a shop first.');
     const url = parsePublicUrl(/^[a-z][a-z0-9+.-]*:/i.test(raw) && !/^[^/]+:\d+/.test(raw) ? raw : `${/\.test(\/|$)/.test(raw) ? 'http' : 'https'}://${raw}`);
     need(url.hostname.includes('.') || url.hostname.startsWith('['), 'That does not look like a web address. Try something like yourshop.com.');
-    const busy = db.prepare("SELECT id FROM inspections WHERE host = ? AND status IN ('queued','running')").get(url.hostname.toLowerCase()) as { id: string } | undefined;
+    // A shop is known by the address that was typed and by the one it led to. A visitor is only given what a visitor asked for: the owner may be looking at something private.
+    const visitor = !inside(c), host = url.hostname.toLowerCase(), practice = isDemoHost(host), theirs = visitor && !practice ? 'AND visitor = 1' : '';
+    const busy = db.prepare(`SELECT id FROM inspections WHERE (host = ? OR asked = ?) AND status IN ('queued','running') ${theirs}`).get(host, host) as { id: string } | undefined;
     if (busy) return c.json({ id: busy.id });
-    const visitor = !inside(c);
-    if (!isDemoHost(url.hostname)) {
-      const recent = db.prepare("SELECT id FROM inspections WHERE host = ? AND status = 'done' AND started > ? ORDER BY started DESC").get(url.hostname.toLowerCase(), Date.now() - (visitor ? 24 * 60 : 10) * 60_000) as { id: string } | undefined;
-      if (recent) return c.json({ id: recent.id, reused: true });
+    if (!practice) {
+      const recent = db.prepare(`SELECT id FROM inspections WHERE (host = ? OR asked = ?) AND status = 'done' AND started > ? ${theirs} ORDER BY started DESC`).get(host, host, Date.now() - (visitor ? 24 * 60 : 10) * 60_000) as { id: string } | undefined;
+      if (recent) {
+        // The shop was read and Claude could not finish. That part can be tried again without reading it once more.
+        if (visitor && o.brain && audits.failed(recent.id) && visitorLimit(ip(c))) audits.start(recent.id, undefined, who(c));
+        return c.json({ id: recent.id, reused: true });
+      }
     }
     need(inspectLimit(ip(c)), 'That is a lot of inspections. Wait a minute, then try again.', 429);
     need(!jobs.full, 'The queue is full. Try again in a minute.', 429);
@@ -142,7 +155,7 @@ export function createApp(o: AppOptions) {
       need(today.n < (o.publicDaily ?? 60), 'That is all for today. Look at one of the example audits, or come back tomorrow.', 429);
       need(visitorLimit(ip(c)), 'You can audit four shops an hour. Try again later.', 429);
     }
-    return c.json({ id: startInspection(url, visitor) });
+    return c.json({ id: startInspection(url, visitor ? who(c) : undefined) });
   });
   app.get('/api/inspections/:id', (c) => {
     const r = row(c.req.param('id'));

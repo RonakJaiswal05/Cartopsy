@@ -128,6 +128,7 @@ describe('when others can reach the server', () => {
   it('does not start without a good password, or as a development server', () => {
     const ok = { NODE_ENV: 'production', ADMIN_PASSWORD: PASSWORD };
     expect(refusal({})).toBeNull();
+    expect(refusal({ PUBLIC_AUDITS: '1' })).toMatch(/ADMIN_PASSWORD/);
     expect(refusal({ HOST: '::1' })).toBeNull();
     for (const env of [{ HOST: '0.0.0.0' }, { HOST: '192.168.1.5' }, { PUBLIC_ORIGIN: WHERE }]) {
       expect(refusal({ NODE_ENV: 'production', ...env })).toMatch(/ADMIN_PASSWORD/);
