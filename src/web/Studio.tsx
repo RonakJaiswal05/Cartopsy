@@ -14,7 +14,7 @@ export interface SectionFile { name: string; source: string }
 export interface TestSetup { key: string; name: string; control: 'variant' | 'nothing'; shareB: number }
 interface Props {
   sections: SectionFile[]; shops: StudioShop[]; section: string; shop: string; onSection: (name: string) => void; onShop: (host: string) => void;
-  frame: { src?: string; srcDoc?: string }; canDownload?: boolean; collector?: string;
+  frame: { src?: string; srcDoc?: string; files?: Record<string, Blob> }; canDownload?: boolean; collector?: string;
   install?: (shop: StudioShop, section: string, instance: SectionInstance) => Promise<ReactNode>;
   createTest?: (o: { section: string; host: string; name: string; control: 'variant' | 'nothing' }) => Promise<TestSetup>;
 }
@@ -128,13 +128,13 @@ function Preview({ frame, data, width, setWidth, onBlock }: { frame: Props['fram
   const box = useRef<HTMLDivElement>(null), iframe = useRef<HTMLIFrameElement>(null);
   const [room, setRoom] = useState({ w: 700, h: 600 });
   const [ready, setReady] = useState(0);
-  const latest = useRef(onBlock);
+  const latest = useRef(onBlock), pictures = useRef(frame.files);
   latest.current = onBlock;
   useEffect(() => { const el = box.current!; const o = new ResizeObserver(() => setRoom({ w: el.clientWidth, h: el.clientHeight })); o.observe(el); return () => o.disconnect(); }, []);
   useEffect(() => {
     const hear = (e: MessageEvent) => {
       if (e.source !== iframe.current?.contentWindow || typeof e.data !== 'object' || !e.data) return;
-      if (e.data.sw === 'ready') setReady((n) => n + 1);
+      if (e.data.sw === 'ready') { if (pictures.current) iframe.current?.contentWindow?.postMessage({ sw: 'files', files: pictures.current }, '*'); setReady((n) => n + 1); }
       if (e.data.sw === 'block' && typeof e.data.id === 'string' && /^b\w{1,12}$/.test(e.data.id)) latest.current(e.data.id);
     };
     addEventListener('message', hear);
