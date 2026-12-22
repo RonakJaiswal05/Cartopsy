@@ -24,7 +24,8 @@ export function Scroll({ children }: { children: ReactNode }) {
   return <div className="scroll" ref={ref} {...(wide ? { tabIndex: 0, role: 'group', 'aria-label': 'Table, scrolls sideways' } : {})}>{children}</div>;
 }
 
-export function Shell({ children, wide }: { children: ReactNode; wide?: boolean }) {
+/** `band` is the opening of a page, on the mat, across the whole window. `bare` leaves the frame to the page itself. */
+export function Shell({ children, band, bandClass = '', wide, bare }: { children?: ReactNode; band?: ReactNode; bandClass?: string; wide?: boolean; bare?: boolean }) {
   const [path] = useLocation();
   const { data: session } = useApi<{ needed: boolean }>('/api/session');
   const item = (href: string, text: string, match: RegExp) => <Link href={href} aria-current={match.test(path) ? 'page' : undefined}>{text}</Link>;
@@ -32,11 +33,14 @@ export function Shell({ children, wide }: { children: ReactNode; wide?: boolean 
     <>
       <a className="skip" href="#main">Skip to content</a>
       <header className="bar">
-        <Link href="/" className="mark"><svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true"><rect width="32" height="32" rx="4" fill="#ffc917" /><path d="M4 32V18M10 32V23M16 32V14M22 32V23M28 32V18" stroke="#17191a" strokeWidth="2.4" /></svg>Storewright</Link>
+        <Link href="/" className="mark"><svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#ffc917" /><path d="M4 32V18M10 32V23M16 32V14M22 32V23M28 32V18" stroke="#10201b" strokeWidth="2.4" /></svg>Storewright</Link>
         <nav aria-label="Main">{item('/', 'Inspect', /^\/($|i\/|compare)/)}{item('/studio', 'Section studio', /^\/studio/)}{item('/tests', 'A/B tests', /^\/tests/)}{item('/checks', 'Checks', /^\/checks/)}</nav>
         {session?.needed && <button className="bar__out" onClick={() => void post('/api/logout').then(() => location.assign('/login'))}>Log out</button>}
       </header>
-      <main id="main" className={wide ? 'wide' : 'page'} tabIndex={-1}>{children}</main>
+      <main id="main" tabIndex={-1}>
+        {band && <div className={`band mat ${wide ? 'band--wide' : ''} ${bandClass}`}><div>{band}</div></div>}
+        {bare ? children : children && <div className={wide ? 'wide' : 'page'}>{children}</div>}
+      </main>
     </>
   );
 }
@@ -45,7 +49,7 @@ export const Problem = ({ children, retry }: { children: ReactNode; retry?: () =
 export const Waiting = ({ text = 'Loading' }: { text?: string }) => <p className="waiting" role="status">{text}…</p>;
 
 /** Ticks every 10 px, a taller one every 50, a number every 100: real CSS pixels at the given scale. */
-export function Ticks({ length, scale = 1, height = 26 }: { length: number; scale?: number; height?: number }) {
+export function Ticks({ length, scale = 1, height = 28 }: { length: number; scale?: number; height?: number }) {
   const marks: ReactNode[] = [];
   const step = scale < 0.55 ? 20 : 10;
   for (let px = step; px < length; px += step) {
@@ -54,6 +58,16 @@ export function Ticks({ length, scale = 1, height = 26 }: { length: number; scal
     if (major && x < length * scale - 22) marks.push(<text key={`t${px}`} x={x + 3} y={height - 12}>{px}</text>);
   }
   return <svg className="ticks" width={length * scale} height={height} aria-hidden="true">{marks}</svg>;
+}
+/** The same tape hung down the side of a page. One unit is one CSS pixel of the page that was measured. */
+export function DownTicks({ length, unit = 1, width = 40, height }: { length: number; unit?: number; width?: number; height?: number }) {
+  const marks: ReactNode[] = [], step = 10 * unit, w = width * unit;
+  for (let i = 1; i * step < length; i++) {
+    const y = i * step, major = i % 10 === 0;
+    marks.push(<line key={i} x1={0} x2={(major ? 16 : i % 5 === 0 ? 11 : 6) * unit} y1={y} y2={y} strokeWidth={unit} />);
+    if (major && y < length - 20 * unit) marks.push(<text key={`t${i}`} x={w - 3 * unit} y={y + 13 * unit} textAnchor="end" style={{ fontSize: 11 * unit }}>{y}</text>);
+  }
+  return <svg className="ticks" viewBox={`0 0 ${w} ${length}`} height={height} aria-hidden="true">{marks}</svg>;
 }
 /** A tape measure pulled out to a width. Drag its end, or use the arrow keys. */
 export function Tape({ width, scale, min, max, onChange }: { width: number; scale: number; min: number; max: number; onChange: (w: number) => void }) {

@@ -26,11 +26,11 @@ export function Changes({ c, forClient }: { c: Comparison; forClient?: boolean }
 /** Two product pages that scroll together, opened where the changes usually are: around the buy button. */
 function Pair({ before, after }: { before: Shot; after: Shot }) {
   const a = useRef<HTMLDivElement>(null), b = useRef<HTMLDivElement>(null);
-  useEffect(() => { for (const el of [a.current, b.current]) if (el) el.scrollTop = 430; }, []);
+  useEffect(() => { for (const el of [a.current, b.current]) if (el) el.scrollTop = el.clientWidth * 1.75; }, []);
   const sync = (from: HTMLDivElement | null, to: HTMLDivElement | null) => { if (from && to && Math.abs(to.scrollTop - from.scrollTop) > 1) to.scrollTop = from.scrollTop; };
   return <div className="pair">
-    <figure><div className="phone" ref={a} onScroll={() => sync(a.current, b.current)} tabIndex={0} role="group" aria-label="Before, scrollable"><img src={`/shots/${before.file}`} alt="The product page before" width={before.w} height={before.h} /></div><figcaption>Before</figcaption></figure>
-    <figure><div className="phone" ref={b} onScroll={() => sync(b.current, a.current)} tabIndex={0} role="group" aria-label="After, scrollable"><img src={`/shots/${after.file}`} alt="The product page after" width={after.w} height={after.h} /></div><figcaption>After</figcaption></figure>
+    <figure><figcaption>Before</figcaption><div className="phone" ref={a} onScroll={() => sync(a.current, b.current)} tabIndex={0} role="group" aria-label="Before, scrollable"><img src={`/shots/${before.file}`} alt="The product page before" width={before.w} height={before.h} /></div></figure>
+    <figure><figcaption>After</figcaption><div className="phone" ref={b} onScroll={() => sync(b.current, a.current)} tabIndex={0} role="group" aria-label="After, scrollable"><img src={`/shots/${after.file}`} alt="The product page after" width={after.w} height={after.h} /></div></figure>
   </div>;
 }
 export default function Compare({ a, b }: { a: string; b: string }) {
@@ -43,13 +43,19 @@ export default function Compare({ a, b }: { a: string; b: string }) {
   const s1 = shot(one.data.result), s2 = shot(two.data.result);
   const net = c.data.before.findings - c.data.after.findings;
   return (
-    <Shell>
-      <header className="report-head"><div><h1>{two.data.result.profile.name}: before and after</h1><p>{fmtTime(c.data.before.started)} against {fmtTime(c.data.after.started)}</p></div><div className="row"><Link className="btn quiet" href={`/i/${b}`}>Back to the inspection</Link></div></header>
-      <p className="verdict">{net > 0 ? `${c.data.before.findings} findings then, ${c.data.after.findings} now.` : net < 0 ? `There are more findings than before: ${c.data.before.findings} then, ${c.data.after.findings} now.` : `The number of findings is the same: ${c.data.after.findings}.`}</p>
-      <div className="beside">
+    <Shell band={
+      <div className="ba-head">
+        <div>
+          <p className="crumb"><Link href={`/i/${b}`}>Back to the inspection</Link></p>
+          <h1>{two.data.result.profile.name}: before and after</h1>
+          <p className="fromto" aria-hidden="true"><s>{c.data.before.findings}</s><svg viewBox="0 0 40 40"><path d="M3 20h32M22 7l13 13-13 13" fill="none" stroke="#ffc917" strokeWidth="6" /></svg>{c.data.after.findings}</p>
+          <p className="verdict">{net > 0 ? `${c.data.before.findings} findings then, ${c.data.after.findings} now.` : net < 0 ? `There are more findings than before: ${c.data.before.findings} then, ${c.data.after.findings} now.` : `The number of findings is the same: ${c.data.after.findings}.`}</p>
+          <p className="note">{fmtTime(c.data.before.started)} against {fmtTime(c.data.after.started)}</p>
+        </div>
         {s1 && s2 && <Pair before={s1} after={s2} />}
-        <div><Changes c={c.data} /></div>
       </div>
+    }>
+      <div className="changes"><Changes c={c.data} /></div>
     </Shell>
   );
 }

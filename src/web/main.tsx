@@ -17,7 +17,7 @@ const ClientReport = lazy(() => import('./ClientReport.tsx'));
 class Boundary extends Component<{ children: ReactNode }, { error?: Error }> {
   override state: { error?: Error } = {};
   static getDerivedStateFromError(error: Error) { return { error }; }
-  override render() { return this.state.error ? <Shell><h1>This page broke</h1><p>{this.state.error.message}</p><p><a href={location.pathname}>Load it again</a> or <a href="/">go to the start</a>.</p></Shell> : this.props.children; }
+  override render() { return this.state.error ? <Shell band={<h1>This page broke</h1>}><p>{this.state.error.message}</p><p><a href={location.pathname}>Load it again</a> or <a href="/">go to the start</a>.</p></Shell> : this.props.children; }
 }
 
 createRoot(document.getElementById('root')!).render(
@@ -31,7 +31,7 @@ createRoot(document.getElementById('root')!).render(
       <Route path="/tests/:key">{(p) => <TestDetail key={p.key} id={p.key} />}</Route>
       <Route path="/checks"><Checks /></Route>
       <Route path="/r/:token">{(p) => <ClientReport token={p.token} />}</Route>
-      <Route><Shell><h1>Nothing here</h1><p>That address does not lead anywhere. <Link href="/">Go to the start</Link>.</p></Shell></Route>
+      <Route><Shell band={<><h1>Nothing here</h1><p className="lead">That address does not lead anywhere.</p><p><Link className="btn" href="/">Go to the start</Link></p></>} /></Route>
     </Switch>
   </Suspense></Boundary></StrictMode>,
 );

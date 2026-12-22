@@ -22,26 +22,27 @@ export default function TestDetail({ id }: { id: string }) {
   const goal = e.goal === 'cart' ? 'added to cart' : 'ordered';
   const empty = r.a.n + r.b.n === 0;
   return (
-    <Shell>
-      <header className="report-head"><div><h1>{e.name}</h1><p>{e.simulated ? 'Practice test' : `Started ${fmtDate(e.created)}`}. Section {e.section}. A is {e.control === 'nothing' ? 'the page without it' : 'the first version'}. {e.stopped ? 'Stopped.' : ''}</p></div>
-        <div className="row"><Link className="btn quiet" href="/tests">All tests</Link>{!e.stopped && !e.simulated && <button className="btn quiet" onClick={() => void post(`/api/experiments/${id}/stop`).then(reload)}>Stop counting</button>}<button className="btn quiet" onClick={() => (sure ? void api(`/api/experiments/${id}`, { method: 'DELETE' }).then(() => go('/tests')) : setSure(true))}>{sure ? 'Delete for good?' : 'Delete'}</button></div></header>
+    <Shell bandClass={`reading reading--${empty ? 'none' : r.verdict}`} band={<>
+      <header className="report-head"><div><p className="crumb"><Link href="/tests">All tests</Link></p><h1>{e.name}</h1><p>{e.simulated ? 'Practice test' : `Started ${fmtDate(e.created)}`}. Section {e.section}. A is {e.control === 'nothing' ? 'the page without it' : 'the first version'}. {e.stopped ? 'Stopped.' : ''}</p></div>
+        <div className="row">{!e.stopped && !e.simulated && <button className="btn quiet" onClick={() => void post(`/api/experiments/${id}/stop`).then(reload)}>Stop counting</button>}<button className="btn quiet" onClick={() => (sure ? void api(`/api/experiments/${id}`, { method: 'DELETE' }).then(() => go('/tests')) : setSure(true))}>{sure ? 'Delete for good?' : 'Delete'}</button></div></header>
+      <div aria-live="polite">
+        <div className="reading__grid">
+          <div><h2 className="big">{empty ? 'Waiting for the first visitor' : verdictWord[r.verdict]}</h2>
+            <p className="lead">{empty ? 'Nothing has been recorded. Install the section and the pixel, then open the page once yourself.' : explain(r, goal)}</p>
+            <div className="toward" aria-hidden="true"><span style={{ width: pct(Math.min(1, r.progress), 1) }} /></div>
+            <p className="note">{num(Math.min(r.a.n, r.b.n))} of {num(r.plannedPerArm)} planned visitors in the smaller variant, {r.elapsed} full {r.elapsed === 1 ? 'day' : 'days'}{r.fullWeek ? '' : '. Nothing is called before a full week'}.</p></div>
+          {!empty && r.verdict !== 'broken' && <Span low={r.seq.low} high={r.seq.high} diff={r.seq.diff} />}
+        </div>
+      </div>
+    </>}>
       {!!e.simulated && <p className="madeup"><b>These visitors are made up.</b> They come from the simulator below, not from a shop.</p>}
-
-      <section className={`reading reading--${r.verdict}`} aria-live="polite">
-        <h2>{empty ? 'Waiting for the first visitor' : verdictWord[r.verdict]}</h2>
-        <p>{empty ? 'Nothing has been recorded. Install the section and the pixel, then open the page once yourself.' : explain(r, goal)}</p>
-        <div className="toward"><span style={{ width: pct(r.progress, 1) }} /></div>
-        <p className="note">{num(Math.min(r.a.n, r.b.n))} of {num(r.plannedPerArm)} planned visitors in the smaller variant, {r.elapsed} full {r.elapsed === 1 ? 'day' : 'days'}{r.fullWeek ? '' : '. Nothing is called before a full week'}.</p>
-      </section>
 
       {!empty && <>
         <section><h2>The counts</h2>
-          <Scroll><table className="list"><thead><tr><th>Variant</th><th className="n">Visitors</th><th className="n">{goal[0].toUpperCase() + goal.slice(1)}</th><th className="n">Share</th></tr></thead><tbody>
-            <tr><td><i className="swatch a" />A</td><td className="n">{num(r.a.n)}</td><td className="n">{num(r.a.x)}</td><td className="n">{rate(r.a)}</td></tr>
-            <tr><td><i className="swatch b" />B</td><td className="n">{num(r.b.n)}</td><td className="n">{num(r.b.x)}</td><td className="n">{rate(r.b)}</td></tr></tbody></table></Scroll>
+          <div className="versus">{(['a', 'b'] as const).map((v) => <article key={v}><h3>{v.toUpperCase()}</h3><b>{rate(r[v])}</b><p>{num(r[v].x)} of {num(r[v].n)} {goal}</p></article>)}</div>
           <p className={r.ratio.ok ? 'note' : 'problem'}>{r.ratio.ok ? `The split is what it should be (${pct(1 - e.share_b, 0)} to ${pct(e.share_b, 0)}).` : `The split is wrong. With ${pct(e.share_b, 0)} meant for B, counts this uneven would happen by chance about once in ${num(Math.min(1e9, 1 / Math.max(r.ratio.p, 1e-9)))} tests. Something loses visitors from one side, often a slow page, a redirect or a bot filter. Fix that and start again.`}</p>
         </section>
-        <section><h2>The difference, day by day</h2>
+        <div className="pair-cols"><section><h2>The difference, day by day</h2>
           <p className="under">B minus A, in percentage points. The band is where the true difference plausibly lies. When the whole band leaves the zero line, the result is safe to act on.</p>
           <DifferenceChart days={r.history} planned={r.plannedPerArm} />
           <details><summary>Show the numbers</summary><Scroll><table className="list"><thead><tr><th className="n">Day</th><th className="n">A visitors</th><th className="n">A {goal}</th><th className="n">B visitors</th><th className="n">B {goal}</th><th className="n">Difference</th><th className="n">Range</th></tr></thead><tbody>{r.history.map((d) => <tr key={d.day}><td className="n">{d.day}</td><td className="n">{num(d.an)}</td><td className="n">{num(d.ax)}</td><td className="n">{num(d.bn)}</td><td className="n">{num(d.bx)}</td><td className="n">{points(d.diff)}</td><td className="n">{points(d.low)} to {points(d.high)}</td></tr>)}</tbody></table></Scroll></details>
@@ -50,11 +51,19 @@ export default function TestDetail({ id }: { id: string }) {
           <p className="under">There is {r.posterior.chanceB > 0.99 ? 'a more than 99%' : r.posterior.chanceB < 0.01 ? 'a less than 1%' : `a ${pct(r.posterior.chanceB, 0)}`} chance that B is better. The most likely size is around {pct(r.posterior.median, 0)}, and 95% of the possibilities lie between {pct(r.posterior.low, 0)} and {pct(r.posterior.high, 0)}. This is for judging size. The verdict above does not use it, because it does not protect against peeking.</p>
           <LiftChart lo={r.posterior.lo} hi={r.posterior.hi} bins={r.posterior.bins} />
           <Key items={[['bar-a', 'A is better'], ['bar-b', 'B is better']]} />
-        </section>
+        </section></div>
       </>}
       {!!e.simulated && <Simulator id={id} e={e} done={(d) => set(d)} />}
     </Shell>
   );
+}
+/** The answer as a picture: the range the true difference could be in, set against zero. */
+function Span({ low, high, diff }: { low: number; high: number; diff: number }) {
+  const most = Math.max(Math.abs(low), Math.abs(high)) * 1.3 || 1, at = (v: number) => `${50 + (v / most) * 50}%`;
+  return <div className="span" role="img" aria-label={`The true difference is plausibly between ${points(low)} and ${points(high)} percentage points.`}>
+    <div className="span__line" /><div className="span__bar" style={{ left: at(low), width: `${((high - low) / most) * 50}%` }} /><div className="span__zero"><span>no difference</span></div><div className="span__dot" style={{ left: at(diff) }} />
+    <b className={low < 0 ? 'lo' : ''} style={{ left: at(low) }}>{points(low)}</b><b className={high < 0 ? '' : 'close'} style={{ left: at(high) }}>{points(high)}</b>
+  </div>;
 }
 function explain(r: Results, goal: string) {
   const range = `The true difference is plausibly between ${points(r.seq.low)} and ${points(r.seq.high)} percentage points`;
@@ -72,9 +81,9 @@ function Simulator({ id, e, done }: { id: string; e: Experiment; done: (d: Data)
   const [busy, setBusy] = useState(false);
   const run = async (seed: number) => { setBusy(true); set({ ...s, seed }); try { done(await post<Data>(`/api/experiments/${id}/simulate`, { rateA: s.rateA / 100, rateB: (s.rateA / 100) * (1 + s.lift / 100), perDay: s.perDay, days: s.days, lossB: s.lossB / 100, seed })); setError(''); } catch (x) { setError((x as Error).message); } setBusy(false); };
   return (
-    <section className="sim"><h2>Simulator</h2><p className="under">You set the truth, chance does the rest. Try a lift of zero and see what the page says.</p>
+    <section className="sheet-card"><h2>Simulator</h2><p className="under">You set the truth, chance does the rest. Try a lift of zero and see what the page says.</p>
       <form onSubmit={(x) => { x.preventDefault(); void run(s.seed); }}>
-        <div className="whatif">
+        <div className="whatif across">
           <label>True share in A <NumberBox value={s.rateA} min={0.1} max={80} unit="%" onChange={(rateA) => set({ ...s, rateA })} /></label>
           <label>True lift of B <NumberBox value={s.lift} min={-90} max={300} unit="%" onChange={(lift) => set({ ...s, lift })} /></label>
           <label>Visitors a day <NumberBox value={s.perDay} min={10} max={200000} step={1} onChange={(perDay) => set({ ...s, perDay })} /></label>
