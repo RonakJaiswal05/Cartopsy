@@ -6,10 +6,10 @@ import type { Finding } from '../inspect/types.ts';
 import { useApi } from './api.ts';
 import { fmtBytes, fmtMs, fmtTime, pageName, Problem, Shell, useTitle, Waiting, Scroll } from './ui.tsx';
 
-const metric = { lcpMs: ['Main picture shown', fmtMs, 150], cls: ['Layout movement', (n: number) => n.toFixed(2), 0.05], longTaskMs: ['Page frozen', fmtMs, 150], transferBytes: ['Downloaded', fmtBytes, 50_000] } as const;
+const metric = { lcpMs: ['Main picture shown', fmtMs, 150, 2500], cls: ['Layout movement', (n: number) => n.toFixed(2), 0.05, 0.1], longTaskMs: ['Page frozen', fmtMs, 150, 300], transferBytes: ['Downloaded', fmtBytes, 50_000, 0] } as const;
 export function Changes({ c, forClient }: { c: Comparison; forClient?: boolean }) {
   const list = (items: Finding[]) => <ul className="plain">{items.map((f) => <li key={f.id}><b>{f.title}</b><small>{pageName[f.page]}. {f.summary}</small></li>)}</ul>;
-  const moved = c.metrics.filter((m) => Math.abs(m.before - m.after) > metric[m.key][2]);
+  const moved = c.metrics.filter((m) => Math.abs(m.before - m.after) > metric[m.key][2] && Math.max(m.before, m.after) > metric[m.key][3]); // good before and good after is not news
   return (
     <>
       {c.fixed.length > 0 && <section><h2>{c.fixed.length} fixed{forClient ? ' since last time' : ''}</h2><ul className="plain done">{c.fixed.map((f) => <li key={f.id}><b>{f.title}</b><small>{pageName[f.page]}</small></li>)}</ul></section>}

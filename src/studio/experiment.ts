@@ -16,7 +16,7 @@ const isInput = (s: Setting) => !!s.id && s.type !== 'header' && s.type !== 'par
 const prefixMarkup = (markup: string, v: 'a' | 'b') => markup.replace(/section\.settings\.(\w+)/g, `section.settings.${v}_$1`);
 const prefixVisible = (expr: string | undefined, v: 'a' | 'b') => expr?.replace(/section\.settings\.(\w+)/g, `section.settings.${v}_$1`);
 
-/** Runs before first paint. Kept free of dependencies and under 2 KB. */
+/** Runs before first paint. No dependencies, a little over 2 KB before compression. */
 export const PICKER = `(function (el) {
   var key = el.dataset.key, share = Number(el.dataset.share), url = el.dataset.collector;
   function read(name) { var m = document.cookie.match('(?:^|; )' + name + '=([^;]*)'); return m ? decodeURIComponent(m[1]) : ''; }
