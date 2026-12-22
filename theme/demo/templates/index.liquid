@@ -1,0 +1,10 @@
+<section class="hero">
+  {%- if faults.heavy_images -%}
+    <img src="{{ hero | replace: '.jpg', '_original.jpg' }}" alt="{{ demo.tagline | escape }}"{% if faults.lazy_hero %} loading="lazy"{% endif %}>
+  {%- else -%}
+    <img src="{{ hero }}&width=1400" srcset="{{ hero }}&width=800 800w, {{ hero }}&width=1400 1400w" sizes="100vw" width="1400" height="{{ hero_height }}"{% unless faults.no_alt %} alt="{{ demo.tagline | escape }}"{% endunless %} fetchpriority="high">
+  {%- endif -%}
+  <div class="hero__text"><{% if faults.two_h1 %}h1{% else %}h1{% endif %}>{{ demo.hero_title }}</h1><p>{{ demo.hero_text }}</p><a class="btn" href="/collections/all">Shop the range</a></div>
+</section>
+<section class="shelf"><h2>Bestsellers</h2><ul class="grid" role="list">{%- for card in products limit: 4 -%}{%- assign n = forloop.index | plus: 4 -%}{% render 'card', card: card, faults: faults, n: n %}{%- endfor -%}</ul></section>
+<section class="words"><h2>Made in small runs</h2><p>We would rather sell out than overproduce. When something goes, we make it again.</p></section>

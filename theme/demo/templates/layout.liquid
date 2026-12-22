@@ -1,0 +1,48 @@
+<!doctype html>
+<html{% unless faults.no_lang %} lang="{{ request.locale.iso_code }}"{% endunless %}>
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1{% if faults.no_zoom %},maximum-scale=1,user-scalable=no{% endif %}">
+    <title>{% if faults.repeated_titles %}{{ shop.name }}{% else %}{{ page_title }}{% unless page_title contains shop.name %} | {{ shop.name }}{% endunless %}{% endif %}</title>
+    {%- unless faults.no_description -%}<meta name="description" content="{{ page_description | escape }}">{%- endunless -%}
+    <link rel="canonical" href="{% if faults.wrong_canonical and request.page_type == 'product' %}{{ shop.url }}/{% else %}{{ canonical_url }}{% endif %}">
+    <link rel="stylesheet" href="{{ 'base.css' | asset_url }}">
+    <script>
+      window.Shopify = window.Shopify || {};
+      Shopify.shop = "{{ demo.key }}.myshopify.com";
+      Shopify.currency = {"active":"{{ shop.currency }}","rate":"1.0"};
+      Shopify.theme = {"name":"{{ demo.theme.name }} live","id":{{ demo.theme.id }},"schema_name":"{{ demo.theme.name }}","schema_version":"{{ demo.theme.version }}","theme_store_id":null,"role":"main"};
+    </script>
+    {%- for app in apps -%}<script src="/cdn/extensions/{{ app.uuid }}/{{ app.handle }}-12/assets/app.js"{% unless faults.blocking_apps %} defer{% endunless %}></script>{%- endfor -%}
+    {{ head }}
+  </head>
+  <body class="shop shop--{{ demo.key }}{% if faults.faint_text %} shop--faint{% endif %}">
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="top">
+      {%- if faults.two_h1 -%}<h1 class="logo"><a href="/">{{ shop.name }}</a></h1>{%- else -%}<a class="logo" href="/">{{ shop.name }}</a>{%- endif -%}
+      <nav aria-label="Main"><a href="/collections/all">Shop all</a><a href="/collections/all#new">New in</a><a href="/pages/about">Our story</a></nav>
+      <form class="find" action="/search" role="search">
+        <input type="search" name="q" placeholder="Search"{% unless faults.unnamed_controls %} aria-label="Search the shop"{% endunless %}>
+        <button type="submit"{% unless faults.unnamed_controls %} aria-label="Search"{% endunless %}><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l6 6"/></svg></button>
+      </form>
+      <a class="basket" href="/cart">Cart <span>{{ cart.item_count }}</span></a>
+    </header>
+    {{ slots.header }}
+    <main id="main">{{ content_for_layout }}</main>
+    <footer class="foot">
+      <div><strong>{{ shop.name }}</strong><p>{{ demo.tagline }}.</p></div>
+      <ul>
+        <li><a href="/collections/all">Shop all</a></li>
+        <li><a href="/pages/about">Our story</a></li>
+        {%- unless faults.no_policies -%}
+          <li><a href="/pages/contact">Contact</a></li>
+          <li><a href="/policies/shipping-policy">Delivery</a></li>
+          <li><a href="/policies/refund-policy">Returns and refunds</a></li>
+          <li><a href="/policies/privacy-policy">Privacy</a></li>
+        {%- endunless -%}
+      </ul>
+      <p class="made">An invented shop, bundled with Storewright for demonstration.</p>
+    </footer>
+    {{ foot }}
+  </body>
+</html>

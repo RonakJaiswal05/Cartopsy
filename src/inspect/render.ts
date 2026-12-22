@@ -1,0 +1,125 @@
+/**
+ * Opens pages in a real browser and measures them. Everything the browser
+ * fetches goes through the guard proxy, the profile is thrown away after each
+ * inspection, and the page's scripts never run anywhere near our own origin.
+ */
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { chromium, type Browser } from 'playwright-core';
+import { startGuardProxy, type GuardProxy } from '../net/proxy.ts';
+import { appOf } from './parse.ts';
+import type { Resource, Tokens, View } from './types.ts';
+
+const COLLECT = readFileSync(join(fileURLToPath(new URL('.', import.meta.url)), 'collect.browser.js'), 'utf8');
+/** Installed before any page script, so nothing is missed. */
+const OBSERVE = `(() => {
+  const lab = (window.__storewright = { cls: 0, shifted: [], long: 0, lcp: null });
+  try {
+    new PerformanceObserver((l) => { for (const e of l.getEntries()) lab.lcp = { time: e.startTime, el: e.element, url: e.url }; }).observe({ type: 'largest-contentful-paint', buffered: true });
+    new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!e.hadRecentInput) { lab.cls += e.value; for (const s of e.sources || []) if (s.node && lab.shifted.length < 20) lab.shifted.push(s.node.nodeType === 1 ? s.node : s.node.parentElement); } }).observe({ type: 'layout-shift', buffered: true });
+    new PerformanceObserver((l) => { for (const e of l.getEntries()) lab.long += e.duration; }).observe({ type: 'longtask', buffered: true });
+  } catch {}
+})();`;
+
+export const PROFILES = {
+  phone: { width: 390, height: 844, dpr: 2, mobile: true, cpu: 4, network: { latency: 165, down: 1_012_500, up: 84_375 }, label: 'Phone, 390 x 844, processor slowed 4 times, fast 4G (8.1 Mbit/s, 165 ms)' },
+  desktop: { width: 1280, height: 900, dpr: 1, mobile: false, cpu: 1, network: null, label: 'Desktop, 1280 x 900, not slowed' },
+} as const;
+const PHONE_UA = 'Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36 StorewrightInspector/1.0';
+const DESKTOP_UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36 StorewrightInspector/1.0';
+
+export async function launchBrowser(proxy?: string): Promise<Browser | null> {
+  if (process.env.STOREWRIGHT_BROWSER === 'off') return null;
+  const options = { args: ['--disable-dev-shm-usage', '--disable-background-networking', '--force-color-profile=srgb', '--hide-scrollbars'], ...(proxy ? { proxy: { server: proxy, bypass: '<-loopback>' } } : {}) };
+  const path = [process.env.CHROME_PATH, '/opt/pw-browsers/chromium'].find((p) => p && existsSync(p));
+  const attempts = path ? [{ executablePath: path }] : [{ channel: 'chrome' }, { channel: 'msedge' }, { channel: 'chromium' }];
+  for (const a of attempts) {
+    try {
+      return await chromium.launch({ ...options, ...a });
+    } catch { /* try the next one */ }
+  }
+  return null;
+}
+
+export interface Renderer { render(url: string, device: 'phone' | 'desktop', shotName: string): Promise<{ view: View; tokens: Tokens }>; close(): Promise<void> }
+
+export async function startRenderer(shotDir: string): Promise<Renderer | null> {
+  const proxy: GuardProxy = await startGuardProxy();
+  const browser = await launchBrowser(proxy.url);
+  if (!browser) {
+    await proxy.close();
+    return null;
+  }
+  return {
+    async render(url, device, shotName) {
+      const profile = PROFILES[device];
+      const context = await browser.newContext({
+        viewport: { width: profile.width, height: profile.height }, deviceScaleFactor: profile.dpr, isMobile: profile.mobile, hasTouch: profile.mobile,
+        userAgent: profile.mobile ? PHONE_UA : DESKTOP_UA, locale: 'en-GB', acceptDownloads: false, serviceWorkers: 'block', permissions: [],
+      });
+      try {
+        await context.addInitScript(OBSERVE);
+        const page = await context.newPage();
+        page.setDefaultTimeout(8000);
+        page.on('dialog', (d) => void d.dismiss().catch(() => {}));
+        context.on('page', (p) => p !== page && void p.close().catch(() => {}));
+        const cdp = await context.newCDPSession(page);
+        await cdp.send('Network.enable');
+        if (profile.network) await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: profile.network.latency, downloadThroughput: profile.network.down, uploadThroughput: profile.network.up });
+        if (profile.cpu > 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate: profile.cpu });
+
+        const live = new Map<string, Resource & { start: number }>();
+        const host = new URL(url).hostname.replace(/^www\./, '');
+        cdp.on('Network.requestWillBeSent', (e) => live.set(e.requestId, { url: e.request.url, type: (e.type ?? 'Other').toLowerCase(), bytes: 0, ms: 0, blocking: (e as { renderBlockingBehavior?: string }).renderBlockingBehavior === 'Blocking', thirdParty: isThirdParty(e.request.url, host), app: appOf(e.request.url), start: e.timestamp }));
+        cdp.on('Network.loadingFinished', (e) => {
+          const r = live.get(e.requestId);
+          if (r) (r.bytes = Math.max(0, e.encodedDataLength)), (r.ms = Math.round((e.timestamp - r.start) * 1000));
+        });
+
+        let timedOut = false;
+        await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 25_000 });
+        await page.waitForLoadState('load', { timeout: 18_000 }).catch(() => (timedOut = true));
+        await page.waitForTimeout(600);
+        // LCP is final once the page is touched, so read it before scrolling.
+        const early = (await page.evaluate('({ lcp: window.__storewright.lcp && window.__storewright.lcp.time, cls: window.__storewright.cls, long: window.__storewright.long })')) as { lcp: number | null; cls: number; long: number };
+        const transferEarly = [...live.values()].reduce((n, r) => n + r.bytes, 0);
+        // Undo the slow-down, then walk the page so lazy pictures load for the screenshot.
+        if (profile.cpu > 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+        if (profile.network) await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+        await page.evaluate(`(async () => { for (let y = 0; y < Math.min(document.documentElement.scrollHeight, 7000); y += innerHeight * 0.8) { scrollTo(0, y); await new Promise((r) => setTimeout(r, 60)); } scrollTo(0, 0); await new Promise((r) => setTimeout(r, 250)); })()`).catch(() => {});
+        await page.waitForLoadState('networkidle', { timeout: 2500 }).catch(() => {});
+
+        const data = (await page.evaluate(COLLECT)) as Omit<View, 'device' | 'shot' | 'width' | 'screen' | 'dpr' | 'resources' | 'transferBytes' | 'blocked' | 'timedOut'> & { tokens: Tokens };
+        const { tokens, ...rest } = data;
+        const height = Math.min(rest.height, 5600);
+        const jpeg = await page.screenshot({ type: 'jpeg', quality: 72, scale: device === 'phone' ? 'device' : 'css', clip: { x: 0, y: 0, width: profile.width, height }, fullPage: true, animations: 'disabled', timeout: 12_000 });
+        writeFileSync(join(shotDir, shotName), jpeg);
+
+        const resources = [...live.values()].filter((r) => !r.url.startsWith('data:')).map(({ start: _, ...r }) => r);
+        const bytes = new Map(resources.map((r) => [r.url, r.bytes]));
+        for (const i of rest.images) i.bytes = bytes.get(i.src) ?? 0;
+        return {
+          tokens,
+          view: { ...rest, lcpMs: early.lcp ? Math.round(early.lcp) : rest.lcpMs, cls: Math.round(early.cls * 1000) / 1000, longTaskMs: Math.round(early.long), device, shot: shotName, width: profile.width, height, screen: profile.height, dpr: profile.dpr, resources: resources.sort((a, b) => b.bytes - a.bytes).slice(0, 200), transferBytes: Math.max(transferEarly, 0), blocked: proxy.blocked.length, timedOut },
+        };
+      } finally {
+        await context.close();
+      }
+    },
+    async close() {
+      await browser.close().catch(() => {});
+      await proxy.close();
+    },
+  };
+}
+
+/** Same shop, or Shopify serving the shop's own files. */
+function isThirdParty(url: string, host: string): boolean {
+  try {
+    const h = new URL(url).hostname.replace(/^www\./, '');
+    return !(h === host || h.endsWith(`.${host}`) || h === 'cdn.shopify.com' || h.endsWith('.shopifycdn.com') || h.endsWith('.myshopify.com') || h.endsWith('.shopify.com') || h === 'shop.app' || h.endsWith('.shop.app'));
+  } catch {
+    return false;
+  }
+}

@@ -1,0 +1,1 @@
+<section class="shelf"><h1>{{ collection.title }}</h1><p class="lead">{{ collection.products_count }} products</p><ul class="grid" role="list">{%- for card in collection.products -%}{% render 'card', card: card, faults: faults, n: forloop.index %}{%- endfor -%}</ul></section>

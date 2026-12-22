@@ -1,0 +1,78 @@
+{%- assign v = product.selected_or_first_available_variant -%}
+<article class="pdp{% if faults.buy_below_fold %} pdp--deep{% endif %}">
+  <div class="pdp__media">
+    {%- if slots.gallery != blank -%}
+      {{ slots.gallery }}
+    {%- else -%}
+      {%- for image in product.images -%}
+        {%- if faults.heavy_images -%}
+          <img src="{{ image.src | replace: '.jpg', '_original.jpg' }}" alt="{{ image.alt | escape }}"{% if faults.lazy_hero %} loading="lazy"{% endif %}>
+        {%- elsif faults.no_alt -%}
+          <img src="{{ image | image_url: width: 1400 }}" width="1400" height="1400">
+        {%- elsif forloop.first -%}
+          {{ image | image_url: width: 1400 | image_tag: widths: '400, 800, 1400', sizes: '(min-width: 900px) 50vw, 100vw', fetchpriority: 'high' }}
+        {%- else -%}
+          {{ image | image_url: width: 1400 | image_tag: loading: 'lazy', widths: '400, 800, 1400', sizes: '(min-width: 900px) 50vw, 100vw' }}
+        {%- endif -%}
+      {%- endfor -%}
+    {%- endif -%}
+  </div>
+  <div class="pdp__info">
+    <h1>{{ product.title | escape }}</h1>
+    {%- if demo.key == 'kettlewick' and product.metafields.reviews.rating != blank -%}
+      <p class="score">Rated {{ product.metafields.reviews.rating.value.rating }} out of 5 from {{ product.metafields.reviews.rating_count.value }} reviews</p>
+    {%- endif -%}
+    <p class="price">{{ v.price | money }}{% if v.compare_at_price > v.price %} <s>{{ v.compare_at_price | money }}</s>{% endif %}</p>
+    {%- if faults.buy_below_fold -%}
+      <div class="desc">{{ product.description }}</div>
+      <div class="desc"><p>Every pair starts as combed cotton spun at a mill we have visited, knitted on machines older than most of our customers. We test each pattern by wearing it for a month, washing it more than is reasonable, and asking our most honest friends.</p><p>Colours are dyed in the yarn, not printed on top, so they stay loud. The heel is reinforced. The toe seam is flat. The cuff stays up without leaving a mark.</p><p>If a pair ever lets you down, we want to hear about it, partly to fix it and partly because it rarely happens and we are curious.</p></div>
+    {%- endif -%}
+    {%- form 'product', product, class: 'buy' -%}
+      {%- for option in product.options_with_values -%}
+        {%- unless product.has_only_default_variant -%}
+          <fieldset><legend>{{ option.name }}</legend>
+            {%- for value in option.values -%}
+              <label class="opt"><input type="radio" name="option-{{ option.position }}" value="{{ value | escape }}"{% if value.selected %} checked{% endif %}><span>{{ value }}{% unless value.available or faults.hidden_sold_out %} (sold out){% endunless %}</span></label>
+            {%- endfor -%}
+          </fieldset>
+        {%- endunless -%}
+      {%- endfor -%}
+      <input type="hidden" name="id" value="{{ v.id }}">
+      {%- if faults.unnamed_controls -%}
+        <span class="qty"><input type="number" name="quantity" value="1" min="1"></span>
+      {%- else -%}
+        <label class="qty">Quantity <input type="number" name="quantity" value="1" min="1"></label>
+      {%- endif -%}
+      <button type="submit" name="add" class="btn btn--wide">Add to cart</button>
+    {%- endform -%}
+    {{ slots.product_form }}
+    {%- if demo.key == 'kettlewick' -%}
+      <p class="ships">Dispatched within two working days. Delivery takes three to five days.</p>
+    {%- endif -%}
+    {%- unless faults.no_returns -%}
+      <p class="ships">Changed your mind? Send it back within 30 days for a refund.</p>
+    {%- endunless -%}
+    {%- unless faults.buy_below_fold -%}<div class="desc">{{ product.description }}</div>{%- endunless -%}
+  </div>
+</article>
+{{ slots.product }}
+<section class="shelf"><h2>You may also like</h2><ul class="grid" role="list">{%- for card in products offset: 1 limit: 4 -%}{%- assign n = forloop.index | plus: 4 -%}{% render 'card', card: card, faults: faults, n: n %}{%- endfor -%}</ul></section>
+<script type="application/json" id="variants">{{ product.variants | json }}</script>
+<script type="application/ld+json">
+{%- if faults.broken_jsonld -%}
+{"@context":"http://schema.org","@type":"Product","name":{{ product.title | json }},"image":"","offers":{"@type":"Offer","price":"{{ v.price | money }}","availability":"in stock"}
+{%- else -%}
+{"@context":"https://schema.org","@type":"Product","name":{{ product.title | json }},"image":[{{ product.featured_image | image_url: width: 1400 | json }}],"description":{{ product.description | strip_html | strip | json }},"sku":{{ v.sku | json }},"brand":{"@type":"Brand","name":{{ shop.name | json }}},"offers":{"@type":"Offer","url":{{ canonical_url | json }},"price":"{{ v.price | money_without_currency | remove: ',' }}","priceCurrency":{{ shop.currency | json }},"availability":"https://schema.org/{% if v.available %}InStock{% else %}OutOfStock{% endif %}"}}
+{%- endif -%}
+</script>
+<script>
+  (() => {
+    const variants = JSON.parse(document.getElementById('variants').textContent);
+    const form = document.querySelector('form.buy');
+    form.addEventListener('change', () => {
+      const picked = [...form.querySelectorAll('input[type="radio"]:checked')].map((i) => i.value);
+      const match = variants.find((v) => picked.every((p, i) => v['option' + (i + 1)] === p));
+      if (match) { form.querySelector('[name="id"]').value = match.id; const b = form.querySelector('[name="add"]'); b.disabled = !match.available; b.textContent = match.available ? 'Add to cart' : 'Sold out'; }
+    });
+  })();
+</script>

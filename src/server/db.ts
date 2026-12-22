@@ -1,0 +1,44 @@
+/**
+ * SQLite through Node's own driver, so there is nothing to compile. All SQL is
+ * in this file and in plain ANSI style with ON CONFLICT, which Postgres also
+ * speaks; moving means swapping this driver and INTEGER ids for BIGINT.
+ */
+import { DatabaseSync } from 'node:sqlite';
+import { mkdirSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
+import { dirname } from 'node:path';
+
+export type Db = DatabaseSync;
+export function openDb(path: string): Db {
+  if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
+  const db = new DatabaseSync(path);
+  db.exec(`
+    PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 4000;
+    CREATE TABLE IF NOT EXISTS inspections (
+      id TEXT PRIMARY KEY, host TEXT NOT NULL, url TEXT NOT NULL, status TEXT NOT NULL CHECK (status IN ('queued','running','done','failed')),
+      step TEXT, error TEXT, started INTEGER NOT NULL, finished INTEGER, result TEXT
+    );
+    CREATE INDEX IF NOT EXISTS inspections_host ON inspections (host, started DESC);
+    CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS reports (token TEXT PRIMARY KEY, inspection_id TEXT NOT NULL REFERENCES inspections ON DELETE CASCADE, before_id TEXT REFERENCES inspections ON DELETE SET NULL, client TEXT, note TEXT, created INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS experiments (
+      key TEXT PRIMARY KEY, name TEXT NOT NULL, section TEXT NOT NULL, host TEXT, control TEXT NOT NULL, share_b REAL NOT NULL, goal TEXT NOT NULL CHECK (goal IN ('cart','order')),
+      base_rate REAL NOT NULL, lift REAL NOT NULL, simulated INTEGER NOT NULL DEFAULT 0, created INTEGER NOT NULL, stopped INTEGER
+    );
+    CREATE TABLE IF NOT EXISTS experiment_events (
+      experiment TEXT NOT NULL REFERENCES experiments ON DELETE CASCADE, visitor TEXT NOT NULL, event TEXT NOT NULL CHECK (event IN ('view','cart','order')), variant TEXT NOT NULL CHECK (variant IN ('a','b')), ts INTEGER NOT NULL,
+      PRIMARY KEY (experiment, visitor, event)
+    ) WITHOUT ROWID;
+    CREATE TABLE IF NOT EXISTS experiment_days (experiment TEXT NOT NULL REFERENCES experiments ON DELETE CASCADE, day INTEGER NOT NULL, an INTEGER, ax INTEGER, bn INTEGER, bx INTEGER, PRIMARY KEY (experiment, day));
+  `);
+  // A restart in the middle of an inspection must not leave it running for ever.
+  db.prepare("UPDATE inspections SET status = 'failed', error = 'The server restarted during this inspection.' WHERE status IN ('queued', 'running')").run();
+  return db;
+}
+export const newId = (bytes = 9) => randomBytes(bytes).toString('base64url');
+
+export function setting<T>(db: Db, key: string, fallback: T): T {
+  const row = db.prepare('SELECT value FROM settings WHERE key = ?').get(key) as { value: string } | undefined;
+  return row ? JSON.parse(row.value) : fallback;
+}
+export const saveSetting = (db: Db, key: string, value: unknown) => db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value').run(key, JSON.stringify(value));

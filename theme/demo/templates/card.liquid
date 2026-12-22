@@ -1,0 +1,15 @@
+<li class="card">
+  <a href="{{ card.url }}">
+    {%- if faults.heavy_images -%}
+      <img src="{{ card.featured_image.src | replace: '.jpg', '_original.jpg' }}" alt="{{ card.featured_image.alt | escape }}">
+    {%- elsif faults.no_alt -%}
+      <img src="{{ card.featured_image | image_url: width: 800 }}" width="800" height="800"{% if n > 4 %} loading="lazy"{% endif %}>
+    {%- elsif n <= 4 -%}
+      {{ card.featured_image | image_url: width: 800 | image_tag: loading: 'eager', widths: '400, 800', sizes: '(min-width: 900px) 25vw, 50vw' }}
+    {%- else -%}
+      {{ card.featured_image | image_url: width: 800 | image_tag: loading: 'lazy', widths: '400, 800', sizes: '(min-width: 900px) 25vw, 50vw' }}
+    {%- endif -%}
+    <span class="card__title">{{ card.title | escape }}</span>
+  </a>
+  <span class="card__price">{% if card.price_varies %}from {% endif %}{{ card.price_min | money }}{% if card.compare_at_price > card.price %} <s>{{ card.compare_at_price | money }}</s>{% endif %}</span>
+</li>
