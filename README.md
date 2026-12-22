@@ -9,7 +9,9 @@ A conversion lab for Shopify stores. Paste a store address. Storewright opens it
 You need Node 22.13 or newer. No accounts, no keys.
 
 ```sh
-npm install
+git clone https://github.com/RonakJaiswal05/StoreWright.git
+cd StoreWright
+npm ci
 npm run dev
 ```
 

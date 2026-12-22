@@ -47,7 +47,7 @@ Every rule had a passing and a failing fixture and the practice shops worked. Th
 
 Each became a test. One of those fixes was itself wrong: to recognise more delivery wording I let the word "arrives" count, and a throw that "arrives soft" passed as a delivery promise. The practice shop's own test caught it.
 
-Each became a test before I moved on. The lesson: fixtures prove that a rule does what I meant. Only real pages show whether I meant the right thing.
+The lesson: fixtures prove that a rule does what I meant. Only real pages show whether I meant the right thing.
 
 Two other bugs came from measuring honestly. Layout shift was always zero on the phone, because Chromium marks early shifts under touch emulation as caused by input. And writing the two-sided fixtures showed two findings that had no evidence at all.
 
