@@ -116,6 +116,7 @@ describe('open to visitors', () => {
   it('counts a whole IPv6 block as one visitor', () => {
     expect(network('2001:db8:1:2:3::1')).toBe(network('2001:0db8:1:2:ffff::9')); expect(network('2001:db8:1:3::1')).not.toBe(network('2001:db8:1:2::1'));
     expect(network('::ffff:10.0.0.1')).toBe('10.0.0.1'); expect(network('10.0.0.2')).toBe('10.0.0.2'); expect(network('local')).toBe('local');
+    expect(network('1.2.3.4:5678')).toBe('1.2.3.4'); expect(network('[2001:db8::1]:443')).toBe(network('2001:db8::2'));
   });
   it('tries only the audit again when Claude could not finish, and keeps the owner\'s troubles private', async () => {
     let works = false; const s = setup({ ...open, brain: brain({ audit: async () => { if (!works) throw new BrainError('The Claude account has no credit left.'); return { answer: savedAudit('kettlewick')!.answer, model: 'm', cost: 0.2 }; } }) });
@@ -124,6 +125,13 @@ describe('open to visitors', () => {
     works = true; expect(await (await s.call('/api/inspections', { url: 'known.example' })).json()).toMatchObject({ id: 'one' });
     expect((await s.settled('one')).status).toBe('done');
   });
+  it('answers the home page from short summaries, also for shops read before there were any', async () => {
+    const s = setup(open); s.add('demo', 'kettlewick.test'); s.db.prepare("UPDATE inspections SET result = json_set(result, '$.junk', ?)").run('x'.repeat(1000));
+    for (let i = 0; i < 300; i++) s.db.prepare("INSERT INTO inspections (id, host, url, status, started, visitor, result) VALUES (?, 'big.example', 'x', 'done', 1, 1, 'not even JSON')").run(`big${i}`);
+    for (let i = 0; i < 2; i++) expect(((await (await s.call('/api/stores')).json()) as { stores: unknown[] }).stores).toHaveLength(1);
+    expect((s.db.prepare("SELECT summary FROM inspections WHERE id = 'demo'").get() as { summary: string }).summary).not.toContain('junk');
+  });
+  it('slows down somebody who only reads, too', async () => { const s = setup(open); s.add('one', 'a.example', { visitor: 1 }); let last = 200; for (let i = 0; i < 320 && last === 200; i++) last = (await s.call('/api/inspections/one')).status; expect(last).toBe(429); });
   it('stays closed without the switch', async () => { const s = setup({ password: PASSWORD, brain: brain() }); s.add('one'); expect((await s.call('/api/inspections/one')).status).toBe(401); expect((await s.call('/api/inspections', { url: 'a.example' })).status).toBe(401); });
   it('forgets visitors\' shops after two weeks, and keeps the owner\'s', () => {
     const dir = mkdtempSync(join(tmpdir(), 'sw-')); dirs.push(dir); const db = openDb(':memory:'), old = Date.now() - 20 * 86_400_000;

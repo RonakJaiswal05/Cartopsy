@@ -123,7 +123,7 @@ npm run build
 PUBLIC_ORIGIN=https://lab.example.com ADMIN_PASSWORD='at least 12 characters' TRUST_PROXY=1 npm start
 ```
 
-To let anyone paste a shop, add `PUBLIC_AUDITS=1` and a key. Visitors can audit, read, ask and compare. They cannot see which shops others looked at, anything you looked at yourself, what an audit cost, or the studio, tests and client reports. Each visitor gets four shops an hour and at most half of the daily limit, all visitors together at most four fifths, a shop that was read in the last day is not read again, and visitors' shops are deleted after two weeks.
+To let anyone paste a shop, add `PUBLIC_AUDITS=1` and a key. Visitors can audit, read, ask and compare. They cannot see which shops others looked at, anything you looked at yourself, what an audit cost, or the studio, tests and client reports. Each visitor gets four shops an hour and about half of the daily limit, all visitors together at most four fifths, a shop that was read in the last day is not read again, and visitors' shops are deleted after two weeks.
 
 Run it as a normal user behind a reverse proxy that handles https. Client reports, their pictures and PDFs, and the A/B collector stay open, because clients and shoppers have no password. Everything else needs the login. The practice shops can be inspected but not visited from outside.
 
@@ -133,8 +133,8 @@ All from this repository, on a 4-core Linux container.
 
 | What | Result |
 | --- | --- |
-| Unit and integration tests | 327 pass, about 45 s |
-| Browser tests on the production build | 84 pass, about 2 min |
+| Unit and integration tests | 330 pass, about 45 s |
+| Browser tests on the production build | 84 pass, about 2 to 3 min |
 | Claims in an audit of a real shop, written by Claude from the brief alone | 32 of 32 found on the pages |
 | Cost of an audit with 17 pages and 14 pictures, worked out from its size | About $0.37 to $0.53 with the default model, $0.05 to $0.07 with Claude Haiku 5.5 |
 | Accessibility, axe with WCAG 2.2 AA rules | No violations on 15 views at 4 widths and the login, nor in any of the 10 sections |

@@ -8,6 +8,7 @@ import { registerDemoHost } from '../net/guard.ts';
 import { createApp } from './app.ts';
 import { openDb, saveSetting, setting } from './db.ts';
 import { refusal } from './auth.ts';
+import { forStrangers } from '../audit/budget.ts';
 import { claude } from '../audit/claude.ts';
 import { lastForwarded, safely, staticFiles } from './http.ts';
 import { seed } from './seed.ts';
@@ -89,6 +90,9 @@ server.listen(port, hostName, () => {
   console.log(`\n  Storewright is running at http://localhost:${port}\n`);
   for (const d of demos) console.log(`  Demo shop  ${d.store.host.padEnd(24)} http://localhost:${d.port}`);
   console.log(brain ? `\n  Claude audits: on (${brain.model}, at most $${dailyLimit} a day)` : '\n  Claude audits: practice shops only. Set ANTHROPIC_API_KEY to audit any shop.');
+  // The measure is a large shop: its text and 14 pictures.
+  const one = brain?.most('audit', 'word '.repeat(20_000), Array(14).fill({ w: 780, h: 2000 })) ?? 0, part = process.env.PUBLIC_AUDITS === '1' ? forStrangers(dailyLimit) : dailyLimit;
+  if (one > part) console.log(`  AUDIT_DAILY_USD is small: a large shop needs room for about $${one.toFixed(2)}, and there is $${part.toFixed(2)}. Its audit will not start.`);
   console.log('');
   // First run: inspect the demo shops so there is something to look at straight away.
   if (!setting(db, 'welcomed', false)) {

@@ -178,9 +178,12 @@ describe('the daily limit', () => {
   it('has counted a running call already when the server stops', () => { const db = openDb(':memory:'); void budget(db, 5).pay(1, () => new Promise<{ cost: number }>(() => {})); expect(budget(db, 5).spent).toBe(1); });
   it('keeps a part for the owner and for other visitors', async () => {
     const b = budget(openDb(':memory:'), 1), take = (usd: number, who?: string) => b.pay(usd, async () => ({ cost: usd }), who);
-    expect(await take(0.6, 'ann')).toBe('spent'); expect(await take(0.4, 'ann')).toEqual({ cost: 0.4 }); expect(await take(0.2, 'ann')).toBe('spent');
-    expect(await take(0.4, 'bob')).toEqual({ cost: 0.4 }); expect(await take(0.1, 'cat')).toBe('spent');
+    expect(await take(0.9, 'ann')).toBe('spent'); expect(await take(0.6, 'ann')).toEqual({ cost: 0.6 }); expect(await take(0.1, 'ann')).toBe('spent');
+    expect(await take(0.2, 'bob')).toEqual({ cost: 0.2 }); expect(await take(0.1, 'cat')).toBe('spent');
     expect(await take(0.2)).toEqual({ cost: 0.2 });
+  });
+  it('lets a visitor compare two shops, though each needs much more room than it costs', async () => {
+    const b = budget(openDb(':memory:'), 3); for (let i = 0; i < 2; i++) expect(await b.pay(1.05, async () => ({ cost: 0.46 }), 'ann')).toEqual({ cost: 0.46 });
   });
   it('starts again the next day', async () => { let day = '2026-01-01'; const b = budget(openDb(':memory:'), 1, () => day); await b.pay(1, async () => ({ cost: 1 })); expect(await b.pay(0.5, async () => ({ cost: 0 }))).toBe('spent'); day = '2026-01-02'; expect(await b.pay(0.5, async () => ({ cost: 0 }))).toBeTruthy(); });
 });

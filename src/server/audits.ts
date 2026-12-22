@@ -107,5 +107,5 @@ export function addAudits(app: Hono, o: { db: Db; shots: string; ip: (c: Context
     });
   });
 
-  return { start, view, busy, result, failed: (id: string) => find(id)?.status === 'failed', short: (id: string) => { const a = result(id); return { score: a?.score ?? null, issues: a?.issues.length ?? null }; }, get spent() { return money.spent; } };
+  return { start, view, busy, result, failed: (id: string) => find(id)?.status === 'failed', short: (id: string) => (db.prepare("SELECT json_extract(result, '$.score') AS score, json_array_length(result, '$.issues') AS issues FROM audits WHERE inspection_id = ? AND status = 'done'").get(id) as { score: number; issues: number } | undefined) ?? { score: null, issues: null }, get spent() { return money.spent; } };
 }

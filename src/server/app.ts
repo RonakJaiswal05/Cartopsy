@@ -84,6 +84,8 @@ export function createApp(o: AppOptions) {
       return c.req.path === '/collect' || c.req.path.startsWith('/demo-cdn/') || (c.req.method === 'GET' && (/^\/r\/[\w-]+\/report\.pdf$|^\/api\/reports\/[\w-]+$/.test(c.req.path) || (!!shot && !!reported.get(shot[1], shot[1]))));
     },
   });
+  const readLimit = bucket(300, 240);
+  app.use('/api/*', async (c, next) => (c.req.method === 'GET' && !inside(c) && !readLimit(ip(c)) ? c.json({ error: 'Too many requests. Wait a moment.' }, 429) : next()));
   app.use('/api/*', bodyLimit({ maxSize: 700_000, onError: (c) => c.json({ error: 'That is too large.' }, 413) }));
   app.use('/collect', bodyLimit({ maxSize: 2_000, onError: (c) => c.body(null, 413) }));
 
@@ -108,6 +110,8 @@ export function createApp(o: AppOptions) {
   const who = (c: Context) => createHmac('sha256', secret).update(ip(c)).digest('base64url').slice(0, 12);
   const audits = addAudits(app, { db, shots, ip, who, inside, row, readingOf, brain: o.brain, dailyLimit: o.dailyLimit ?? 3 });
 
+  /** What the home page shows of a shop, so that it need not open every report. */
+  const summary = (x: Inspection) => ({ name: x.profile.name, findings: x.findings.length, top: x.findings[0]?.score ?? 0, lcpMs: x.metrics.find((m) => m.page === 'product')?.lcpMs ?? null, shot: x.pages.find((p) => p.kind === 'home')?.desktop ?? null });
   const startInspection = (url: URL, visitor?: string) => {
     const id = newId();
     const host = url.hostname.toLowerCase();
@@ -118,7 +122,7 @@ export function createApp(o: AppOptions) {
       db.prepare("UPDATE inspections SET status = 'running' WHERE id = ?").run(id);
       try {
         const { reading, ...result } = await inspect(url.href, { shotDir: shots, id, browser: o.browser, progress: (step, detail) => steps.get(id)?.push({ step, detail, at: Date.now() }) });
-        db.prepare("UPDATE inspections SET status = 'done', finished = ?, host = ?, result = ?, reading = ? WHERE id = ?").run(Date.now(), result.host, JSON.stringify(result), JSON.stringify(reading satisfies Reading), id);
+        db.prepare("UPDATE inspections SET status = 'done', finished = ?, host = ?, result = ?, reading = ?, summary = ? WHERE id = ?").run(Date.now(), result.host, JSON.stringify(result), JSON.stringify(reading satisfies Reading), JSON.stringify(summary(result)), id);
         try { audits.start(id, before && untouched() ? store!.key : undefined, visitor); } catch (e) { console.error('[audit]', e); } // the inspection stands on its own
       } catch (e) {
         if (!(e instanceof GuardError)) console.error('[inspection]', e);
@@ -173,14 +177,16 @@ export function createApp(o: AppOptions) {
     return c.json({ ok: true });
   });
   app.get('/api/stores', (c) => {
-    const all = db.prepare("SELECT id, host, started, result FROM inspections WHERE status = 'done' ORDER BY started DESC").all() as { id: string; host: string; started: number; result: string }[];
     const stores = new Map<string, { host: string; name: string; demo: boolean; runs: { id: string; started: number; findings: number; top: number; lcpMs: number | null; score: number | null; issues: number | null }[]; shot: unknown }>();
-    const mine = inside(c);
+    // What others looked at is their business, so a visitor sees the practice shops only.
+    const only = inside(c) ? '' : `AND host IN (${demoStores.map(() => '?').join(', ')})`;
+    const all = db.prepare(`SELECT id, host, started, summary FROM inspections WHERE status = 'done' ${only} ORDER BY started DESC LIMIT 500`).all(...(only ? demoStores.map((d) => d.host) : [])) as { id: string; host: string; started: number; summary: string | null }[];
     for (const r of all) {
-      if (!mine && !isDemoHost(r.host)) continue; // what others looked at is their business
-      const x = JSON.parse(r.result) as Inspection;
-      const s = stores.get(r.host) ?? { host: r.host, name: x.profile.name, demo: isDemoHost(r.host), runs: [], shot: x.pages.find((p) => p.kind === 'home')?.desktop ?? null };
-      s.runs.push({ id: r.id, started: r.started, findings: x.findings.length, top: x.findings[0]?.score ?? 0, lcpMs: x.metrics.find((m) => m.page === 'product')?.lcpMs ?? null, ...audits.short(r.id) });
+      let x = r.summary ? (JSON.parse(r.summary) as ReturnType<typeof summary>) : null;
+      // From before summaries were kept.
+      if (!x) { x = summary(full(r.id)); db.prepare('UPDATE inspections SET summary = ? WHERE id = ?').run(JSON.stringify(x), r.id); }
+      const { name, shot, ...numbers } = x, s = stores.get(r.host) ?? { host: r.host, name, demo: isDemoHost(r.host), runs: [], shot };
+      s.runs.push({ id: r.id, started: r.started, ...numbers, ...audits.short(r.id) });
       stores.set(r.host, s);
     }
     return c.json({ stores: [...stores.values()] });

@@ -33,6 +33,7 @@ export function queue(width: number, maxWaiting: number) {
 
 /** Who a visitor is, as far as limits go. A home connection owns a whole block of IPv6 addresses, so those count as one. */
 export function network(ip: string): string {
+  ip = ip.trim().replace(/^\[(.*)\](:\d+)?$/, '$1').replace(/^((?:\d+\.){3}\d+):\d+$/, '$1'); // some proxies add a port
   const v4 = ip.match(/(\d+\.){3}\d+$/);
   if (v4 || !ip.includes(':')) return v4 ? v4[0] : ip;
   const [head, tail] = ip.toLowerCase().split('%')[0].split('::'), a = head ? head.split(':') : [], b = tail ? tail.split(':') : [];
