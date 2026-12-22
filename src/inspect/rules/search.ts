@@ -124,7 +124,7 @@ export const accessRules: Rule[] = [
       const worst = pages(f).filter((p) => p.phone?.lowContrast.length).sort((a, b) => (b.kind === 'product' ? 100 : 0) + b.phone!.lowContrast.length - ((a.kind === 'product' ? 100 : 0) + a.phone!.lowContrast.length))[0];
       if (!worst) return null;
       const v = worst.phone!, first = [...v.lowContrast].sort((a, b) => a.ratio - b.ratio)[0];
-      return { page: worst.kind, url: worst.url, summary: `${v.lowContrast.length}${v.lowContrast.length === 12 ? ' or more' : ''} pieces of text on the ${worst.kind} page are below the readable limit. The faintest is ${first.ratio} to 1.`, extent: clamp(v.lowContrast.length / 8 + (4.5 - first.ratio) / 6), evidence: [...region(v, first, `${first.ratio} to 1, needs ${first.needs}`), { type: 'table', label: 'Text that is too faint', columns: ['Text', 'Colour', 'Behind', 'Contrast', 'Needs'], rows: v.lowContrast.slice(0, 6).map((c) => [c.text ?? '', c.color, c.background, c.ratio, c.needs]) }] };
+      return { page: worst.kind, url: worst.url, summary: `${v.lowContrast.length}${v.lowContrast.length === 12 ? ' or more' : ''} ${v.lowContrast.length === 1 ? 'piece of text on the ' + worst.kind + ' page is' : 'pieces of text on the ' + worst.kind + ' page are'} below the readable limit. The faintest is ${first.ratio} to 1.`, extent: clamp(v.lowContrast.length / 8 + (4.5 - first.ratio) / 6), evidence: [...region(v, first, `${first.ratio} to 1, needs ${first.needs}`), { type: 'table', label: 'Text that is too faint', columns: ['Text', 'Colour', 'Behind', 'Contrast', 'Needs'], rows: v.lowContrast.slice(0, 6).map((c) => [c.text ?? '', c.color, c.background, c.ratio, c.needs]) }] };
     },
   }),
   rule({

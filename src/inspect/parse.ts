@@ -23,7 +23,7 @@ export function parsePage(html: string, url: string): Doc {
     const text = clip(el.text(), 80);
     return { selector: selector(node as Element), html: clip(($.html(shell) ?? '').replace('></', `>${text.replace(/</g, '&lt;')}</`), 320), text };
   };
-  const spots = (sel: string) => $(sel).toArray().map(spot).filter((s): s is Spot => !!s);
+  const spots = (sel: string) => $(sel).toArray().filter((n) => !inert(n as Element)).map(spot).filter((s): s is Spot => !!s);
   const absolute = (u: string | undefined) => { try { return u ? new URL(u, url).href : ''; } catch { return ''; } };
   const meta = (name: string) => $(`meta[name="${name}" i]`).first().attr('content')?.trim() ?? null;
 
@@ -43,7 +43,7 @@ export function parsePage(html: string, url: string): Doc {
     if (['input', 'select', 'textarea'].includes(n.name)) return (n.attribs.type === 'submit' || n.attribs.type === 'button' ? !!n.attribs.value : false) || n.attribs.type === 'image' && !!n.attribs.alt || (!!id && $('label').toArray().some((l) => l.attribs.for === id && $(l).text().trim())) || !!el.closest('label').text().trim();
     return !!el.text().trim() || el.find('img[alt]').toArray().some((i) => i.attribs.alt.trim()) || el.find('[aria-label]').length > 0 || el.find('svg title').length > 0;
   };
-  const inert = (n: Element) => $(n).closest('template,noscript,[hidden],[aria-hidden="true"]').length > 0;
+  const inert = (n: Element) => $(n).closest('template,noscript,[hidden],[aria-hidden="true"],[data-sw-hidden],[style*="display:none"],[style*="display: none"]').length > 0;
 
   const main = $('main').length ? $('main').first().clone() : $('body').clone();
   main.find('script,style,template,noscript,header,footer,nav,svg').remove();
@@ -74,20 +74,35 @@ export function parsePage(html: string, url: string): Doc {
     lang: $('html').attr('lang')?.trim() || null, viewport: meta('viewport'), robots: meta('robots'),
     h1: spots('h1'), headings: $('h1,h2,h3,h4,h5,h6').toArray().filter((n) => !inert(n)).map((n) => ({ level: Number(n.name[1]), text: clip($(n).text(), 80), selector: selector(n) })),
     jsonld,
-    images: $('img').toArray().filter((n) => !$(n).closest('noscript,template').length).slice(0, 150).map((n) => ({
+    images: $('img').toArray().filter((n) => !$(n).closest('noscript,template,video').length).slice(0, 150).map((n) => ({
       src: absolute(n.attribs.src || n.attribs['data-src']), html: clip($.html(n) ?? '', 320), selector: selector(n), alt: n.attribs.alt ?? null,
-      hidden: n.attribs.role === 'presentation' || inert(n), width: !!n.attribs.width, height: !!n.attribs.height, loading: n.attribs.loading ?? null, srcset: !!n.attribs.srcset,
+      hidden: n.attribs.role === 'presentation' || inert(n), width: !!n.attribs.width, height: !!n.attribs.height, loading: n.attribs.loading ?? null, srcset: !!n.attribs.srcset, gallery: gallery.includes(n),
     })),
-    scripts: $('script[src]').toArray().map((n) => ({ src: absolute(n.attribs.src), html: clip($.html(n) ?? '', 260), blocking: $(n).closest('head').length > 0 && !('async' in n.attribs) && !('defer' in n.attribs) && n.attribs.type !== 'module' })),
+    scripts: $('script[src]').toArray().filter((n) => !n.attribs.type || /javascript|ecmascript|^module$/i.test(n.attribs.type)).map((n) => ({ src: absolute(n.attribs.src), html: clip($.html(n) ?? '', 260), blocking: $(n).closest('head').length > 0 && !('async' in n.attribs) && !('defer' in n.attribs) && n.attribs.type !== 'module' })),
     styles: $('link[rel="stylesheet"]').toArray().map((n) => ({ href: absolute(n.attribs.href), html: clip($.html(n) ?? '', 260), blocking: $(n).closest('head').length > 0 && (!n.attribs.media || n.attribs.media === 'all' || n.attribs.media === 'screen') })),
     unnamed: $('button,a[href],input:not([type="hidden"]),select,textarea').toArray().filter((n) => !inert(n) && !named(n)).map((n) => spot(n)!).slice(0, 20),
     links: $('a[href]').toArray().map((n) => ({ href: absolute(n.attribs.href), text: clip($(n).text(), 60) })),
     mainText: textOf(main).slice(0, 40_000), text: textOf(all).slice(0, 60_000), htmlBytes: Buffer.byteLength(html),
     buy: spot(buy), price: spot(price), addForm: spot(addForm), productImages: gallery.length, optionValues: options,
-    sticky: /sw-sticky-buy-bar|sticky[-_]?(add|atc|buy|cart-bar)|product-sticky-form/i.test(html),
+    sticky: /sw-sticky-buy|sticky[-_]?(add|atc|buy|cart-bar)|product-sticky-form/i.test(html),
     soldOutShown: /sold out|out of stock|ausverkauft|épuisé|agotado/i.test(options.join(' ')) || $(addForm).find('option[disabled],input[disabled],.disabled,[class*="sold"],[class*="unavailable"]').length > 0,
     themeName: (theme.schema_name as string) || (theme.name as string) || null, themeVersion: (theme.schema_version as string) || null,
     currency: scriptText.match(/Shopify\.currency\s*=\s*\{\s*"active"\s*:\s*"([A-Z]{3})"/)?.[1] ?? null, signals,
+  };
+}
+
+/**
+ * Adds what scripts put on the page to what the server sent. Shoppers and
+ * search engines both see the finished page, so text, headings and links come
+ * from there. How images and scripts were delivered comes from the source.
+ */
+export function withRendered(raw: Doc, live: Doc, widgetText = ''): Doc {
+  const extra = widgetText.replace(/\s+/g, ' ').trim();
+  return {
+    ...raw, h1: live.h1.length ? live.h1 : raw.h1, headings: live.headings.length ? live.headings : raw.headings, unnamed: live.unnamed, links: live.links.length ? live.links : raw.links,
+    jsonld: live.jsonld.length ? live.jsonld : raw.jsonld, text: `${live.text} ${extra}`.trim(), mainText: `${live.mainText} ${extra}`.trim(),
+    buy: raw.buy ?? live.buy, price: raw.price ?? live.price, addForm: raw.addForm ?? live.addForm, optionValues: raw.optionValues.length ? raw.optionValues : live.optionValues,
+    productImages: Math.max(raw.productImages, live.productImages), sticky: raw.sticky || live.sticky, soldOutShown: raw.soldOutShown || live.soldOutShown,
   };
 }
 

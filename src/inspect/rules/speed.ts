@@ -12,7 +12,7 @@ export const speedRules: Rule[] = [
       const worst = pages(f).filter((p) => p.phone?.lcpMs).sort((a, b) => b.phone!.lcpMs! - a.phone!.lcpMs!)[0];
       if (!worst || worst.phone!.lcpMs! <= 2500) return null;
       const v = worst.phone!, s = v.lcpMs! / 1000;
-      return { page: worst.kind, url: worst.url, summary: `On a phone, the largest element of the ${worst.kind} page appeared after ${s.toFixed(1)} seconds.`, extent: clamp((s - 2.5) / 4 + 0.3), evidence: [{ type: 'measure', label: 'Largest Contentful Paint', value: Math.round(s * 10) / 10, unit: 's', good: 2.5, poor: 4 }, ...region(v, v.lcp, 'The element that arrived last'), ...(v.lcp ? [snippet(v.lcp.html, v.lcp.selector)] : [])] };
+      return { page: worst.kind, url: worst.url, summary: `On a phone, the largest element of the ${worst.kind} page appeared after ${s.toFixed(1)} seconds.${/cookie|consent|onetrust/i.test(`${v.lcp?.selector} ${v.lcp?.html}`) ? ' That element is the cookie notice, so the shop itself may have been readable sooner.' : ''}`, extent: clamp((s - 2.5) / 4 + 0.3), evidence: [{ type: 'measure', label: 'Largest Contentful Paint', value: Math.round(s * 10) / 10, unit: 's', good: 2.5, poor: 4 }, ...region(v, v.lcp, 'The element that arrived last'), ...(v.lcp ? [snippet(v.lcp.html, v.lcp.selector)] : [])] };
     },
   }),
   rule({
@@ -129,7 +129,7 @@ export const imageRules: Rule[] = [
     check(f) {
       const all = pages(f).map((p) => {
         const inLinks = p.doc.images.filter((i) => !i.hidden && i.src && /\/cdn\/shop\/|cdn\.shopify\.com/.test(i.src));
-        return { p, total: inLinks.length, bad: inLinks.filter((i) => i.alt === null || (i.alt.trim() === '' && p.kind === 'product')) };
+        return { p, total: inLinks.length, bad: inLinks.filter((i) => i.alt === null || (i.alt.trim() === '' && i.gallery && p.kind === 'product')) };
       }).sort((a, b) => b.bad.length - a.bad.length)[0];
       if (!all?.bad.length) return null;
       const v = all.p.phone, shown = v?.images.find((i) => i.src.split('?')[0] === all.bad[0].src.split('?')[0]);

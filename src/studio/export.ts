@@ -61,6 +61,7 @@ export function installSteps(name: string, schema: SectionSchema, experiment = f
     where[name.replace(/-ab$/, '')] ?? 'Drag it to where it should appear.',
     ...(picks.length ? [`Choose what only you can choose: ${picks.join(', ')}.`] : []),
     ...(experiment ? ['Add the customer events pixel from pixel.js under Settings > Customer events, so purchases are counted.'] : []),
+    'Read every word once. Example text has to become true for your products before shoppers see it.',
     'Check it on a phone, then publish the copy when you are happy.',
   ];
 }

@@ -11,6 +11,21 @@ import { startGuardProxy, type GuardProxy } from '../net/proxy.ts';
 import { appOf } from './parse.ts';
 import type { Resource, Tokens, View } from './types.ts';
 
+/** A consent or sign-up pop-up would hide the page in every screenshot, so it is put out of sight. Nothing is accepted or clicked. */
+const HIDE_POPUPS = `(() => {
+  const words = /cookie|consent|gdpr|newsletter|subscribe|sign up|% off your|klaviyo|onetrust/i, w = innerWidth, h = innerHeight;
+  const safe = (el) => el && !/^(html|body|main|header)$/.test(el.localName) && !el.querySelector('main,h1');
+  for (let round = 0; round < 5; round++) {
+    let found = null;
+    for (const [x, y] of [[0.5, 0.5], [0.5, 0.3], [0.5, 0.7], [0.5, 0.9], [0.15, 0.93]]) {
+      let el = document.elementFromPoint(w * x, h * y), best = null;
+      for (; safe(el); el = el.parentElement) { const s = getComputedStyle(el); if (/fixed|absolute|sticky/.test(s.position) || el.localName === 'dialog' || el.shadowRoot || Number(s.zIndex) > 100) best = el; }
+      if (best && words.test([best.id, best.className, best.localName, best.title, best.textContent.slice(0, 3000), best.shadowRoot ? best.shadowRoot.textContent.slice(0, 3000) : ''].join(' '))) { found = best; break; }
+    }
+    if (!found) break;
+    found.style.setProperty('display', 'none', 'important');
+  }
+})()`;
 const COLLECT = readFileSync(join(fileURLToPath(new URL('.', import.meta.url)), 'collect.browser.js'), 'utf8');
 /**
  * Installed before any page script, so nothing is missed. Shifts are counted even
@@ -46,7 +61,7 @@ export async function launchBrowser(proxy?: string): Promise<Browser | null> {
   return null;
 }
 
-export interface Renderer { render(url: string, device: 'phone' | 'desktop', shotName: string): Promise<{ view: View; tokens: Tokens }>; close(): Promise<void> }
+export interface Renderer { render(url: string, device: 'phone' | 'desktop', shotName: string): Promise<{ view: View; tokens: Tokens; html: string; widgetText: string }>; close(): Promise<void> }
 
 export async function startRenderer(shotDir: string): Promise<Renderer | null> {
   const proxy: GuardProxy = await startGuardProxy();
@@ -86,7 +101,7 @@ export async function startRenderer(shotDir: string): Promise<Renderer | null> {
         await page.waitForLoadState('load', { timeout: 18_000 }).catch(() => (timedOut = true));
         await page.waitForTimeout(600);
         // LCP is final once the page is touched, so read it before scrolling.
-        const early = (await page.evaluate('({ lcp: window.__storewright.lcp && window.__storewright.lcp.time, cls: window.__storewright.cls, long: window.__storewright.long })')) as { lcp: number | null; cls: number; long: number };
+        const early = (await page.evaluate('({ lcp: window.__storewright.lcp && window.__storewright.lcp.time, cls: window.__storewright.cls, long: window.__storewright.long, _: (window.__storewright.early = window.__storewright.lcp && { ...window.__storewright.lcp }) && 0 })')) as { lcp: number | null; cls: number; long: number };
         const transferEarly = [...live.values()].reduce((n, r) => n + r.bytes, 0);
         // Undo the slow-down, then walk the page so lazy pictures load for the screenshot.
         if (profile.cpu > 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
@@ -94,9 +109,11 @@ export async function startRenderer(shotDir: string): Promise<Renderer | null> {
         await page.evaluate(`(async () => { for (let y = 0; y < Math.min(document.documentElement.scrollHeight, 7000); y += innerHeight * 0.8) { scrollTo(0, y); await new Promise((r) => setTimeout(r, 60)); } scrollTo(0, 0); await new Promise((r) => setTimeout(r, 250)); })()`).catch(() => {});
         await page.waitForLoadState('networkidle', { timeout: 2500 }).catch(() => {});
 
-        const data = (await page.evaluate(COLLECT)) as Omit<View, 'device' | 'shot' | 'width' | 'screen' | 'dpr' | 'resources' | 'transferBytes' | 'blocked' | 'timedOut'> & { tokens: Tokens };
-        const { tokens, ...rest } = data;
+        await page.evaluate(HIDE_POPUPS).catch(() => {});
+        const data = (await page.evaluate(COLLECT)) as Omit<View, 'device' | 'shot' | 'width' | 'screen' | 'dpr' | 'resources' | 'transferBytes' | 'blocked' | 'timedOut'> & { tokens: Tokens; html: string; widgetText: string };
+        const { tokens, html, widgetText, ...rest } = data;
         const height = Math.min(rest.height, 5600);
+        await page.evaluate(HIDE_POPUPS).catch(() => {}); // some arrive late
         const jpeg = await page.screenshot({ type: 'jpeg', quality: 72, scale: device === 'phone' ? 'device' : 'css', clip: { x: 0, y: 0, width: profile.width, height }, fullPage: true, animations: 'disabled', timeout: 12_000 });
         writeFileSync(join(shotDir, shotName), jpeg);
 
@@ -104,7 +121,7 @@ export async function startRenderer(shotDir: string): Promise<Renderer | null> {
         const bytes = new Map(resources.map((r) => [r.url, r.bytes]));
         for (const i of rest.images) i.bytes = bytes.get(i.src) ?? 0;
         return {
-          tokens,
+          tokens, html, widgetText,
           view: { ...rest, lcpMs: early.lcp ? Math.round(early.lcp) : rest.lcpMs, cls: Math.round(early.cls * 1000) / 1000, longTaskMs: Math.round(early.long), device, shot: shotName, width: profile.width, height, screen: profile.height, dpr: profile.dpr, resources: resources.sort((a, b) => b.bytes - a.bytes).slice(0, 200), transferBytes: Math.max(transferEarly, 0), blocked: proxy.blocked.length, timedOut },
         };
       } finally {

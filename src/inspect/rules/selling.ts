@@ -1,7 +1,7 @@
 import type { Rule } from '../types.ts';
 import { clamp, missing, page, pages, product, region, rule, snippet } from './helpers.ts';
 
-const DELIVERY = /\b(deliver(y|ed|s)?|shipping|ships? (in|within|from|today)|dispatch(ed|es)?|arrives? (in|by|on|within|between|tomorrow)|lieferung|versand|livraison|exp[ée]di|env[ií]o|entrega)\b/i;
+const DELIVERY = /\b(deliver(y|ed|s)?|shipping|ships? (in|within|from|today)|dispatch(ed|es)?|arrives?|get it (by|in|on|between|tomorrow)|lieferung|versand|env[ií]o|entrega)\b|\blivr(é|aison)|\bexp[ée]di/i;
 const RETURNS = /\b(returns?|refunds?|money[- ]back|send it back|exchange|r[üu]ckgabe|retoure|retours?|remboursement|devoluci[oó]n)/i;
 const REVIEWS = /\b\d+\s*(customer )?(reviews?|ratings?|bewertungen|avis|opiniones)\b|\brated\b|★|out of 5/i;
 const SIZE_HELP = /size (guide|chart|help)|find my size|sizing (guide|chart)|fit guide|gr[öo][ßs]+entabelle|guide des tailles|gu[ií]a de tallas/i;

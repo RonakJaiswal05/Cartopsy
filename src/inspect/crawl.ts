@@ -5,7 +5,7 @@
 import { guardedFetch, GuardError, isDemoHost, parsePublicUrl, type FetchResult } from '../net/guard.ts';
 import { parseRobots, type RobotsRules } from '../net/robots.ts';
 import type { RawProduct } from '../liquid/objects.ts';
-import { parsePage } from './parse.ts';
+import { parsePage, withRendered } from './parse.ts';
 import { startRenderer } from './render.ts';
 import { runRules } from './rank.ts';
 import type { Facts, Finding, PageFacts, PageKind, Tokens } from './types.ts';
@@ -92,8 +92,7 @@ export async function inspect(input: string, opts: { shotDir: string; id: string
   const collection = await attempt('collection', new URL(collectionLink ? pathOf(collectionLink) : '/collections/all', base).href);
   const linked = [...(collection?.doc.links ?? []), ...homePage.doc.links].filter(sameHost).map(pathOf).filter((p) => /\/products\/[^/]+\/?$/.test(p)).map((p) => p.replace(/^.*(\/products\/[^/]+).*$/, '$1'));
   const known = (handle: string) => products.find((p) => p.handle === decodeURIComponent(handle.split('/').pop()!));
-  // Prefer a linked product that is in stock and has choices to make; that page has the most to check.
-  const chosen = linked.find((l) => { const p = known(l); return p && p.variants.length > 1 && p.variants.some((v) => v.available !== false); }) ?? linked[0] ?? (products[0] ? `/products/${products[0].handle}` : undefined);
+  const chosen = chooseProduct(linked, products);
   const productPage = chosen ? await attempt('product', new URL(chosen, base).href) : undefined;
   if (productPage) {
     const raw = known(new URL(productPage.url).pathname);
@@ -113,6 +112,7 @@ export async function inspect(input: string, opts: { shotDir: string; id: string
           try {
             const r = await renderer.render(p.url, device, `${opts.id}-${p.kind}-${device}.jpg`);
             p[device] = r.view;
+            if (device === 'phone') p.doc = withRendered(p.doc, parsePage(r.html, p.url), r.widgetText);
             if (device === 'phone' && (p.kind === 'product' || !tokens)) tokens = r.tokens;
           } catch (e) {
             say('browser', `The ${p.kind} page could not be measured on a ${device}`);
@@ -148,6 +148,25 @@ export async function inspect(input: string, opts: { shotDir: string; id: string
     apps: [...apps].map(([name, a]) => ({ name, ...a })).sort((a, b) => b.bytes - a.bytes),
     profile: { name: shopName(homePage.doc.title, base.hostname), currency, moneyFormat: MONEY[currency] ?? `{{amount}} ${currency}`, products, tokens: tokens ?? DEFAULT_TOKENS },
   };
+}
+
+/**
+ * The product page to judge: a normal thing that is posted, in stock, with
+ * pictures and a choice to make. Gift cards and add-ons follow other rules, so
+ * judging a shop by one would be unfair.
+ */
+export function chooseProduct(linked: string[], products: RawProduct[]): string | undefined {
+  const odd = /gift[\s_-]*card|e-?gift|voucher|gutschein|geschenk|carte[\s-]cadeau|tarjeta[\s-]regalo|donation|insurance|(shipping|package|order)[\s-]protection|warranty|digital|download|e-?book|sample|swatch|subscription/i;
+  const byHandle = new Map(products.map((p) => [p.handle, p]));
+  const paths = [...new Set([...linked, ...products.map((p) => `/products/${p.handle}`)])];
+  const score = (path: string, i: number) => {
+    const handle = path.split('/').pop()!, p = byHandle.get(handle);
+    let s = -i / 1000 + (i < linked.length ? 2 : 0);
+    if (odd.test(`${handle} ${p?.title ?? ''} ${p?.product_type ?? ''}`)) s -= 20;
+    if (p) s += (p.variants.some((v) => v.available !== false) ? 4 : 0) + (p.variants.length > 1 ? 2 : 0) + (p.images.length > 1 ? 1 : 0);
+    return s;
+  };
+  return paths.map((path, i) => ({ path, s: score(path, i) })).sort((a, b) => b.s - a.s)[0]?.path;
 }
 
 const shopName = (title: string, host: string) => {

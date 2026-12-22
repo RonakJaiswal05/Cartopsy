@@ -7,7 +7,7 @@ export interface Doc {
   title: string; description: string | null; canonical: string | null; lang: string | null; viewport: string | null; robots: string | null;
   h1: Spot[]; headings: { level: number; text: string; selector: string }[];
   jsonld: { raw: string; data: unknown; error: string | null }[];
-  images: { src: string; html: string; selector: string; alt: string | null; hidden: boolean; width: boolean; height: boolean; loading: string | null; srcset: boolean }[];
+  images: { src: string; html: string; selector: string; alt: string | null; hidden: boolean; width: boolean; height: boolean; loading: string | null; srcset: boolean; gallery: boolean }[];
   scripts: { src: string; html: string; blocking: boolean }[];
   styles: { href: string; html: string; blocking: boolean }[];
   unnamed: Spot[]; links: { href: string; text: string }[]; mainText: string; text: string; htmlBytes: number;
