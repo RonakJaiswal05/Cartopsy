@@ -71,9 +71,12 @@ export async function startDemoStores(getState: (key: string) => DemoState, base
 export function createDemoServer(store: DemoStore, getState: () => DemoState): Server {
   // Pages use host-relative image paths so they work on localhost and on the .test name alike.
   const relative = (src: string) => src.replace(store.shop.url, '');
-  const products = store.products.map((p) => makeProduct({ ...p, images: p.images.map((i) => ({ ...i, src: relative(i.src) })) }, store.shop));
+  const build = (described: boolean) => store.products.map((p) => makeProduct({ ...p, images: p.images.map((i) => ({ ...i, src: relative(i.src), alt: i.alt || !described ? i.alt : p.title })) }, store.shop));
+  const products = build(false), described = build(true);
   const templates = Object.fromEntries(readdirSync(TEMPLATES).map((f) => [f.replace('.liquid', ''), readFileSync(join(TEMPLATES, f), 'utf8')]));
-  const runtime: Runtime = createRuntime({ shop: store.shop, products, templates });
+  // image_tag reads alt text from the runtime's own products, so each state needs its own runtime.
+  const plain: Runtime = createRuntime({ shop: store.shop, products, templates });
+  const repaired: Runtime = createRuntime({ shop: store.shop, products: described, templates });
   const { tokens } = store;
   const css = `${fontFaces([tokens.headingFont, tokens.bodyFont])}\n:root{--bg:${tokens.background};--text:${tokens.text};--button:${tokens.button};--button-text:${tokens.buttonText};--accent:${tokens.accent};--heading:'${tokens.headingFont}';--body:'${tokens.bodyFont}';--radius:${tokens.radius}px;--aspect:${store.aspect};--hw:${tokens.headingFont === 'Rethink Sans' ? 700 : 400}}\n${readFileSync(resolve('theme/demo/base.css'), 'utf8')}`;
   const hero = `/cdn/shop/files/${store.hero}.jpg?v=17`;
@@ -128,11 +131,12 @@ export function createDemoServer(store: DemoStore, getState: () => DemoState): S
 
       const state = getState();
       const faults = activeFaults(store.key, state.repairs);
-      const product = path.startsWith('/products/') ? products.find((p) => path === p.url) : null;
+      const shown = faults.no_alt ? products : described, runtime = faults.no_alt ? plain : repaired;
+      const product = path.startsWith('/products/') ? shown.find((p) => path === p.url) : null;
       const kind = path === '/' ? 'index' : product ? 'product' : path === '/collections/all' ? 'collection' : path === '/cart' ? 'cart' : PAGES[path] && !(faults.no_policies && !path.endsWith('about')) ? 'page' : null;
       if (!kind) return send(404, 'text/html; charset=utf-8', '<!doctype html><title>Not found</title><h1>Not found</h1>');
 
-      const collection = makeCollection('Shop all', 'all', products);
+      const collection = makeCollection('Shop all', 'all', shown);
       const ctx = { product, cart: lines, collection, pageType: kind, path };
       const slots: Record<string, string> = {};
       const styles = new Set<string>(), scripts = new Set<string>();
@@ -146,7 +150,7 @@ export function createDemoServer(store: DemoStore, getState: () => DemoState): S
       });
       const description = product ? product.description.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim() : `${store.heroText} ${store.tagline} from ${store.shop.name}.`;
       const globals = {
-        faults, slots, products, hero, hero_height: heroHeight, page: PAGES[path], apps: store.key === 'saltandflax' ? (faults.blocking_apps ? demoApps : demoApps.slice(-1)) : [],
+        faults, slots, products: shown, hero, hero_height: heroHeight, page: PAGES[path], apps: store.key === 'saltandflax' ? (faults.blocking_apps ? demoApps : demoApps.slice(-1)) : [],
         demo: { key: store.key, tagline: store.tagline, theme: store.theme, hero_title: store.heroTitle, hero_text: store.heroText },
         page_title: product?.title ?? { index: `${store.tagline} | ${store.shop.name}`, collection: `Shop all ${store.shop.name}`, cart: 'Your cart', page: PAGES[path]?.title }[kind as 'index'], page_description: description,
         head: styles.size ? `<style>${[...styles].join('\n')}</style>` : '', foot: scripts.size ? `<script defer>${[...scripts].join('\n')}</script>` : '',

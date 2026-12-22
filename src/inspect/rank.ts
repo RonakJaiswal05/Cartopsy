@@ -64,7 +64,7 @@ export const whenFine: Record<string, string> = {
 /** A rule about a page we could not open has nothing to say, and must not count as passed. */
 function canJudge(rule: Rule, facts: Facts): boolean {
   const kind: PageKind | null = rule.id.startsWith('product.') || rule.id === 'search.product-data' ? 'product' : rule.id.startsWith('cart.') ? 'cart' : null;
-  const pages = facts.pages.filter((p) => !kind || p.kind === kind);
+  const pages = facts.pages.filter((p) => p.status === 200 && (!kind || p.kind === kind));
   return pages.length > 0 && (!rule.needsBrowser || (facts.browser && pages.some((p) => p.phone)));
 }
 

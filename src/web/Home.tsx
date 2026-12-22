@@ -87,8 +87,8 @@ export default function Home() {
       {others.length > 0 && (
         <section aria-labelledby="past-h">
           <h2 id="past-h">Shops you have inspected</h2>
-          <table className="list"><thead><tr><th>Shop</th><th className="n">Inspections</th><th className="n">Findings</th><th className="n">Main picture, product page</th><th>Last looked at</th></tr></thead>
-            <tbody>{others.map((s) => <tr key={s.host}><td><Link href={`/i/${s.runs[0].id}`}>{s.name}</Link><small>{s.host}</small></td><td className="n">{s.runs.length}</td><td className="n">{s.runs[0].findings}</td><td className="n">{s.runs[0].lcpMs ? fmtMs(s.runs[0].lcpMs) : 'Not measured'}</td><td>{fmtTime(s.runs[0].started)}</td></tr>)}</tbody></table>
+          <div className="scroll"><table className="list"><thead><tr><th>Shop</th><th className="n">Inspections</th><th className="n">Findings</th><th className="n">Main picture, product page</th><th>Last looked at</th></tr></thead>
+            <tbody>{others.map((s) => <tr key={s.host}><td><Link href={`/i/${s.runs[0].id}`}>{s.name}</Link><small>{s.host}</small></td><td className="n">{s.runs.length}</td><td className="n">{s.runs[0].findings}</td><td className="n">{s.runs[0].lcpMs ? fmtMs(s.runs[0].lcpMs) : 'Not measured'}</td><td>{fmtTime(s.runs[0].started)}</td></tr>)}</tbody></table></div>
         </section>
       )}
     </Shell>

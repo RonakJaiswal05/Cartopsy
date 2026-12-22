@@ -88,7 +88,7 @@ export const productRules: Rule[] = [
     check(f) {
       const p = product(f);
       if (!p || p.doc.productImages >= 3 || p.doc.productImages === 0) return null;
-      return { page: 'product', url: p.url, summary: p.doc.productImages === 1 ? 'The product has a single picture.' : 'The product has only two pictures.', extent: p.doc.productImages === 1 ? 0.9 : 0.5, evidence: region(p.phone, p.phone?.images.filter((i) => i.inFirstScreen).sort((a, b) => b.cssW * b.cssH - a.cssW * a.cssH)[0], 'The only view') };
+      return { page: 'product', url: p.url, summary: p.doc.productImages === 1 ? 'The product has a single picture.' : 'The product has only two pictures.', extent: p.doc.productImages === 1 ? 0.9 : 0.5, evidence: [{ type: 'table', label: 'Product pictures', columns: ['Found', 'Aim for'], rows: [[p.doc.productImages, '3 or more']] }, ...region(p.phone, p.phone?.images.filter((i) => i.inFirstScreen).sort((a, b) => b.cssW * b.cssH - a.cssW * a.cssH)[0], p.doc.productImages === 1 ? 'The only view' : 'One of two')] };
     },
   }),
   rule({
@@ -110,7 +110,7 @@ export const productRules: Rule[] = [
       const p = product(f);
       if (!p) return null;
       const has = /\bfaq\b|questions|h[äa]ufige fragen|preguntas/i.test(p.doc.mainText) || p.doc.jsonld.some((j) => /FAQPage/.test(j.raw)) || p.doc.mainText.split(' ').length > 450;
-      return has ? null : { page: 'product', url: p.url, summary: `The product page has about ${Math.round(p.doc.mainText.split(' ').length / 10) * 10} words and no questions and answers.`, extent: 0.6, evidence: [] };
+      return has ? null : { page: 'product', url: p.url, summary: `The product page has about ${Math.round(p.doc.mainText.split(' ').length / 10) * 10} words and no questions and answers.`, extent: 0.6, evidence: [{ type: 'table', label: 'What we looked for', columns: ['Sign of answers', 'Found'], rows: [['A questions or FAQ heading', 'No'], ['FAQ structured data', 'No'], ['More than 450 words of text', 'No']] }] };
     },
   }),
 ];

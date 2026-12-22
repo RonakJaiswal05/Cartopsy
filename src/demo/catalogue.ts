@@ -75,7 +75,7 @@ export const demoStores: DemoStore[] = [
     tokens: { background: '#ffffff', text: '#2b2440', button: '#d23c27', buttonText: '#ffffff', accent: '#1f6f78', headingFont: 'Bagel Fat One', bodyFont: 'DM Sans', radius: 24 },
     hero: 'sock-hero', heroTitle: 'Life is short. Wear the loud ones.', heroText: 'Combed cotton, flat toe seams, and far too many colours.', aspect: '4 / 5',
     products: build('motleyandstripe.test', 'Motley & Stripe', [
-      { title: 'Liquorice Stripe', type: 'Crew socks', price: 14, images: ['sock-liquorice'], body: '<p>Five colours, no two stripes the same width. Combed cotton with a flat toe seam.</p>', options: [sock] },
+      { title: 'Liquorice Stripe', type: 'Crew socks', price: 14, images: ['sock-liquorice'], body: '<p>Five colours, no two stripes the same width. Combed cotton with a flat toe seam.</p>', options: [sock], soldOut: ['L (43-47)'] },
       { title: 'Dotty Teal', type: 'Crew socks', price: 14, images: ['sock-dotty'], body: '<p>Cream and red dots on deep teal.</p>', options: [sock] },
       { title: 'Library Argyle', type: 'Crew socks', price: 16, images: ['sock-argyle'], body: '<p>The one your grandfather would have worn, if he had been braver.</p>', options: [sock] },
       { title: 'Zigzag Butter', type: 'Crew socks', price: 14, images: ['sock-zigzag'], body: '<p>Navy and red zigzags on butter yellow.</p>', options: [sock] },

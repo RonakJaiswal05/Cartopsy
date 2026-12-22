@@ -29,13 +29,13 @@ export default function ClientReport({ token }: { token: string }) {
         <p className="lead">{main.length === 0 ? 'We found no serious obstacles.' : `We found ${main.length} ${main.length === 1 ? 'thing that gets' : 'things that get'} in the way of buying${quick.length ? `, and ${quick.length === main.length ? 'all' : quick.length} of them can be fixed in minutes` : ''}.`}{product?.lcpMs ? ` On a mid-range phone the main picture of a product page appears after ${fmtMs(product.lcpMs)}. Under 2.5 s is considered good.` : ''}</p>
         <ol className="client__toc">{main.map((f) => <li key={f.id}><a href={`#c-${f.id}`}>{f.title}</a><small>{pageName[f.page]}, {f.effort === 'minutes' ? 'minutes' : `about ${f.effort}`}</small></li>)}</ol>
       </section>
-      {data.comparison && <Changes c={data.comparison} />}
+      {data.comparison && <Changes c={data.comparison} forClient />}
       <h2 className="client__sec">What to fix, in order</h2>
       {main.map((f, i) => { const r = f.evidence.find((e): e is Extract<Evidence, { type: 'region' }> => e.type === 'region'); return (
         <article key={f.id} id={`c-${f.id}`} className="client__f"><div className="client__text"><h3><span className="balloon" aria-hidden="true">{i + 1}</span>{f.title}</h3><p className="note">{severityWord[f.score >= 60 ? 'high' : 'mid']}. {pageName[f.page]}. {f.effort === 'minutes' ? 'Takes minutes' : `Takes about ${f.effort}`}.</p><FindingBody f={f} forClient /></div>{r && <Crop e={r} />}</article>
       ); })}
       {rest.length > 0 && <section><h2>Smaller things</h2><ul className="plain">{rest.map((f) => <li key={f.id}><b>{f.title}</b><small>{f.summary}</small></li>)}</ul></section>}
-      <section><h2>Already good</h2><p>{x.passed.map((p) => p.title).join('. ')}.</p></section>
+      <section><h2>Already good</h2><p className="client__good">{x.passed.map((p) => p.title).join('. ')}.</p></section>
       <footer className="client__foot"><p>Measured with one visit to each page on a simulated phone. The order is a judgement about what helps shoppers most. It is not a forecast of sales.</p><p>{[agency.name, agency.email].filter(Boolean).join(', ')}</p></footer>
     </main>
   );

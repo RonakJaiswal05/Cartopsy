@@ -124,7 +124,7 @@ function Findings({ job, x }: { job: Job; x: Inspection }) {
         </section>
       </div>
       <DemoPanel host={x.host} />
-      {history && history.runs.length > 1 && <section><h2>Every inspection of this shop</h2><table className="list"><thead><tr><th>When</th><th className="n">Findings</th><th className="n">Main picture, product page</th><th>Compare</th></tr></thead><tbody>{history.runs.map((r, i) => <tr key={r.id} aria-current={r.id === job.id ? 'true' : undefined}><td><Link href={`/i/${r.id}`}>{fmtTime(r.started)}</Link>{r.id === job.id && <small>You are here</small>}</td><td className="n">{r.findings}</td><td className="n">{r.lcpMs ? fmtMs(r.lcpMs) : 'Not measured'}</td><td>{history.runs[i + 1] ? <Link href={`/compare/${history.runs[i + 1].id}/${r.id}`}>With the one before</Link> : 'The first one'}</td></tr>)}</tbody></table></section>}
+      {history && history.runs.length > 1 && <section><h2>Every inspection of this shop</h2><div className="scroll"><table className="list"><thead><tr><th>When</th><th className="n">Findings</th><th className="n">Main picture, product page</th><th>Compare</th></tr></thead><tbody>{history.runs.map((r, i) => <tr key={r.id} aria-current={r.id === job.id ? 'true' : undefined}><td><Link href={`/i/${r.id}`}>{fmtTime(r.started)}</Link>{r.id === job.id && <small>You are here</small>}</td><td className="n">{r.findings}</td><td className="n">{r.lcpMs ? fmtMs(r.lcpMs) : 'Not measured'}</td><td>{history.runs[i + 1] ? <Link href={`/compare/${history.runs[i + 1].id}/${r.id}`}>With the one before</Link> : 'The first one'}</td></tr>)}</tbody></table></div></section>}
       {share && <ShareDialog inspection={job.id} before={before?.id} name={x.profile.name} onClose={() => setShare(false)} />}
     </>
   );
