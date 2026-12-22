@@ -13,7 +13,7 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:5180. The first start inspects three invented practice shops, which takes about 40 seconds. For screenshots and speed measurements it needs Chromium: if you have none, run `npx playwright-core install chromium`. Without it the inspector still works, runs the checks that need only the page source, and lists the ones it skipped.
+Open http://localhost:5180. The first start inspects three invented practice shops, which takes about half a minute. For screenshots and speed measurements it needs Chromium: if you have none, run `npx playwright-core install chromium`. Without it the inspector still works, runs the checks that need only the page source, and lists the ones it skipped.
 
 A good first walk: open **Motley & Stripe**, press *Build the fix in the studio* on a finding, install the section, tick *Product layout*, inspect again and compare.
 
