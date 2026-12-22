@@ -8,6 +8,7 @@ import { registerDemoHost } from '../net/guard.ts';
 import { createApp } from './app.ts';
 import { openDb, saveSetting, setting } from './db.ts';
 import { seed } from './seed.ts';
+import { FRAME_DOC, frameCsp } from '../studio/frame.ts';
 
 const [major, minor] = process.versions.node.split('.').map(Number);
 if (major < 22 || (major === 22 && minor < 13)) {
@@ -62,6 +63,7 @@ if (production) {
 server.on('request', (req, res) => {
   let path = '/';
   try { path = new URL(req.url ?? '/', 'http://x').pathname; } catch { /* fall through to the page */ }
+  if (path === '/preview-frame') return res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': frameCsp(origins.join(' ')), 'x-content-type-options': 'nosniff' }).end(FRAME_DOC);
   return isApi(path) ? listener(req, res) : page(req, res);
 });
 server.on('error', (e: NodeJS.ErrnoException) => {

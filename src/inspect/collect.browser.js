@@ -4,7 +4,8 @@
   const selectorOf = (el) => {
     const parts = [];
     for (let n = el; n && n.nodeType === 1 && parts.length < 4; n = n.parentElement) {
-      if (n.id && !/\d{5,}/.test(n.id)) { parts.unshift('#' + CSS.escape(n.id)); break; }
+      const id = n.getAttribute('id'); // a form field named "id" hides form.id
+      if (id && !/\d{5,}/.test(id)) { parts.unshift('#' + CSS.escape(id)); break; }
       let part = n.localName;
       const cls = [...n.classList].filter((c) => !/\d{4,}|^is-|^has-|^js-/.test(c)).slice(0, 2);
       if (cls.length) part += '.' + cls.map((c) => CSS.escape(c)).join('.');

@@ -1,0 +1,240 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link } from 'wouter';
+import type { Inspection } from '../inspect/crawl.ts';
+import type { Box, Evidence, Finding, PageKind } from '../inspect/types.ts';
+import { post, useApi } from './api.ts';
+import type { DemoRow, StoreRow } from './Home.tsx';
+import { useInspect } from './Home.tsx';
+import ShareDialog from './Share.tsx';
+import { CopyButton, fmtBytes, fmtMs, fmtTime, NumberBox, num, pageName, pct, Problem, Prose, Shell, Ticks, useTitle, Waiting } from './ui.tsx';
+
+export interface Job { id: string; host: string; url: string; status: 'queued' | 'running' | 'done' | 'failed'; error: string | null; started: number; finished: number | null; steps: { step: string; detail?: string; at: number }[]; result?: Inspection }
+
+export default function Report({ id }: { id: string }) {
+  const job = useApi<Job>(`/api/inspections/${id}`);
+  const live = job.data?.status === 'queued' || job.data?.status === 'running';
+  useEffect(() => { if (!live) return; const t = setInterval(() => void job.reload(), 700); return () => clearInterval(t); }, [live, job.reload]);
+  useTitle(job.data?.result?.profile.name ?? job.data?.host ?? 'Inspection');
+  if (job.error) return <Shell><Problem retry={job.reload}>{job.error}</Problem></Shell>;
+  if (!job.data) return <Shell><Waiting /></Shell>;
+  if (job.data.status === 'failed') return <Shell><h1>{job.data.host} could not be inspected</h1><Problem>{job.data.error}</Problem><p><Link href="/">Try another address</Link></p></Shell>;
+  if (!job.data.result) return <Shell><Progress job={job.data} /></Shell>;
+  return <Shell wide><Findings job={job.data} x={job.data.result} /></Shell>;
+}
+
+function Progress({ job }: { job: Job }) {
+  // Four pages, each fetched and then opened twice, plus the start and the end.
+  const share = Math.min(0.97, (job.steps.length + 0.4) / 14);
+  return (
+    <section className="measuring">
+      <h1>Measuring {job.host}</h1>
+      <p className="lead">{job.status === 'queued' ? 'Waiting for its turn.' : 'This takes 10 to 40 seconds. Pages are opened one at a time.'}</p>
+      <div className="measuring__track"><div className="measuring__tape" style={{ width: `${share * 100}%` }}><Ticks length={2400} height={34} /></div></div>
+      <ol className="steps" aria-live="polite">{job.steps.map((s, i) => <li key={i}>{s.step}{s.detail && <small>{s.detail}</small>}</li>)}</ol>
+    </section>
+  );
+}
+
+type Region = { n: number; box: Box; label: string; id: string };
+const severity = (score: number) => (score >= 60 ? 'high' : score >= 35 ? 'mid' : 'low');
+export const severityWord = { high: 'Fix first', mid: 'Worth fixing', low: 'Tidy up' } as const;
+
+function Findings({ job, x }: { job: Job; x: Inspection }) {
+  const kinds = x.pages.filter((p) => p.phone || p.desktop).map((p) => p.kind);
+  const first = x.findings.find((f) => f.evidence.some((e) => e.type === 'region')) ?? x.findings[0];
+  const [open, setOpen] = useState<string | null>(first?.id ?? null);
+  const [page, setPage] = useState<PageKind>(first?.page ?? kinds[0] ?? 'home');
+  const regionShot = (f?: Finding) => f?.evidence.find((e): e is Extract<Evidence, { type: 'region' }> => e.type === 'region')?.shot;
+  const [device, setDevice] = useState<'phone' | 'desktop'>(regionShot(first)?.includes('desktop') ? 'desktop' : 'phone');
+  const [share, setShare] = useState(false);
+  const stores = useApi<{ stores: StoreRow[] }>('/api/stores');
+  const history = stores.data?.stores.find((s) => s.host === x.host);
+  const at = history?.runs.findIndex((r) => r.id === job.id) ?? -1;
+  const before = at >= 0 ? history?.runs[at + 1] : undefined, newer = at > 0 ? history?.runs[0] : undefined;
+
+  const shot = x.pages.find((p) => p.kind === page)?.[device];
+  const regions = useMemo<Region[]>(() => x.findings.flatMap((f, i) => f.evidence.flatMap((e) => (e.type === 'region' && e.shot === shot?.file ? [{ n: i + 1, box: e.box, label: e.label, id: f.id }] : [])).slice(0, 1)), [x, shot]);
+  const show = (f: Finding, scroll = false) => {
+    setOpen(open === f.id && !scroll ? null : f.id);
+    const s = regionShot(f);
+    if (s) { setPage(f.page); setDevice(s.includes('desktop') ? 'desktop' : 'phone'); }
+    if (scroll) requestAnimationFrame(() => document.getElementById(`f-${f.id}`)?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }));
+  };
+
+  return (
+    <>
+      <header className="report-head">
+        <div>
+          <h1>{x.profile.name}</h1>
+          <p><a href={x.url} rel="noreferrer noopener" target="_blank">{x.host}</a>, inspected {fmtTime(job.started)}{x.theme ? `. Theme: ${x.theme.name}${x.theme.version ? ` ${x.theme.version}` : ''}` : ''}{x.isShopify ? '' : '. This does not look like a Shopify store, so some checks may not fit'}.</p>
+        </div>
+        <div className="row">
+          {newer && <Link className="btn quiet" href={`/i/${newer.id}`}>Go to the latest</Link>}
+          {before && <Link className="btn quiet" href={`/compare/${before.id}/${job.id}`}>Compare with {fmtTime(before.started)}</Link>}
+          <button className="btn" onClick={() => setShare(true)}>Make a client report</button>
+        </div>
+      </header>
+      {!x.browser && <div className="problem">Chrome or Chromium was not found on this computer, so speed, contrast and layout were not measured. {x.skipped.length} checks were skipped.</div>}
+      <p className="verdict">{summary(x)}</p>
+
+      <div className="inspect">
+        <section className="sheet" aria-label="Screenshots with the findings marked">
+          <div className="sheet__tools">
+            <div className="tabs" role="group" aria-label="Page">{kinds.map((k) => <button key={k} aria-pressed={k === page} onClick={() => setPage(k)}>{{ home: 'Home', collection: 'Collection', product: 'Product', cart: 'Cart' }[k]}</button>)}</div>
+            <div className="tabs" role="group" aria-label="Device"><button aria-pressed={device === 'phone'} onClick={() => setDevice('phone')}>Phone</button><button aria-pressed={device === 'desktop'} onClick={() => setDevice('desktop')}>Desktop</button></div>
+          </div>
+          {shot ? <Drawing file={shot.file} w={shot.w} h={shot.h} device={device} regions={regions} active={open} onPick={(id) => { const f = x.findings.find((y) => y.id === id); if (f) show(f, true); }} alt={`${pageName[page]} on a ${device}`} /> : <p className="empty">No screenshot of this page.</p>}
+        </section>
+
+        <section className="findings" aria-labelledby="findings-h">
+          <h2 id="findings-h">{x.findings.length} findings, most useful first</h2>
+          <details className="how"><summary>How the order is decided</summary><p>Each finding gets a score out of 100: impact × how many shoppers meet it × how sure we are × how bad it is here. Impact is our judgement and the reason is written on every finding. The rest is measured. A higher score means "do this sooner". It is not a forecast of sales.</p></details>
+          <ol className="flist">
+            {x.findings.map((f, i) => (
+              <li key={f.id} id={`f-${f.id}`} className={`f f--${severity(f.score)}`}>
+                <h3><button aria-expanded={open === f.id} onClick={() => show(f)}>
+                  <span className="balloon" aria-hidden="true">{i + 1}</span>
+                  <span className="f__title">{f.title}<small>{pageName[f.page]}. {f.effort === 'minutes' ? 'Takes minutes' : `Takes about ${f.effort}`}</small></span>
+                  <span className="f__level">{severityWord[severity(f.score)]}</span>
+                </button></h3>
+                {open === f.id && <FindingBody f={f} host={x.host} />}
+              </li>
+            ))}
+          </ol>
+          {x.findings.length === 0 && <p className="empty">Nothing to fix among the things we check. That is rare. Check the skipped list below before you celebrate.</p>}
+        </section>
+      </div>
+
+      <section className="numbers" aria-labelledby="num-h">
+        <h2 id="num-h">Lab measurements</h2>
+        <p className="under">One load per page on a simulated mid-range phone: a 4× slower processor and a fast 4G connection. Real shoppers vary, and these move a little every time.</p>
+        <div className="scroll"><table className="list"><thead><tr><th>Page</th><th className="n">Main picture shown</th><th className="n">Layout movement</th><th className="n">Page frozen</th><th className="n">Downloaded</th><th className="n">Scripts</th><th className="n">Pictures</th><th className="n">Requests</th></tr></thead>
+          <tbody>{x.metrics.map((m) => <tr key={m.page}><td>{pageName[m.page]}</td><Grade v={m.lcpMs} good={2500} poor={4000} f={fmtMs} /><Grade v={m.cls} good={0.1} poor={0.25} f={(n) => n.toFixed(2)} /><Grade v={m.longTaskMs} good={300} poor={900} f={fmtMs} /><td className="n">{fmtBytes(m.transferBytes)}</td><td className="n">{fmtBytes(m.scriptBytes)}</td><td className="n">{fmtBytes(m.imageBytes)}</td><td className="n">{m.requests}</td></tr>)}</tbody></table></div>
+        <p className="note">Main picture shown is Largest Contentful Paint: good is under 2.5 s, poor is over 4 s. Layout movement is Cumulative Layout Shift: good is under 0.1, poor is over 0.25. Page frozen is time in long tasks. Our own marks there are 300 and 900 ms.</p>
+        {x.apps.length > 0 && <><h3>Apps found in the page</h3><ul className="apps" role="list">{x.apps.map((a) => <li key={a.name}><span>{a.name}</span><i style={{ width: `${Math.max(2, (a.bytes / Math.max(...x.apps.map((b) => b.bytes))) * 100)}%` }} /><b>{fmtBytes(a.bytes)}</b></li>)}</ul></>}
+      </section>
+
+      <div className="twocol">
+        <WhatIf currency={x.profile.currency} />
+        <section>
+          <h2>{x.passed.length} checks passed</h2>
+          <ul className="passed">{x.passed.map((p) => <li key={p.id}>{p.title}</li>)}</ul>
+          {x.skipped.length > 0 && <details><summary>{x.skipped.length} not checked</summary><p>{x.skipped.join('. ')}. A page these need was missing, or no browser was available.</p></details>}
+          {x.robotsBlocked.length > 0 && <p className="note">Not visited because robots.txt asks machines not to: {x.robotsBlocked.join(', ')}.</p>}
+        </section>
+      </div>
+      <DemoPanel host={x.host} />
+      {history && history.runs.length > 1 && <section><h2>Every inspection of this shop</h2><table className="list"><thead><tr><th>When</th><th className="n">Findings</th><th className="n">Main picture, product page</th><th>Compare</th></tr></thead><tbody>{history.runs.map((r, i) => <tr key={r.id} aria-current={r.id === job.id ? 'true' : undefined}><td><Link href={`/i/${r.id}`}>{fmtTime(r.started)}</Link>{r.id === job.id && <small>You are here</small>}</td><td className="n">{r.findings}</td><td className="n">{r.lcpMs ? fmtMs(r.lcpMs) : 'Not measured'}</td><td>{history.runs[i + 1] ? <Link href={`/compare/${history.runs[i + 1].id}/${r.id}`}>With the one before</Link> : 'The first one'}</td></tr>)}</tbody></table></section>}
+      {share && <ShareDialog inspection={job.id} before={before?.id} name={x.profile.name} onClose={() => setShare(false)} />}
+    </>
+  );
+}
+
+function summary(x: Inspection) {
+  const high = x.findings.filter((f) => f.score >= 60), quick = high.filter((f) => f.effort === 'minutes');
+  if (!x.findings.length) return `Everything we checked passed.`;
+  if (!high.length) return `No serious obstacles. ${x.findings.length} smaller things are worth tidying.`;
+  return `${high.length === 1 ? 'One thing stands' : `${high.length} things stand`} out. ${quick.length ? `${quick.length === high.length ? (high.length === 1 ? 'It takes' : 'All of them take') : quick.length === 1 ? 'One takes' : `${quick.length} take`} minutes to fix.` : 'None is a quick fix.'} Start with number one: ${high[0].title.charAt(0).toLowerCase()}${high[0].title.slice(1)}.`;
+}
+const Grade = ({ v, good, poor, f }: { v: number | null; good: number; poor: number; f: (n: number) => string }) => <td className={`n ${v == null ? '' : v <= good ? 'good' : v > poor ? 'poor' : 'mid'}`}>{v == null ? 'Not seen' : <>{f(v)} <small>{v <= good ? 'good' : v > poor ? 'poor' : 'so-so'}</small></>}</td>;
+
+/** A screenshot treated like a technical drawing: numbered balloons, leader lines and a dimension for the marked part. */
+export function Drawing({ file, w, h, device, regions, active, onPick, alt }: { file: string; w: number; h: number; device: 'phone' | 'desktop'; regions: Region[]; active: string | null; onPick?: (id: string) => void; alt: string }) {
+  const scroller = useRef<HTMLDivElement>(null);
+  const current = regions.find((r) => r.id === active);
+  useEffect(() => {
+    const el = scroller.current;
+    if (!el || !current) return;
+    const scale = el.querySelector('img')!.clientWidth / w;
+    el.scrollTo({ top: Math.max(0, (current.box.y + current.box.h / 2) * scale - el.clientHeight / 2), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  }, [current, w]);
+  // Balloons sit in the margin; push them down when two would touch.
+  const gap = device === 'phone' ? 34 : 70;
+  let last = -Infinity;
+  const placed = [...regions].sort((a, b) => a.box.y - b.box.y).map((r) => { const y = Math.max(r.box.y + Math.min(r.box.h / 2, 60), last + gap); last = y; return { ...r, by: y }; });
+  const p = (v: number, total: number) => `${(v / total) * 100}%`;
+  return (
+    <div className={`drawing drawing--${device}`} ref={scroller} tabIndex={0} role="group" aria-label={alt}>
+      <div className="drawing__page">
+        <img src={`/shots/${file}`} width={w} height={h} alt={alt} />
+        {current && <div className="mark" style={{ left: p(current.box.x, w), top: p(current.box.y, h), width: p(Math.max(current.box.w, 12), w), height: p(Math.max(current.box.h, 12), h) }}><span className="mark__label">{current.label}</span></div>}
+        {placed.map((r) => (
+          <button key={r.id} className={`balloon ${r.id === active ? 'on' : ''}`} style={{ top: p(r.by, h) }} onClick={() => onPick?.(r.id)} aria-label={`Finding ${r.n}: ${r.label}`}>{r.n}</button>
+        ))}
+        <svg className="leaders" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" aria-hidden="true">{placed.map((r) => <line key={r.id} className={r.id === active ? 'on' : ''} x1={w} y1={r.by} x2={Math.min(w, r.box.x + r.box.w)} y2={r.box.y + r.box.h / 2} vectorEffect="non-scaling-stroke" />)}</svg>
+      </div>
+    </div>
+  );
+}
+
+export function FindingBody({ f, host, forClient }: { f: Finding; host?: string; forClient?: boolean }) {
+  return (
+    <div className="f__body">
+      <p className="f__summary">{f.summary}</p>
+      <p>{f.why}</p>
+      {f.evidence.map((e, i) => <EvidenceView key={i} e={e} forClient={forClient} />)}
+      <h4>What to do</h4>
+      <p><Prose html={f.fix} /></p>
+      {f.code && !forClient && <div className="code"><pre>{f.code}</pre><CopyButton text={f.code} /></div>}
+      {f.section && host && <p><Link className="btn" href={`/studio/${f.section}?shop=${encodeURIComponent(host)}`}>Build the fix in the studio</Link></p>}
+      {!forClient && <p className="sum">Score {f.score} = impact {f.impact} of 5 × reach {pct(f.reach, 0)} × confidence {pct(f.confidence, 0)} × extent {pct(0.6 + 0.4 * f.extent, 0)}. <span>Why impact {f.impact}: {f.impactReason}</span></p>}
+    </div>
+  );
+}
+export function EvidenceView({ e, forClient }: { e: Evidence; forClient?: boolean }) {
+  if (e.type === 'region') return null;
+  if (e.type === 'snippet') return forClient ? null : <figure className="ev"><figcaption>{e.label ?? 'In the page'}{e.selector && <code>{e.selector}</code>}</figcaption><pre>{e.code}</pre></figure>;
+  if (e.type === 'table') return <figure className="ev"><figcaption>{e.label}</figcaption><div className="scroll"><table className="list"><thead><tr>{e.columns.map((c) => <th key={c}>{c}</th>)}</tr></thead><tbody>{e.rows.slice(0, forClient ? 4 : 12).map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j}>{c}</td>)}</tr>)}</tbody></table></div></figure>;
+  const top = Math.max(e.value, e.poor) * 1.15, at = (v: number) => `${Math.min(100, (v / top) * 100)}%`;
+  return (
+    <figure className="gauge">
+      <figcaption>{e.label}</figcaption>
+      <div className="gauge__track" role="img" aria-label={`${e.value} ${e.unit}. Good is up to ${e.good}, poor is over ${e.poor}.`}>
+        <i style={{ width: at(e.value) }} className={e.value <= e.good ? 'good' : e.value > e.poor ? 'poor' : 'mid'}><b>{e.value.toLocaleString('en-GB')} {e.unit}</b></i>
+        <span style={{ left: at(e.good) }}>good {e.good.toLocaleString('en-GB')}</span><span style={{ left: at(e.poor) }}>poor {e.poor.toLocaleString('en-GB')}</span>
+      </div>
+    </figure>
+  );
+}
+
+function WhatIf({ currency }: { currency: string }) {
+  const [v, set] = useState({ visits: 10000, rate: 2, order: 50, lift: 5 });
+  const money = (n: number) => new Intl.NumberFormat('en-GB', { style: 'currency', currency, maximumFractionDigits: 0 }).format(n);
+  let ok = true;
+  try { money(1); } catch { ok = false; }
+  const show = ok ? money : (n: number) => `${num(n)} ${currency}`;
+  const now = v.visits * (v.rate / 100), then = now * (1 + v.lift / 100);
+  return (
+    <section>
+      <h2>What if it worked?</h2>
+      <p className="under">Your numbers in, simple arithmetic out. We cannot know what a fix will earn, so replace these examples with your own.</p>
+      <div className="whatif">
+        <label>Visits a month <NumberBox value={v.visits} min={0} onChange={(visits) => set({ ...v, visits })} /></label>
+        <label>Visits that buy <NumberBox value={v.rate} min={0} max={100} unit="%" onChange={(rate) => set({ ...v, rate })} /></label>
+        <label>Average order <NumberBox value={v.order} min={0} unit={currency} onChange={(order) => set({ ...v, order })} /></label>
+        <label>If that share rose by <NumberBox value={v.lift} min={0} max={500} unit="%" onChange={(lift) => set({ ...v, lift })} /></label>
+      </div>
+      <p className="whatif__out">{num(now)} orders would become {num(then)}: <strong>{show((then - now) * v.order)} more a month</strong>.</p>
+      <p className="note">An estimate made only from the four numbers above. To find out whether a change really works, <Link href="/tests">test it</Link>.</p>
+    </section>
+  );
+}
+
+function DemoPanel({ host }: { host: string }) {
+  const demo = useApi<{ stores: DemoRow[]; repairs: { id: string; label: string; detail: string }[] }>(host.endsWith('.test') ? '/api/demo' : null);
+  const { start, busy, error } = useInspect();
+  const [failed, setFailed] = useState('');
+  const d = demo.data?.stores.find((s) => s.host === host);
+  if (!d || !demo.data) return null;
+  const toggle = async (id: string, on: boolean) => { try { await post(`/api/demo/${d.key}/repair`, { repairs: on ? [...d.repairs, id] : d.repairs.filter((r) => r !== id) }); setFailed(''); await demo.reload(); } catch (e) { setFailed((e as Error).message); } };
+  return (
+    <section className="bench-panel" aria-labelledby="bench-h">
+      <h2 id="bench-h">Repair this practice shop</h2>
+      <p className="under">Sections from the studio can be installed here. These switches do the theme work a section cannot. Then inspect again and compare.</p>
+      <ul className="switches" role="list">{demo.data.repairs.map((r) => <li key={r.id}><label><input type="checkbox" checked={d.repairs.includes(r.id)} onChange={(e) => void toggle(r.id, e.target.checked)} /><span><b>{r.label}</b>{r.detail}</span></label></li>)}</ul>
+      <p>{d.installed.length ? `Installed sections: ${d.installed.map((i) => i.section).join(', ')}.` : 'No sections installed yet.'}</p>
+      <div className="row"><button className="btn" disabled={busy} onClick={() => void start(`http://${host}`)}>Inspect again</button><button className="btn quiet" onClick={() => post(`/api/demo/${d.key}/reset`).then(demo.reload, (e) => setFailed(e.message))}>Put all the faults back</button><a className="btn quiet" href={`http://localhost:${d.port}`} target="_blank" rel="noreferrer">Visit the shop</a></div>
+      {(error || failed) && <p className="field-error" role="alert">{error || failed}</p>}
+    </section>
+  );
+}

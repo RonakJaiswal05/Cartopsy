@@ -22,3 +22,4 @@ img{display:block;max-width:100%;height:auto}a{color:inherit}
 @media(max-width:899px){.top{flex-wrap:wrap;gap:6px 16px}.top nav{order:3;width:100%}.find{display:none}.logo{margin-right:auto}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.pdp{grid-template-columns:minmax(0,1fr)}.shop--kettlewick .hero{display:block}.foot{grid-template-columns:1fr}.pdp__media>img{border-radius:0}}
 .shop--kettlewick .find{display:flex}
 @media(max-width:899px){.shop--motleyandstripe.tiny .foot li a,.tiny .top nav a{font-size:12px;padding:0}}
+.pdp__info .shopify-section{margin-inline:-16px}

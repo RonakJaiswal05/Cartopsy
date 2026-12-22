@@ -1,0 +1,42 @@
+import { Link } from 'wouter';
+import type { Comparison } from '../inspect/compare.ts';
+import type { Inspection } from '../inspect/crawl.ts';
+import type { Finding } from '../inspect/types.ts';
+import { useApi } from './api.ts';
+import { fmtBytes, fmtMs, fmtTime, pageName, Problem, Shell, useTitle, Waiting } from './ui.tsx';
+
+const metric = { lcpMs: ['Main picture shown', fmtMs, 150], cls: ['Layout movement', (n: number) => n.toFixed(2), 0.02], longTaskMs: ['Page frozen', fmtMs, 80], transferBytes: ['Downloaded', fmtBytes, 50_000] } as const;
+export function Changes({ c }: { c: Comparison }) {
+  const list = (items: Finding[]) => <ul className="plain">{items.map((f) => <li key={f.id}><b>{f.title}</b><small>{pageName[f.page]}. {f.summary}</small></li>)}</ul>;
+  const moved = c.metrics.filter((m) => Math.abs(m.before - m.after) > metric[m.key][2]);
+  return (
+    <>
+      {c.fixed.length > 0 && <section><h2>{c.fixed.length} fixed</h2><ul className="plain done">{c.fixed.map((f) => <li key={f.id}><b>{f.title}</b><small>{pageName[f.page]}</small></li>)}</ul></section>}
+      {moved.length > 0 && <section><h2>What moved in the measurements</h2><div className="scroll"><table className="list"><thead><tr><th>Page</th><th>Measurement</th><th className="n">Before</th><th className="n">After</th><th>Change</th></tr></thead>
+        <tbody>{moved.map((m) => { const [name, f] = metric[m.key]; const max = Math.max(m.before, m.after); return <tr key={m.page + m.key}><td>{pageName[m.page]}</td><td>{name}</td><td className="n">{f(m.before)}</td><td className="n">{f(m.after)}</td><td className="ba"><i style={{ width: `${(m.before / max) * 100}%` }} /><i className={m.after < m.before ? 'good' : 'poor'} style={{ width: `${(m.after / max) * 100}%` }} /><span className="sr">{m.after < m.before ? 'better' : 'worse'}</span></td></tr>; })}</tbody></table></div><p className="note">Small wobbles are left out: these numbers vary a little between any two visits. The grey bar is before, the coloured bar is after.</p></section>}
+      {c.appeared.length > 0 && <section><h2>{c.appeared.length} new</h2>{list(c.appeared)}</section>}
+      {c.worse.length > 0 && <section><h2>{c.worse.length} got worse</h2>{list(c.worse.map((w) => w.finding))}</section>}
+      {c.better.length > 0 && <section><h2>{c.better.length} better, not finished</h2>{list(c.better.map((w) => w.finding))}</section>}
+      {c.same.length > 0 && <section><h2>{c.same.length} still open</h2>{list(c.same)}</section>}
+      {c.notComparable.length > 0 && <p className="note">Checked in only one of the two, so not compared: {c.notComparable.join(', ')}.</p>}
+    </>
+  );
+}
+export default function Compare({ a, b }: { a: string; b: string }) {
+  const c = useApi<Comparison>(`/api/compare/${a}/${b}`), one = useApi<{ result: Inspection }>(`/api/inspections/${a}`), two = useApi<{ result: Inspection }>(`/api/inspections/${b}`);
+  useTitle('Before and after');
+  const error = c.error ?? one.error ?? two.error;
+  if (error) return <Shell><Problem>{error}</Problem></Shell>;
+  if (!c.data || !one.data || !two.data) return <Shell><Waiting /></Shell>;
+  const shot = (x: Inspection) => x.pages.find((p) => p.kind === 'product')?.phone ?? x.pages[0]?.phone;
+  const s1 = shot(one.data.result), s2 = shot(two.data.result);
+  const net = c.data.before.findings - c.data.after.findings;
+  return (
+    <Shell>
+      <header className="report-head"><div><h1>{two.data.result.profile.name}: before and after</h1><p>{fmtTime(c.data.before.started)} against {fmtTime(c.data.after.started)}</p></div><div className="row"><Link className="btn quiet" href={`/i/${b}`}>Back to the inspection</Link></div></header>
+      <p className="verdict">{net > 0 ? `${c.data.before.findings} findings then, ${c.data.after.findings} now.` : net < 0 ? `There are more findings than before: ${c.data.before.findings} then, ${c.data.after.findings} now.` : `The number of findings is the same: ${c.data.after.findings}.`}</p>
+      {s1 && s2 && <div className="pair"><figure><div className="phone" tabIndex={0} role="group" aria-label="Before, scrollable"><img src={`/shots/${s1.file}`} alt="The product page before" width={s1.w} height={s1.h} /></div><figcaption>Before</figcaption></figure><figure><div className="phone" tabIndex={0} role="group" aria-label="After, scrollable"><img src={`/shots/${s2.file}`} alt="The product page after" width={s2.w} height={s2.h} /></div><figcaption>After</figcaption></figure></div>}
+      <Changes c={c.data} />
+    </Shell>
+  );
+}
