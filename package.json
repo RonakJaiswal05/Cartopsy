@@ -15,12 +15,14 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "e2e": "node e2e/clean.js && playwright test --trace off",
+    "brief": "tsx scripts/brief.ts",
     "check:theme": "tsx scripts/theme-check.ts",
     "build:images": "tsx scripts/build-demo-images.ts",
     "build:artifact": "vite build --config vite.artifact.config.ts",
     "reset": "node -e \"require('node:fs').rmSync('data',{recursive:true,force:true})\""
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.24.0",
     "@fontsource-variable/archivo": "^5.3.1",
     "@fontsource/bagel-fat-one": "^5.3.1",
     "@fontsource/dm-sans": "^5.3.1",
@@ -39,7 +41,8 @@
     "react-dom": "^19.3.1",
     "tsx": "^4.23.16",
     "vite": "^8.4.5",
-    "wouter": "^3.13.0"
+    "wouter": "^3.13.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",

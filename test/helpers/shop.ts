@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { repairs, type Repair } from '../../src/demo/faults.ts';
 import { startDemoStores, type DemoState, type RunningDemo } from '../../src/demo/server.ts';
 import { compare } from '../../src/inspect/compare.ts';
-import { inspect, type Inspection } from '../../src/inspect/crawl.ts';
+import { inspect, type Inspected } from '../../src/inspect/crawl.ts';
 import { presetInstance, splitSection } from '../../src/liquid/schema.ts';
 import { registerDemoHost } from '../../src/net/guard.ts';
 import { sectionSource } from '../../src/demo/server.ts';
@@ -23,14 +23,19 @@ const planted: Record<string, string[]> = {
   'kettlewick.test': ['search.product-data', 'search.title', 'search.description', 'search.canonical', 'search.h1', 'access.lang', 'images.alt', 'access.contrast', 'access.names', 'access.zoom'],
   'motleyandstripe.test': ['product.buy-position', 'product.size-help', 'product.sold-out', 'product.delivery', 'product.returns', 'trust.policies', 'trust.contact'],
 };
-let before: Inspection;
+let before: Inspected;
 /** One shop per test file, so they run side by side. */
 export const testShop = (host: string) => describe(`practice shop ${host}`, () => {
   const ids = planted[host];
   it(`finds what is wrong with ${host}`, async () => {
     before = await run(host, host);
     expect(before.findings.map((f) => f.id)).toEqual(expect.arrayContaining(ids));
-    expect(before.requests).toBeLessThanOrEqual(8);
+    expect(before.requests).toBeLessThanOrEqual(28);
+    // The whole shop, with the pages buyers skip, and words that can be pointed at on the screenshot.
+    expect(before.read!.map((p) => p.kind)).toEqual(expect.arrayContaining(['home', 'collection', 'product', 'cart', 'about']));
+    expect(before.read!.length).toBeGreaterThanOrEqual(9);
+    expect(before.reading.pages[2].spots.some((s) => s.t === 'Add to cart')).toBe(true);
+    expect(before.reading.pages[2].views.length).toBe(4);
     expect(before.isShopify).toBe(true);
   }, 90_000);
   it('sees the repairs and an installed section, and compares fairly', async () => {

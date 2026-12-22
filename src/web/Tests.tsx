@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation } from 'wouter';
 import type { Verdict } from '../stats/index.ts';
 import { peekingRisk, sampleSize } from '../stats/index.ts';
@@ -13,11 +13,13 @@ export default function Tests() {
   const [, go] = useLocation();
   const list = useApi<{ experiments: (Experiment & { verdict: Verdict; progress: number; visitors: number })[] }>('/api/experiments');
   const sections = useApi<{ sections: { name: string }[] }>('/api/sections');
-  const [plan, set] = useState({ rate: 3, lift: 10, visits: 1200, goal: 'cart' as 'cart' | 'order' });
+  const [idea] = useState(() => new URLSearchParams(location.search)); // an idea from an audit fills in the form
+  const [plan, set] = useState({ rate: 3, lift: 10, visits: 1200, goal: (idea.get('goal') === 'order' ? 'order' : 'cart') as 'cart' | 'order' });
   const perArm = sampleSize(plan.rate / 100, plan.lift / 100), days = Math.ceil((perArm * 2) / Math.max(1, plan.visits));
   const [risk, setRisk] = useState<{ naive: number; safe: number; runs: number } | null>(null);
-  const [form, setForm] = useState({ name: '', section: 'sw-delivery-estimate', simulated: true });
+  const [form, setForm] = useState({ name: idea.get('name')?.slice(0, 80) ?? '', section: idea.get('section') ?? 'sw-delivery-estimate', simulated: true });
   const [error, setError] = useState('');
+  useEffect(() => { if (idea.has('name')) document.getElementById('plan')?.scrollIntoView({ block: 'center' }); }, [idea]);
   const words = useMemo(() => (days > 60 ? 'That is longer than most shops can keep a page still. Test a bigger change, or a page more people see.' : days < 7 ? 'Run it for a full week anyway: weekdays and weekends shop differently.' : 'Run it for whole weeks, and decide the end before you start.'), [days]);
   return (
     <Shell band={<>
@@ -48,7 +50,7 @@ export default function Tests() {
           <p className="whatif__out"><strong>About {num(days)} {days === 1 ? 'day' : 'days'}</strong> {num(perArm)} visitors in each variant.</p>
           <p>{words}</p>
           <p className="note">From {pct(plan.rate / 100)} to {pct((plan.rate / 100) * (1 + plan.lift / 100), 2)}, found 8 times out of 10 when it is real, with a 5% chance of a false alarm.</p>
-          <form className="stackform" onSubmit={(e) => { e.preventDefault(); post<{ key: string }>('/api/experiments', { ...form, baseRate: plan.rate / 100, lift: plan.lift / 100, shareB: 0.5, goal: plan.goal }).then((r) => go(`/tests/${r.key}`), (x) => setError(x.message)); }}>
+          <form className="stackform" id="plan" onSubmit={(e) => { e.preventDefault(); post<{ key: string }>('/api/experiments', { ...form, baseRate: plan.rate / 100, lift: plan.lift / 100, shareB: 0.5, goal: plan.goal }).then((r) => go(`/tests/${r.key}`), (x) => setError(x.message)); }}>
             <h3>Save this plan as a test</h3>
             <label className="field"><span>Name</span><input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required maxLength={80} /></label>
             <div className="row">

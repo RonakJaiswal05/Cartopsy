@@ -8,6 +8,7 @@ import { registerDemoHost } from '../net/guard.ts';
 import { createApp } from './app.ts';
 import { openDb, saveSetting, setting } from './db.ts';
 import { refusal } from './auth.ts';
+import { claude } from '../audit/claude.ts';
 import { lastForwarded, safely, staticFiles } from './http.ts';
 import { seed } from './seed.ts';
 import { FRAME_DOC, frameCsp } from '../studio/frame.ts';
@@ -35,6 +36,12 @@ const own = wildcard ? '127.0.0.1' : hostName.includes(':') ? `[${hostName}]` : 
 if (!origins.includes(`http://${own}:${port}`)) origins.push(`http://${own}:${port}`);
 const trustProxy = process.env.TRUST_PROXY === '1';
 
+const effort = process.env.AUDIT_EFFORT;
+if (effort && !['low', 'medium', 'high'].includes(effort)) { console.error('AUDIT_EFFORT must be low, medium or high.'); process.exit(1); }
+const amount = (name: string, or: number) => { const v = process.env[name]; const n = v ? Number(v) : or; if (!(n >= 0)) { console.error(`${name} must be a number.`); process.exit(1); } return n; };
+const dailyLimit = amount('AUDIT_DAILY_USD', 3);
+const brain = process.env.ANTHROPIC_API_KEY ? claude({ apiKey: process.env.ANTHROPIC_API_KEY, model: process.env.AUDIT_MODEL || undefined, effort: effort as 'low' | 'medium' | 'high' | undefined, baseURL: process.env.ANTHROPIC_BASE_URL || undefined }) : undefined;
+
 const db = openDb(join(dataDir, 'storewright.db'));
 const demos = await startDemoStores((key) => setting(db, `demo:${key}`, { repairs: [], installed: [] }), port + 1);
 for (const d of demos) registerDemoHost(d.store.host, d.port);
@@ -43,6 +50,7 @@ const { app, startInspection } = createApp({
   db, dataDir, origins: () => origins, demoPorts: () => Object.fromEntries(demos.map((d) => [d.store.key, d.port])),
   clientIp: (c) => { try { return (trustProxy && lastForwarded(c.req.header('x-forwarded-for'))) || getConnInfo(c).remote.address || 'local'; } catch { return 'local'; } },
   selfUrl: () => `http://${own}:${port}`, password: process.env.ADMIN_PASSWORD || undefined, secureCookie: !!publicOrigin?.startsWith('https:'), hosted: wildcard || !!publicOrigin,
+  brain, dailyLimit, publicAudits: process.env.PUBLIC_AUDITS === '1', publicDaily: amount('PUBLIC_DAILY_SHOPS', 60),
 });
 seed(db);
 
@@ -80,6 +88,7 @@ server.on('error', (e: NodeJS.ErrnoException) => {
 server.listen(port, hostName, () => {
   console.log(`\n  Storewright is running at http://localhost:${port}\n`);
   for (const d of demos) console.log(`  Demo shop  ${d.store.host.padEnd(24)} http://localhost:${d.port}`);
+  console.log(brain ? `\n  Claude audits: on (${brain.model}, at most $${dailyLimit} a day)` : '\n  Claude audits: practice shops only. Set ANTHROPIC_API_KEY to audit any shop.');
   console.log('');
   // First run: inspect the demo shops so there is something to look at straight away.
   if (!setting(db, 'welcomed', false)) {

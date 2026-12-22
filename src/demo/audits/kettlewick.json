@@ -1,0 +1,127 @@
+{
+  "at": "2026-12-22",
+  "answer": {
+    "shop": {
+      "sells": "Tools for making pour-over coffee at home: kettles, drippers, grinders, scales and mugs.",
+      "buyer": "People who enjoy making coffee slowly and care about what they make it with.",
+      "promise": "Every part can be unscrewed and replaced, and the parts are kept for ten years."
+    },
+    "verdict": "Kettlewick answers more questions than most small shops: delivery, returns and ratings are all near the button. But the text is so pale that many people will not read it, and the reason to pay €79 for a kettle is on a page nobody has a reason to open. Make the text darker today, then put the ten years of spare parts next to the price.",
+    "lenses": [
+      { "lens": "clarity", "score": 7, "reason": "The picture and headline say coffee at once. The line that says who it is for is almost invisible." },
+      { "lens": "offer", "score": 4, "reason": "A kettle you can repair for ten years is a rare offer, and the product page never makes it." },
+      { "lens": "product", "score": 5, "reason": "The kettle has the basics. The €95 grinder gets one sentence." },
+      { "lens": "trust", "score": 7, "reason": "Ratings, returns and a named way to get an answer. The delivery times do not agree with each other." },
+      { "lens": "words", "score": 5, "reason": "Clear and calm, but the product texts list features and leave out why they matter." },
+      { "lens": "path", "score": 6, "reason": "The button is easy to use once you find it, below two full pictures." }
+    ],
+    "issues": [
+      {
+        "title": "Half the text is too pale to read", "lens": "clarity", "page": 3,
+        "what": "The description, the delivery line and the returns line are light grey on cream. So are all the prices in the shop.",
+        "why": "These are the lines that settle doubts, and on a phone in daylight they disappear. People over fifty will struggle with them anywhere.",
+        "fix": "Use the dark brown of your headings for all of this text. It is one colour in the theme settings, and it fixes every page together.",
+        "impact": "high", "certainty": "high", "effort": "minutes", "quote": "A balanced stovetop kettle with a narrow spout, so the water lands where you aim it.", "missing": [], "missing_from": "page",
+        "seen": "On the product page the title and button are strong, and everything that explains the kettle fades into the background.", "near": null, "check": "access.contrast", "section": null
+      },
+      {
+        "title": "The reason to pay €79 is not next to the price", "lens": "offer", "page": 7,
+        "what": "Our story says every part can be replaced and that you keep parts for ten years. The kettle page does not mention it.",
+        "why": "Next to a cheaper kettle, this one just looks expensive. With ten years of parts it becomes the last kettle somebody has to buy.",
+        "fix": "Add a line right under the price of the kettle: Every part can be replaced. We keep them for ten years. If the same is true for the grinder and the scale, say it there too.",
+        "impact": "high", "certainty": "high", "effort": "minutes", "quote": "Every part can be unscrewed and replaced, and we keep the parts for ten years.", "missing": [], "missing_from": "page",
+        "seen": null, "near": null, "check": null, "section": null
+      },
+      {
+        "title": "Your returns offer sounds smaller than it is", "lens": "trust", "page": 3,
+        "what": "The product page promises a refund within 30 days. The returns page goes further: people can brew with it and send it back used.",
+        "why": "Buyers assume that a used kettle cannot go back. The better promise removes the risk completely, but only for the few who open the returns page.",
+        "fix": "Replace the line under the button with the promise from your own returns page. Use the same words on every product.",
+        "impact": "high", "certainty": "high", "effort": "minutes", "quote": "Changed your mind? Send it back within 30 days for a refund.", "missing": [], "missing_from": "page",
+        "seen": null, "near": null, "check": null, "section": "sw-delivery-estimate"
+      },
+      {
+        "title": "The product page never says what delivery costs", "lens": "trust", "page": 3,
+        "what": "It gives the days and not the price. The price, €4.90 or €8.90, is on the delivery page. The days do not match either: that page says two days for Belgium, the Netherlands and Germany.",
+        "why": "People meet the extra cost at the checkout, the worst place for a surprise. Your nearest customers are also told to wait longer than they have to.",
+        "fix": "Write both under the button: Belgium, the Netherlands and Germany: two days, €4.90. Rest of the EU: three to five days, €8.90.",
+        "impact": "high", "certainty": "high", "effort": "minutes", "quote": "Delivery takes three to five days.", "missing": ["€4.90", "€8.90"], "missing_from": "page",
+        "seen": null, "near": null, "check": null, "section": "sw-delivery-estimate"
+      },
+      {
+        "title": "Your most expensive product has one sentence", "lens": "product", "page": 11,
+        "what": "The Hand Grinder costs €95 and gets a single line. It shows no rating, although the kettle and the dripper do.",
+        "why": "Nobody spends €95 on one line. They want to know how much coffee it takes, how long it grinds and whether it is hard work.",
+        "fix": "Write five facts: how many grams it holds, how long a cup takes, how it is cleaned, what is in the box, and which click to start on for a dripper. Ask past buyers for a rating.",
+        "impact": "high", "certainty": "medium", "effort": "an hour", "quote": "Steel burrs, thirty clicks from espresso to press, and a walnut grip.", "missing": ["rated", "review"], "missing_from": "page",
+        "seen": null, "near": null, "check": null, "section": "sw-faq"
+      },
+      {
+        "title": "Two big pictures come before the name and price", "lens": "path", "page": 3,
+        "what": "On a phone, both pictures are stacked at full width. The name of the product starts below the first screen.",
+        "why": "People have to scroll past everything before they learn what it is and what it costs.",
+        "fix": "Show the pictures side by side in a row you can swipe, so the name, the rating and the price come up right under the first one.",
+        "impact": "medium", "certainty": "high", "effort": "an hour", "quote": null, "missing": [], "missing_from": "page",
+        "seen": "The first phone screen is a header of three rows and one and a half pictures. There is no name and no price on it.", "near": "Rated 4.8 out of 5 from 211 reviews", "check": "product.gallery", "section": "sw-product-gallery"
+      },
+      {
+        "title": "Every page has the same name in Google", "lens": "clarity", "page": 2,
+        "what": "The home page, the shop page and the product pages are all titled Kettlewick, and none has a description.",
+        "why": "Somebody who searches for a gooseneck kettle sees a result that says only Kettlewick. There is nothing to click on.",
+        "fix": "Give each page its own title: Gooseneck Kettle for pour-over, 900 ml | Kettlewick. In Shopify it is the search engine listing at the bottom of each product.",
+        "impact": "medium", "certainty": "high", "effort": "an hour", "quote": null, "missing": [], "missing_from": "page",
+        "seen": null, "near": null, "check": "search.title", "section": null
+      },
+      {
+        "title": "You wrote a brew guide and nobody can find it", "lens": "offer", "page": 1,
+        "what": "There is a good, short brew guide on the site. The home page does not link to it, and neither does the menu.",
+        "why": "Beginners worry that they will spend €79 and still make bad coffee. This page answers exactly that.",
+        "fix": "Link it from the kettle, the dripper and the grinder with a line such as: New to this? It takes three minutes. Here is how.",
+        "impact": "medium", "certainty": "medium", "effort": "minutes", "quote": null, "missing": ["brew guide", "how to brew"], "missing_from": "page",
+        "seen": null, "near": "Tools for people who like the making as much as the drinking.", "check": null, "section": null
+      },
+      {
+        "title": "The dripper does not mention the papers it needs", "lens": "path", "page": 9,
+        "what": "The Ribbed Dripper needs paper filters. You sell them for €7,00, but the page does not say so. The row below suggests the dripper itself instead.",
+        "why": "Somebody gets a dripper in the post and cannot use it. And you miss the easiest second sale in the shop.",
+        "fix": "Say which papers fit in the description, and put Paper Filters, 100 first in the row below.",
+        "impact": "medium", "certainty": "high", "effort": "minutes", "quote": "A one-cup porcelain dripper with deep ribs that keep the paper off the wall.", "missing": ["filter"], "missing_from": "page",
+        "seen": null, "near": null, "check": null, "section": null
+      }
+    ],
+    "rewrites": [
+      { "page": 1, "place": "Line under the headline on the home page", "before": "Tools for people who like the making as much as the drinking.", "after": "Slow coffee gear from people who spent eleven years repairing it, and a kettle whose every part can be replaced.", "why": "The old line says who it is for. This one says why to buy it here." },
+      { "page": 3, "place": "Description of the Gooseneck Kettle", "before": "A balanced stovetop kettle with a narrow spout, so the water lands where you aim it. Holds 900 ml, works on every hob including induction.", "after": "The water lands exactly where you aim it, which is most of what makes a good pour-over.\n\nHolds 900 ml, enough for three cups the way our brew guide makes them. Works on every hob, induction too. We repaired kettles for eleven years and built this one so every part unscrews. We keep the parts for ten years.", "why": "It opens with what the buyer gets and ends with what no cheaper kettle can say." },
+      { "page": 3, "place": "Returns line under the button", "before": "Changed your mind? Send it back within 30 days for a refund.", "after": "Brew with it for 30 days. If you do not get on, send it back used and we refund the price.", "why": "These are your own words from the returns page. They are far stronger." },
+      { "page": 11, "place": "Description of the Hand Grinder", "before": "Steel burrs, thirty clicks from espresso to press, and a walnut grip.", "after": "Thirty clicks between espresso and French press, so you can change one thing at a time until the cup is right.\n\nSteel burrs, a walnut grip, and about [number] turns for one cup. Holds [grams] g of beans. Start at click [number] for a dripper.", "why": "It says what the thirty clicks are for, and leaves gaps for the facts people ask about." },
+      { "page": 12, "place": "Description of Paper Filters, 100", "before": "One hundred unbleached cone papers.", "after": "One hundred unbleached cone papers for the Ribbed Dripper [check the size]. That is a cup a day for more than three months.", "why": "It says what they fit and how long a box lasts." }
+    ],
+    "doubts": [
+      { "question": "Why is this kettle worth €79?", "answer": "hard to find", "page": 7, "quote": "Then we made a kettle that does not break there.", "say": "Every part can be replaced. We keep them for ten years." },
+      { "question": "Does it work on my induction hob?", "answer": "answered", "page": 3, "quote": "works on every hob including induction", "say": "" },
+      { "question": "What does delivery cost?", "answer": "hard to find", "page": 5, "quote": "Belgium, the Netherlands and Germany take two days and cost €4.90.", "say": "Delivery €4.90 to Belgium, the Netherlands and Germany, €8.90 to the rest of the EU." },
+      { "question": "Can I send it back once I have used it?", "answer": "hard to find", "page": 6, "quote": "send it back used and we refund the price", "say": "Brew with it for 30 days. If you do not get on, send it back used." },
+      { "question": "I have never done this. Will I get it right?", "answer": "hard to find", "page": 14, "quote": "Change one thing at a time.", "say": "New to pour-over? Our guide takes three minutes." },
+      { "question": "Which filters fit the dripper?", "answer": "not answered", "page": null, "quote": null, "say": "Takes [size] cone papers. Ours come in a pack of 100." },
+      { "question": "How heavy is the kettle when it is full?", "answer": "not answered", "page": null, "quote": null, "say": "Weighs [weight] empty, about 900 g more when full." },
+      { "question": "Do other people like it?", "answer": "answered", "page": 3, "quote": "Rated 4.8 out of 5 from 211 reviews", "say": "" }
+    ],
+    "tests": [
+      { "name": "Ten years of parts next to the price", "page": 3, "because": "It is your strongest claim, but it is not certain that people buying a kettle think about repairs.", "change": "Add one line under the price: Every part can be replaced. We keep them for ten years.", "expect": "More people accept the price and add the kettle.", "measure": "cart", "section": null },
+      { "name": "Offer the set together", "page": 9, "because": "A dripper is no use without papers and works better with the kettle, and the shop sells each one alone.", "change": "On the dripper page, offer dripper and papers together with one button.", "expect": "More orders with two things in them.", "measure": "order", "section": "sw-bundle-builder" },
+      { "name": "Buy bar that stays in reach", "page": 3, "because": "The button sits below two full pictures on a phone. A bar could help, or it could get in the way.", "change": "Keep a small bar with the price and Add to cart at the bottom of the screen until the real button is visible.", "expect": "More people who only look at the pictures add the kettle.", "measure": "cart", "section": "sw-sticky-buy-bar" }
+    ],
+    "strengths": [
+      { "title": "The rating is where it belongs", "page": 3, "detail": "It is right under the name, with the number of reviews. Leave it there.", "quote": "Rated 4.8 out of 5 from 211 reviews" },
+      { "title": "A real person answers", "page": 8, "detail": "It promises a time and a person who knows the product. Few shops do.", "quote": "a person who has used the thing will answer within one working day" },
+      { "title": "A story that proves something", "page": 7, "detail": "Eleven years of repairs is a reason to believe you, not decoration.", "quote": "For eleven years we fixed other people's kettles, grinders and scales, and wrote down what broke." }
+    ]
+  },
+  "asks": [
+    { "q": "What should I fix first?", "a": "Make the pale text darker. It is one colour setting, it takes minutes, and it brings back your prices, descriptions, delivery and returns on every page.\n\nThen copy two sentences you have already written:\n- From the returns page to under the button: \"Brew with it for 30 days. If you do not get on, send it back used and we refund the price.\"\n- From your story to under the price: \"Every part can be unscrewed and replaced, and we keep the parts for ten years.\"" },
+    { "q": "Write me a better headline", "a": "\"Better coffee, one slow pour at a time\" is pleasant, but any coffee shop could say it. Nobody else can say what you did before. Some options:\n- The last kettle you will have to buy.\n- We repaired kettles for eleven years. Then we made one that lasts.\n- Coffee gear you can take apart, fix and keep.\n\nI would try the second one first, because it is a fact and not a promise." },
+    { "q": "Why would someone leave my product page?", "a": "The kettle page answers the usual questions, so I would look at three other things:\n- The answers are there but too pale to read.\n- On a phone the name and price come after two full pictures.\n- €79 looks like a lot next to other kettles, and the page never says why it is worth it. The reason is on your story page." },
+    { "q": "What do shoppers worry about here?", "a": "Four worries already have a good answer in the wrong place: why it costs €79, what delivery costs, whether a used kettle can go back, and whether a beginner will manage.\n\nTwo have no answer at all: which papers fit the dripper, and how heavy the kettle is when it is full. The first one costs you sales of the papers too." },
+    { "q": "How can I sell the grinder?", "a": "It costs €95 and has one sentence, so start by answering what people ask before they spend that:\n- How much coffee does it hold?\n- How long does one cup take, and is it hard work?\n- Which click do I start on for a dripper?\n- How do I clean it?\n\nThen add your repair promise, if it covers the grinder. Your brew guide already says \"Too sour? Grind finer.\" Link from there to the grinder, because that is the moment somebody needs one." }
+  ]
+}

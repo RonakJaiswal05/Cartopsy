@@ -1,0 +1,105 @@
+/** Claude's part of the server: an audit after every inspection, and questions about it. */
+import type { Context, Hono } from 'hono';
+import { demoStore } from '../demo/catalogue.ts';
+import { BrainError, type Brain, type Turn } from '../audit/claude.ts';
+import { budget } from '../audit/budget.ts';
+import { CHAT, describeAudit, describeShop, INSTRUCTIONS, loadPicture, pictures } from '../audit/brief.ts';
+import { savedAudit } from '../audit/saved.ts';
+import type { Audit } from '../audit/types.ts';
+import { verify } from '../audit/verify.ts';
+import type { Inspection } from '../inspect/crawl.ts';
+import type { Reading } from '../inspect/survey.ts';
+import { need, text } from './app.ts';
+import type { Db } from './db.ts';
+import { bucket, queue } from './limits.ts';
+
+/** What the report page is told about the audit. */
+export interface AuditView { status: 'off' | 'waiting' | 'running' | 'done' | 'failed'; error: string | null; result: Audit | null; asks: string[]; /** Free questions, not only the prepared ones. */ open: boolean; cost: number | null }
+interface Row { status: 'waiting' | 'running' | 'done' | 'failed'; error: string | null; result: string | null; cost: number }
+const ASKS = ['What should I fix first?', 'Write me a better headline', 'Why would someone leave my product page?', 'What do shoppers worry about here?'];
+const NO_ROOM = 'Claude has done all it may do today. The measurements are complete. Come back tomorrow for the audit.';
+
+export function addAudits(app: Hono, o: { db: Db; shots: string; ip: (c: Context) => string; inside: (c: Context) => boolean; row: (id: string) => Record<string, any> | undefined; brain?: Brain; dailyLimit: number }) {
+  const { db, brain } = o;
+  const money = budget(db, o.dailyLimit), jobs = queue(2, 20), chats = queue(4, 8);
+  const chatLimit = bucket(20, 6), visitorChats = bucket(12, 0.2);
+  const load = (id: string) => { const r = o.row(id); return r?.status === 'done' && r.reading ? { x: JSON.parse(r.result) as Inspection, reading: JSON.parse(r.reading) as Reading } : null; };
+  const find = (id: string) => db.prepare('SELECT status, error, result, cost FROM audits WHERE inspection_id = ?').get(id) as Row | undefined;
+  const put = (id: string, r: Partial<Row> & { status: Row['status'] }) => db.prepare('INSERT INTO audits (inspection_id, status, error, result, cost, started, finished) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (inspection_id) DO UPDATE SET status = excluded.status, error = excluded.error, result = excluded.result, cost = audits.cost + excluded.cost, finished = excluded.finished')
+    .run(id, r.status, r.error ?? null, r.result ?? null, r.cost ?? 0, Date.now(), r.status === 'done' || r.status === 'failed' ? Date.now() : null);
+  const result = (id: string): Audit | null => { const r = find(id); return r?.status === 'done' && r.result ? (JSON.parse(r.result) as Audit) : null; };
+  const busy = (id: string) => ['waiting', 'running'].includes(find(id)?.status ?? '');
+
+  /** `practice` is the key of an untouched practice shop, which has its audit ready. */
+  const start = (id: string, practice?: string) => {
+    const from = load(id);
+    if (!from) return;
+    const saved = practice ? savedAudit(practice) : null;
+    if (saved) return void put(id, { status: 'done', result: JSON.stringify(verify(saved.answer, from.reading, from.x, { model: 'Claude', at: Date.parse(saved.at), saved: true })) });
+    if (!brain) return;
+    if (jobs.full) return void put(id, { status: 'failed', error: 'Many shops are waiting for Claude. Try again in a few minutes.' });
+    put(id, { status: 'waiting' });
+    void jobs.run(async () => {
+      try {
+        put(id, { status: 'running' });
+        const words = describeShop(from.reading, from.x), shown = pictures(from.reading);
+        const done = await money.pay(brain.most('audit', words.length + INSTRUCTIONS.length, shown), () => brain.audit({ system: INSTRUCTIONS, text: words, pictures: shown.map((p) => ({ ...p, data: loadPicture(o.shots, p) })) }));
+        if (!done) return void put(id, { status: 'failed', error: NO_ROOM });
+        put(id, { status: 'done', cost: done.cost, result: JSON.stringify(verify(done.answer, from.reading, from.x, { model: done.model, at: Date.now(), saved: false })) });
+      } catch (e) {
+        if (!(e instanceof BrainError)) console.error('[audit]', e);
+        put(id, { status: 'failed', cost: e instanceof BrainError ? e.cost ?? 0 : 0, error: e instanceof BrainError ? e.message : 'The audit stopped because of an unexpected error.' });
+      }
+    }).catch((e) => console.error('[audit]', e)); // the inspection was deleted in the meantime
+  };
+
+  const prepared = (id: string) => { const a = result(id), host = o.row(id)?.host as string | undefined; return a?.saved && host ? savedAudit(demoStore(host)?.key ?? '')?.asks ?? [] : []; };
+  const view = (c: Context, id: string): AuditView => {
+    const r = find(id), asks = prepared(id);
+    return { status: r?.status ?? 'off', error: r?.error ?? null, result: result(id), asks: asks.length ? asks.map((a) => a.q) : brain ? ASKS : [], open: !!brain, cost: o.inside(c) && r && r.cost > 0 ? r.cost : null };
+  };
+
+  app.post('/api/inspections/:id/audit', (c) => {
+    const id = c.req.param('id');
+    need(load(id), 'Inspect this shop again first. It was read before Claude could audit it.', 409);
+    need(brain, 'There is no Claude key on this server. Set ANTHROPIC_API_KEY to audit any shop.', 503);
+    need(!busy(id), 'Claude is already on it.', 409);
+    start(id);
+    return c.json({ ok: true });
+  });
+
+  app.post('/api/inspections/:id/ask', async (c) => {
+    const id = c.req.param('id'), body = (await c.req.json()) as { turns?: unknown };
+    const turns = (Array.isArray(body?.turns) ? body.turns : []).slice(-11).map((t): Turn => ({ role: t?.role === 'assistant' ? 'assistant' : 'user', text: text(t?.text, t?.role === 'assistant' ? 4000 : 800) })).filter((t) => t.text);
+    while (turns[0]?.role === 'assistant') turns.shift();
+    const last = turns.at(-1);
+    need(last?.role === 'user', 'Ask a question first.');
+    const from = load(id), audit = result(id);
+    need(from && audit, 'There is no audit to ask about yet.', 404);
+    const ready = prepared(id).find((a) => a.q === last.text);
+    if (ready) return c.text(ready.a);
+    need(brain, 'Your own questions need a Claude key on this server. The questions above are answered already.', 503);
+    need(chatLimit(o.ip(c)) && (o.inside(c) || visitorChats(o.ip(c))), 'That is a lot of questions. Wait a while.', 429);
+    need(!chats.full, 'Claude is busy. Try again in a minute.', 429);
+    const context = `${describeShop(from.reading, from.x)}\n\n${describeAudit(audit)}`;
+    const most = brain.most('chat', context.length + CHAT.length + turns.reduce((n, t) => n + t.text.length, 0), []);
+    const stop = new AbortController(), encode = new TextEncoder();
+    // The answer starts when the first words are there. Until then a problem can still be told as one.
+    return new Promise<Response>((answer) => {
+      let out: ReadableStreamDefaultController<Uint8Array> | null = null, gone = false;
+      const open = () => { if (!out) answer(new Response(new ReadableStream<Uint8Array>({ start: (s) => void (out = s), cancel: () => { gone = true; stop.abort(); } }), { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no' } })); return out!; };
+      const onText = (s: string) => { if (!gone) open().enqueue(encode.encode(s)); };
+      const finish = () => { if (!gone) open().close(); };
+      chats.run(() => money.pay(most, () => brain.chat({ system: CHAT, context, turns, signal: stop.signal, onText }))).then(
+        (r) => (r ? finish() : answer(c.json({ error: 'Claude has answered all it may today. Come back tomorrow.' }, 429))),
+        (e) => {
+          if (!(e instanceof BrainError)) console.error('[ask]', e);
+          const message = e instanceof BrainError ? e.message : 'The answer stopped because of an unexpected error.';
+          if (!out) return answer(c.json({ error: message }, 503));
+          onText('\n\nThe answer broke off here. Ask again.'); finish();
+        });
+    });
+  });
+
+  return { start, view, busy, result, short: (id: string) => { const a = result(id); return { score: a?.score ?? null, issues: a?.issues.length ?? null }; }, get spent() { return money.spent; } };
+}

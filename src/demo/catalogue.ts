@@ -8,6 +8,8 @@ export interface StoreTokens { background: string; text: string; button: string;
 export interface DemoStore {
   key: string; host: string; tagline: string; shop: Shop; theme: { name: string; version: string; id: number };
   tokens: StoreTokens; hero: string; heroTitle: string; heroText: string; aspect: '4 / 5' | '1 / 1'; products: RawProduct[]; brief: string;
+  /** Pages away from the buying path. Each shop hides its best argument on one of them, which is what reading the whole shop is for. */
+  pages: Record<string, { title: string; content: string }>;
 }
 
 const IMAGE_SIZE: Record<string, [number, number]> = { flax: [1400, 1750], kettle: [1400, 1400], sock: [1400, 1750] };
@@ -40,6 +42,13 @@ export const demoStores: DemoStore[] = [
     theme: { name: 'Hearthside', version: '4.2.0', id: 151884201 },
     tokens: { background: '#f7f4ee', text: '#2c2a26', button: '#35506b', buttonText: '#ffffff', accent: '#a34a2e', headingFont: 'Gilda Display', bodyFont: 'Figtree', radius: 0 },
     hero: 'flax-hero', heroTitle: 'Linen that gets better every wash', heroText: 'Woven in small runs, washed twice before it reaches you.', aspect: '4 / 5',
+    pages: {
+      '/pages/about': { title: 'Our story', content: '<p>Salt & Flax is two sisters and a workshop in an old net loft by the harbour. We weave in small runs on four looms and wash everything twice, so it reaches you soft instead of stiff.</p><p>The flax grows in Normandy and is spun forty miles from the field. We know the farmer by name.</p><p>Linen should last. If a seam goes in the first five years, send it back and we will mend it for nothing.</p>' },
+      '/pages/contact': { title: 'Contact', content: '<p>Write to hello@saltandflax.test and one of us will answer within one working day.</p>' },
+      '/policies/shipping-policy': { title: 'Delivery', content: '<p>Delivery in the UK is £4.50, and free on orders over £75. Orders leave the workshop within two working days and arrive two to three days later.</p><p>We send to the EU for £12. Duties are paid by us, so nothing is asked of you at the door.</p>' },
+      '/policies/refund-policy': { title: 'Returns and refunds', content: '<p>Live with it for 60 days. If it is not right, send it back washed or unwashed for a full refund. The return label is in the box and we pay for it.</p>' },
+      '/policies/privacy-policy': { title: 'Privacy', content: '<p>We keep what we need to send your order and nothing else.</p>' },
+    },
     products: build('saltandflax.test', 'Salt & Flax', [
       { title: 'Brick Linen Throw', type: 'Throws', price: 86, images: ['flax-throw', 'flax-throw-2'], body: '<p>A heavy, loose-woven throw with a hand-knotted fringe. It arrives soft and keeps softening for years.</p><ul><li>100% European flax linen</li><li>130 x 190 cm</li><li>Wash at 40, dry on the line</li></ul>', options: [{ name: 'Colour', values: ['Brick', 'Oat', 'Sea'] }], rating: [4.7, 128] },
       { title: 'Sage Linen Cushion', type: 'Cushions', price: 38, images: ['flax-cushion'], body: '<p>A plump square cushion with a feather pad and a hidden zip.</p>', options: [{ name: 'Size', values: ['45 cm', '55 cm'] }], rating: [4.6, 54] },
@@ -57,6 +66,14 @@ export const demoStores: DemoStore[] = [
     theme: { name: 'Copperline', version: '2.8.1', id: 148220917 },
     tokens: { background: '#fffaf2', text: '#33211a', button: '#b5451f', buttonText: '#ffffff', accent: '#3d5a56', headingFont: 'Rethink Sans', bodyFont: 'Rethink Sans', radius: 10 },
     hero: 'kettle-hero', heroTitle: 'Better coffee, one slow pour at a time', heroText: 'Tools for people who like the making as much as the drinking.', aspect: '1 / 1',
+    pages: {
+      '/pages/about': { title: 'Our story', content: '<p>Kettlewick started in a repair shop. For eleven years we fixed other people\'s kettles, grinders and scales, and wrote down what broke.</p><p>Then we made a kettle that does not break there. Every part can be unscrewed and replaced, and we keep the parts for ten years.</p>' },
+      '/pages/brew-guide': { title: 'Brew guide', content: '<p>Start with 15 g of coffee and 250 g of water just off the boil. Pour 40 g, wait half a minute, then pour the rest slowly in circles. It should take about three minutes.</p><p>Too sour? Grind finer. Too bitter? Grind coarser. Change one thing at a time.</p>' },
+      '/pages/contact': { title: 'Contact', content: '<p>Write to workshop@kettlewick.test and a person who has used the thing will answer within one working day.</p>' },
+      '/policies/shipping-policy': { title: 'Delivery', content: '<p>We send from Ghent. Belgium, the Netherlands and Germany take two days and cost €4.90. The rest of the EU takes three to five days and costs €8.90.</p>' },
+      '/policies/refund-policy': { title: 'Returns and refunds', content: '<p>Brew with it for 30 days. If you do not get on, send it back used and we refund the price.</p>' },
+      '/policies/privacy-policy': { title: 'Privacy', content: '<p>We keep what we need to send your order and nothing else.</p>' },
+    },
     products: build('kettlewick.test', 'Kettlewick', [
       { title: 'Gooseneck Kettle', type: 'Kettles', price: 79, images: ['kettle-kettle', 'kettle-kettle-2'], alt: ['', null], body: '<p>A balanced stovetop kettle with a narrow spout, so the water lands where you aim it. Holds 900 ml, works on every hob including induction.</p>', options: [{ name: 'Finish', values: ['Brushed steel', 'Matt black'] }], rating: [4.8, 211] },
       { title: 'Ribbed Dripper', type: 'Drippers', price: 28, images: ['kettle-dripper'], alt: [''], body: '<p>A one-cup porcelain dripper with deep ribs that keep the paper off the wall.</p>', rating: [4.5, 89] },
@@ -74,6 +91,13 @@ export const demoStores: DemoStore[] = [
     theme: { name: 'Bandstand', version: '1.6.3', id: 150071346 },
     tokens: { background: '#ffffff', text: '#2b2440', button: '#d23c27', buttonText: '#ffffff', accent: '#1f6f78', headingFont: 'Bagel Fat One', bodyFont: 'DM Sans', radius: 24 },
     hero: 'sock-hero', heroTitle: 'Life is short. Wear the loud ones.', heroText: 'Combed cotton, flat toe seams, and far too many colours.', aspect: '4 / 5',
+    pages: {
+      '/pages/about': { title: 'Our story', content: '<p>Motley & Stripe began with one drawer, forty odd socks and a refusal to buy any more black ones.</p><p>We knit in Porto on machines from the seventies, because they make a denser sock. Most of our pairs outlive the shoes.</p><p>Get a hole in the first year and we send you a new pair. You do not have to post the old one back.</p><p>Buying three? The Gift Box takes any three pairs for $38, ribbon included.</p>' },
+      '/pages/contact': { title: 'Contact', content: '<p>Write to feet@motleyandstripe.test and a person will answer within one working day.</p>' },
+      '/policies/shipping-policy': { title: 'Delivery', content: '<p>Orders leave within two working days and arrive three to five days later. Delivery is $4, or free from three pairs.</p>' },
+      '/policies/refund-policy': { title: 'Returns and refunds', content: '<p>Send anything back unworn within 30 days for a full refund.</p>' },
+      '/policies/privacy-policy': { title: 'Privacy', content: '<p>We keep what we need to send your order and nothing else.</p>' },
+    },
     products: build('motleyandstripe.test', 'Motley & Stripe', [
       { title: 'Liquorice Stripe', type: 'Crew socks', price: 14, images: ['sock-liquorice'], body: '<p>Five colours, no two stripes the same width. Combed cotton with a flat toe seam.</p>', options: [sock], soldOut: ['L (43-47)'] },
       { title: 'Dotty Teal', type: 'Crew socks', price: 14, images: ['sock-dotty'], body: '<p>Cream and red dots on deep teal.</p>', options: [sock] },

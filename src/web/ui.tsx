@@ -25,17 +25,20 @@ export function Scroll({ children }: { children: ReactNode }) {
 }
 
 /** `band` is the opening of a page, on the mat, across the whole window. `bare` leaves the frame to the page itself. */
+export interface Session { needed: boolean; inside: boolean; public: boolean; claude: boolean }
+export const useSession = () => useApi<Session>('/api/session').data;
+
 export function Shell({ children, band, bandClass = '', wide, bare }: { children?: ReactNode; band?: ReactNode; bandClass?: string; wide?: boolean; bare?: boolean }) {
   const [path] = useLocation();
-  const { data: session } = useApi<{ needed: boolean }>('/api/session');
+  const session = useSession(), visitor = !!session && !session.inside;
   const item = (href: string, text: string, match: RegExp) => <Link href={href} aria-current={match.test(path) ? 'page' : undefined}>{text}</Link>;
   return (
     <>
       <a className="skip" href="#main">Skip to content</a>
       <header className="bar">
         <Link href="/" className="mark"><svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#ffc917" /><path d="M4 32V18M10 32V23M16 32V14M22 32V23M28 32V18" stroke="#10201b" strokeWidth="2.4" /></svg>Storewright</Link>
-        <nav aria-label="Main">{item('/', 'Inspect', /^\/($|i\/|compare)/)}{item('/studio', 'Section studio', /^\/studio/)}{item('/tests', 'A/B tests', /^\/tests/)}{item('/checks', 'Checks', /^\/checks/)}</nav>
-        {session?.needed && <button className="bar__out" onClick={() => void post('/api/logout').then(() => location.assign('/login'))}>Log out</button>}
+        <nav aria-label="Main">{item('/', 'Audit', /^\/($|i\/|compare)/)}{item('/versus', 'Compare', /^\/versus/)}{!visitor && item('/studio', 'Studio', /^\/studio/)}{!visitor && item('/tests', 'A/B tests', /^\/tests/)}{item('/checks', 'Checks', /^\/checks/)}</nav>
+        {visitor && <a className="bar__out" href="/login">Log in</a>}{session?.needed && session.inside && <button className="bar__out" onClick={() => void post('/api/logout').then(() => location.assign(session.public ? '/' : '/login'))}>Log out</button>}
       </header>
       <main id="main" tabIndex={-1}>
         {band && <div className={`band mat ${wide ? 'band--wide' : ''} ${bandClass}`}><div>{band}</div></div>}

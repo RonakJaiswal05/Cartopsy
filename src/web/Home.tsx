@@ -1,10 +1,10 @@
-import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useLocation } from 'wouter';
 import type { Shot } from '../inspect/crawl.ts';
 import { post, useApi } from './api.ts';
-import { DownTicks, fmtMs, fmtTime, Problem, Shell, useTitle, Scroll } from './ui.tsx';
+import { fmtTime, Problem, Shell, useSession, useTitle, Scroll } from './ui.tsx';
 
-export interface StoreRow { host: string; name: string; demo: boolean; shot: Shot | null; runs: { id: string; started: number; findings: number; top: number; lcpMs: number | null }[] }
+export interface StoreRow { host: string; name: string; demo: boolean; shot: Shot | null; runs: { id: string; started: number; findings: number; top: number; lcpMs: number | null; score: number | null; issues: number | null }[] }
 export interface DemoRow { key: string; host: string; name: string; brief: string; tagline: string; visit: string | null; hero: string; repairs: string[]; installed: { section: string; slot: string }[] }
 
 export function useInspect() {
@@ -17,48 +17,31 @@ export function useInspect() {
   } };
 }
 
-/** A practice shop's product page, scrolled the way a shopper has to scroll it, with the tape running alongside. */
-const SHOT = { h: 1736, fold: 844, buy: [1358, 1406] };
-function Probe() {
-  const strip = useRef<HTMLDivElement>(null), tape = useRef<SVGSVGElement | null>(null), box = useRef<HTMLElement>(null);
-  const [px, setPx] = useState(0), [done, setDone] = useState(false), [run, setRun] = useState(0);
-  // A layout effect, so that leaving the page stops the animation before its elements are gone.
-  useLayoutEffect(() => {
-    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const el = box.current!, width = strip.current!.offsetWidth, scale = width / 390;
-    // The readout hangs where the button comes to rest: that is the point the tape has reached.
-    const rest = Math.min(el.clientHeight - 150, 480), end = SHOT.buy[1] * scale - rest;
-    el.style.setProperty('--rest', `${rest}px`);
-    const at = (t: number) => {
-      const move = `translateY(${-end * t}px)`;
-      strip.current!.style.transform = move; if (tape.current) tape.current.style.transform = move;
-      setPx(Math.round((rest + end * t) / scale)); setDone(t === 1);
-    };
-    if (still) return at(1);
-    let frame = 0, from = 0;
-    at(0);
-    const go = (now: number) => { from ||= now; const t = Math.min(1, Math.max(0, (now - from - 500) / 3200)); at(t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2); if (t < 1) frame = requestAnimationFrame(go); };
-    frame = requestAnimationFrame(go);
-    return () => cancelAnimationFrame(frame);
-  }, [run]);
+/** Three real issues from the sock shop's audit, where they are on its page. Runs through them once, then waits for you. */
+const PAGE = { w: 390, h: 1736 };
+const STOPS = [
+  { y: 127, h: 425, x: 15, w: 360, title: 'You never see the socks on a foot', fix: 'Add a picture of them worn, with ordinary shoes.' },
+  { y: 1186, h: 96, x: 28, w: 236, title: 'Prices are in dollars, sizes are European', fix: 'Write both sizes on the buttons, and add a small chart.' },
+  { y: 1358, h: 48, x: 30, w: 330, title: 'Nobody can tell what delivery costs', fix: 'Put one line under the button: the price and the days.' },
+];
+function Look() {
+  const [at, setAt] = useState(0), [touched, setTouched] = useState(false);
+  useEffect(() => {
+    if (touched || at === STOPS.length - 1) return;
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const t = setTimeout(() => setAt(at + 1), 2100);
+    return () => clearTimeout(t);
+  }, [at, touched]);
+  const s = STOPS[at], p = (v: number, of: number) => `${(v / of) * 100}%`;
   return (
-    <figure className={`probe ${done ? 'done' : ''}`} ref={box}>
-      <figcaption className="sr">In a practice shop, the buy button on a phone is {SHOT.buy[1]} pixels down the page. That is 1.7 screens of scrolling.</figcaption>
-      <div className="probe__phone"><div className="probe__strip" ref={strip}>
-        <img src="/sample.jpg" width={390} height={SHOT.h} alt="A sock shop's product page on a phone. Three paragraphs of text come before the sizes and the buy button." />
-        <div className="probe__fold" style={{ top: `${(SHOT.fold / SHOT.h) * 100}%` }}><span>First screen ends here</span></div>
-        <div className="probe__found" style={{ top: `${(SHOT.buy[0] / SHOT.h) * 100}%`, height: `${((SHOT.buy[1] - SHOT.buy[0]) / SHOT.h) * 100}%` }} />
+    <figure className="look">
+      <div className="look__phone"><div className="look__strip" style={{ transform: `translateY(${p(-Math.max(0, Math.min(PAGE.h - 870, s.y + s.h / 2 - 330)), PAGE.h)})` }}>
+        <img src="/sample.jpg" width={PAGE.w} height={PAGE.h} alt="The product page of an example sock shop on a phone, with one problem marked at a time." />
+        <span key={at} className="look__mark" style={{ left: p(s.x, PAGE.w), width: p(s.w, PAGE.w), top: p(s.y, PAGE.h), height: p(s.h, PAGE.h) }} />
       </div></div>
-      <Rule tape={tape} strip={strip} />
-      <div className="probe__read" aria-hidden="true"><b>{px.toLocaleString('en-GB')} px</b><span>{done ? '1.7 screens to buy it' : `${(px / SHOT.fold).toFixed(1)} screens`}</span></div>
-      <button type="button" className="replay" onClick={() => setRun(run + 1)} disabled={!done}>Measure again</button>
+      <figcaption><ol role="list">{STOPS.map((x, i) => <li key={i}><button type="button" aria-pressed={i === at} onClick={() => { setTouched(true); setAt(i); }}><span className="balloon" aria-hidden="true">{i + 1}</span><span><b>{x.title}</b><span className="look__fix">{x.fix}</span></span></button></li>)}</ol></figcaption>
     </figure>
   );
-}
-function Rule({ tape, strip }: { tape: React.RefObject<SVGSVGElement | null>; strip: React.RefObject<HTMLDivElement | null> }) {
-  const [w, setW] = useState(300);
-  useEffect(() => setW(strip.current!.offsetWidth), [strip]);
-  return <div className="probe__tape" ref={(el) => { tape.current = el?.querySelector('svg') ?? null; }}><DownTicks length={SHOT.h} width={52} height={SHOT.h * (w / 390)} /></div>;
 }
 
 export default function Home() {
@@ -66,6 +49,7 @@ export default function Home() {
   const stores = useApi<{ stores: StoreRow[] }>('/api/stores');
   const demo = useApi<{ stores: DemoRow[] }>('/api/demo');
   const { start, busy, error } = useInspect();
+  const session = useSession();
   const [url, setUrl] = useState('');
   const submit = (e: FormEvent) => { e.preventDefault(); void start(url); };
   const waiting = demo.data?.stores.some((d) => !stores.data?.stores.some((s) => s.host === d.host));
@@ -77,38 +61,38 @@ export default function Home() {
     <Shell bare>
       <section className="hero mat"><div>
         <div className="hero__text">
-          <h1>Measure a shop before you change it.</h1>
-          <p className="lead">Paste a Shopify store. Storewright opens it like a shopper on a phone, marks what gets in the way of buying, and gives you the theme section that fixes it.</p>
+          <h1>Find out why people don't buy.</h1>
+          <p className="lead">Paste a link to an online shop. Claude reads the whole site like a shopper would, shows you what stops people, and writes the fix.</p>
           <form onSubmit={submit} className="ask" noValidate>
-            <label htmlFor="url">Store address</label>
+            <label htmlFor="url">Link to the shop</label>
             <div className="ask__box">
               <input id="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="yourshop.com" autoComplete="url" autoCapitalize="none" spellCheck={false} aria-describedby={error ? 'url-error' : 'url-note'} aria-invalid={!!error} />
-              <button className="btn" disabled={busy}>{busy ? 'Starting…' : 'Inspect'}</button>
+              <button className="btn" disabled={busy}>{busy ? 'Starting…' : 'Audit it'}</button>
             </div>
-            {error ? <p id="url-error" className="field-error" role="alert">{error}</p> : <p id="url-note" className="note">Reads four public pages, slowly, and respects robots.txt. Nothing is submitted, bought or changed.</p>}
+            {error ? <p id="url-error" className="field-error" role="alert">{error}</p> : <p id="url-note" className="note">{session && !session.claude ? 'Claude is not connected on this server, so a new shop gets the measurements only. The examples below have the full audit.' : 'Made for Shopify, works with most shops. It reads public pages only. Nothing is bought or changed.'}</p>}
           </form>
         </div>
-        <Probe />
+        <Look />
       </div></section>
       <div className="page">
 
       <section aria-labelledby="demo-h">
-        <h2 id="demo-h">Three practice shops</h2>
-        <p className="under">Invented shops that run on this computer, each with different faults planted in it. Inspect one, build a fix, install it, and inspect again.</p>
+        <h2 id="demo-h">Read a finished audit</h2>
+        <p className="under">Three invented shops, each with something different wrong with it.</p>
         {demo.error && <Problem retry={demo.reload}>{demo.error}</Problem>}
         <ul className="shops" role="list">
           {demo.data?.stores.map((d) => {
-            const s = stores.data?.stores.find((x) => x.host === d.host), last = s?.runs[0];
+            const s = stores.data?.stores.find((x) => x.host === d.host), last = s?.runs.find((y) => y.score != null) ?? s?.runs[0];
             return (
               <li key={d.key}>
                 <div className="shops__pic">{s?.shot ? <img src={`/shots/${s.shot.file}`} alt={`The home page of ${d.name}`} /> : <img src={d.hero} alt="" />}</div>
                 <div className="shops__text">
                   <h3>{d.name}</h3>
-                  <p>{d.brief}</p>
-                  {last ? <dl className="shops__stats"><div><dt>findings</dt><dd>{last.findings}</dd></div>{last.lcpMs != null && <div><dt>to the main picture</dt><dd>{fmtMs(last.lcpMs)}</dd></div>}</dl> : <p className="shops__wait">{stores.data ? 'First inspection is running…' : ''}</p>}
+                  <p>{d.tagline}</p>
+                  {last ? <dl className="shops__stats">{last.score != null && <div><dt>out of 100</dt><dd>{last.score}</dd></div>}<div><dt>things to fix</dt><dd>{last.issues ?? last.findings}</dd></div></dl> : <p className="shops__wait">{stores.data ? 'Being read right now…' : ''}</p>}
                   <div className="row">
-                    {last && <Link className="btn" href={`/i/${last.id}`}>Read the inspection</Link>}
-                    <button className="btn quiet" disabled={busy} onClick={() => void start(`http://${d.host}`)}>{last ? 'Inspect again' : 'Inspect'}</button>
+                    {last && <Link className="btn" href={`/i/${last.id}`}>Read the audit</Link>}
+                    {session?.inside && <button className="btn quiet" disabled={busy} onClick={() => void start(`http://${d.host}`)}>{last ? 'Audit again' : 'Audit it'}</button>}
                     {d.visit && <a className="btn quiet" href={d.visit} target="_blank" rel="noreferrer">Visit the shop</a>}
                   </div>
                 </div>
@@ -118,29 +102,34 @@ export default function Home() {
         </ul>
       </section>
 
-      <section aria-labelledby="loop-h">
-        <h2 id="loop-h">Find it, fix it, prove it</h2>
+      <section aria-labelledby="get-h">
+        <h2 id="get-h">What you get</h2>
         <div className="loop">
           <article>
-            <div className="loop__pic mat" aria-hidden="true"><ol className="mini paperlet"><li><span className="balloon">1</span>No word on delivery near the price</li><li><span className="balloon">2</span>Sizes are offered with no help choosing</li><li><span className="balloon">3</span>The buy button is a long way down</li></ol></div>
-            <h3>38 checks, in order of use</h3><p>Every finding shows its evidence on the screenshot, says how it was scored, and tells you what to do.</p><Link href="/checks">See what is checked</Link>
+            <div className="loop__pic mat"><div className="paperlet swaplet"><small>Now</small><p>If a pair ever lets you down, we want to hear about it.</p><small>Instead</small><p><b>Get a hole in the first year and we send you a new pair. Keep the old one.</b></p></div></div>
+            <h3>Words you can paste in</h3><p>New headlines, product texts and buttons, written from what is true about the shop. It never makes up a promise.</p>
           </article>
           <article>
-            <div className="loop__pic mat" aria-hidden="true"><div className="paperlet deliver"><i>Add to cart</i><b>Order today</b><span>and it arrives Tuesday to Thursday</span></div></div>
-            <h3>Ten sections that fix them</h3><p>Real Liquid, rendered as you change it, in the shop's own colours. Download it and add it to the theme.</p><Link href="/studio">Open the section studio</Link>
+            <div className="loop__pic mat"><ul className="paperlet mini"><li><span className="pill pill--high">Not answered</span>I wear a US 9. Which size is that?</li><li><span className="pill pill--mid">Hard to find</span>Will they wear out like cheap ones?</li><li><span className="pill pill--good">Answered</span>Do the colours fade?</li></ul></div>
+            <h3>The questions shoppers have</h3><p>What people ask themselves before they pay, whether the shop answers it, and the line to add if it does not.</p>
           </article>
           <article>
-            <div className="loop__pic mat" aria-hidden="true"><svg viewBox="0 0 300 180"><path d="M0 8C50 20 90 52 150 62s90 8 150 12v62c-60-3-90-4-150-12S50 178 0 178z" fill="#ffc917" opacity=".34" /><path d="M0 96l30-10 30 14 30-6 30-3 30 4 30-2 30 8 30-3 30 4 30 3" fill="none" stroke="#ffc917" strokeWidth="4" strokeLinejoin="round" /><path d="M0 150h300" stroke="#fff" strokeWidth="2" strokeDasharray="6 6" /></svg></div>
-            <h3>A test you can look at every day</h3><p>Show half the visitors the change. The result stays honest however often you check it.</p><Link href="/tests">Plan an A/B test</Link>
+            <div className="loop__pic mat"><dl className="paperlet proof"><div><dt>Looked for</dt><dd><span className="term">deliver</span><span className="term">shipping</span><span className="term">postage</span></dd></div><div><dt>Result</dt><dd>Not found on any of the 10 pages we read</dd></div></dl></div>
+            <h3>Proof for every claim</h3><p>AI can get things wrong. So a program looks up every quote and searches for everything Claude says is missing. What does not hold is left out.</p>
           </article>
         </div>
       </section>
 
+      <section className="also mat" aria-labelledby="vs-h">
+        <div><h2 id="vs-h">Put it next to a competitor</h2><p>Paste two shops and see where each one is ahead, and what is worth copying.</p></div>
+        <Link className="btn" href="/versus">Compare two shops</Link>
+      </section>
+
       {others.length > 0 && (
         <section aria-labelledby="past-h">
-          <h2 id="past-h">Shops you have inspected</h2>
-          <Scroll><table className="list"><thead><tr><th>Shop</th><th className="n">Inspections</th><th className="n">Findings</th><th className="n">Main picture, product page</th><th>Last looked at</th></tr></thead>
-            <tbody>{others.map((s) => <tr key={s.host}><td><Link href={`/i/${s.runs[0].id}`}>{s.name}</Link><small>{s.host}</small></td><td className="n">{s.runs.length}</td><td className="n">{s.runs[0].findings}</td><td className="n">{s.runs[0].lcpMs ? fmtMs(s.runs[0].lcpMs) : 'Not measured'}</td><td>{fmtTime(s.runs[0].started)}</td></tr>)}</tbody></table></Scroll>
+          <h2 id="past-h">Shops you have audited</h2>
+          <Scroll><table className="list"><thead><tr><th>Shop</th><th className="n">Audits</th><th className="n">Score</th><th className="n">Things to fix</th><th>Last looked at</th></tr></thead>
+            <tbody>{others.map((s) => <tr key={s.host}><td><Link href={`/i/${s.runs[0].id}`}>{s.name}</Link><small>{s.host}</small></td><td className="n">{s.runs.length}</td><td className="n">{s.runs[0].score ?? 'Measured only'}</td><td className="n">{s.runs[0].issues ?? s.runs[0].findings}</td><td>{fmtTime(s.runs[0].started)}</td></tr>)}</tbody></table></Scroll>
         </section>
       )}
       </div>

@@ -49,15 +49,6 @@ export function imageFile(name: string, width?: number): Buffer | null {
 const appScript = (kb: number, busyMs: number, handle: string) =>
   `/* ${handle} (invented app) */\n(function(){var t=performance.now();while(performance.now()-t<${busyMs}){Math.sqrt(t)}})();\nwindow.__${handle.replace(/-/g, '_')}="${'x7Kq'.repeat((kb * 1024) / 4)}";`;
 
-const page = (title: string, content: string) => ({ title, content });
-const PAGES: Record<string, { title: string; content: string }> = {
-  '/pages/about': page('Our story', '<p>We started at a kitchen table and still do most of our thinking there.</p>'),
-  '/pages/contact': page('Contact', '<p>Write to hello@example.test and a person will answer within one working day.</p>'),
-  '/policies/shipping-policy': page('Delivery', '<p>Orders leave within two working days and arrive three to five days later.</p>'),
-  '/policies/refund-policy': page('Returns and refunds', '<p>Send anything back unused within 30 days for a full refund.</p>'),
-  '/policies/privacy-policy': page('Privacy', '<p>We keep what we need to send your order and nothing else.</p>'),
-};
-
 export interface RunningDemo { store: DemoStore; port: number; server: Server }
 
 export async function startDemoStores(getState: (key: string) => DemoState, basePort: number): Promise<RunningDemo[]> {
@@ -77,7 +68,7 @@ export function createDemoServer(store: DemoStore, getState: () => DemoState): S
   // image_tag reads alt text from the runtime's own products, so each state needs its own runtime.
   const plain: Runtime = createRuntime({ shop: store.shop, products, templates });
   const repaired: Runtime = createRuntime({ shop: store.shop, products: described, templates });
-  const { tokens } = store;
+  const { tokens, pages: PAGES } = store;
   const css = `${fontFaces([tokens.headingFont, tokens.bodyFont])}\n:root{--bg:${tokens.background};--text:${tokens.text};--button:${tokens.button};--button-text:${tokens.buttonText};--accent:${tokens.accent};--heading:'${tokens.headingFont}';--body:'${tokens.bodyFont}';--radius:${tokens.radius}px;--aspect:${store.aspect};--hw:${tokens.headingFont === 'Rethink Sans' ? 700 : 400}}\n${readFileSync(resolve('theme/demo/base.css'), 'utf8')}`;
   const hero = `/cdn/shop/files/${store.hero}.jpg?v=17`;
   const heroHeight = store.hero === 'kettle-hero' ? 700 : 788;
@@ -107,7 +98,7 @@ export function createDemoServer(store: DemoStore, getState: () => DemoState): S
         return found ? send(200, 'text/javascript', appScript(found.kb, found.busyMs, found.handle)) : send(404, 'text/plain', '');
       }
       if (path === '/robots.txt') return send(200, 'text/plain', `User-agent: *\nDisallow: /checkout\nDisallow: /account\nDisallow: /cart/\nSitemap: ${store.shop.url}/sitemap.xml\n`);
-      if (path === '/sitemap.xml') return send(200, 'application/xml', `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${['/', '/collections/all', ...products.map((p) => p.url)].map((p) => `<url><loc>${store.shop.url}${p}</loc></url>`).join('')}</urlset>`);
+      if (path === '/sitemap.xml') return send(200, 'application/xml', `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${['/', '/collections/all', ...products.map((p) => p.url), ...Object.keys(PAGES).filter((p) => p.startsWith('/pages/'))].map((p) => `<url><loc>${store.shop.url}${p}</loc></url>`).join('')}</urlset>`);
       if (path === '/products.json') return json({ products: store.products.slice(0, Number(url.searchParams.get('limit')) || 30).map(({ rating: _, ...p }) => p) });
       if (path === '/cart.js') return json(cartJson(lines));
 
@@ -133,7 +124,7 @@ export function createDemoServer(store: DemoStore, getState: () => DemoState): S
       const faults = activeFaults(store.key, state.repairs);
       const shown = faults.no_alt ? products : described, runtime = faults.no_alt ? plain : repaired;
       const product = path.startsWith('/products/') ? shown.find((p) => path === p.url) : null;
-      const kind = path === '/' ? 'index' : product ? 'product' : path === '/collections/all' ? 'collection' : path === '/cart' ? 'cart' : PAGES[path] && !(faults.no_policies && !path.endsWith('about')) ? 'page' : null;
+      const kind = path === '/' ? 'index' : product ? 'product' : path === '/collections/all' ? 'collection' : path === '/cart' ? 'cart' : PAGES[path] && !(faults.no_policies && !path.startsWith('/pages/our-') && path !== '/pages/about') ? 'page' : null;
       if (!kind) return send(404, 'text/html; charset=utf-8', '<!doctype html><title>Not found</title><h1>Not found</h1>');
 
       const collection = makeCollection('Shop all', 'all', shown);

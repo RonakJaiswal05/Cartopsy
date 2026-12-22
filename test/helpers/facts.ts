@@ -20,7 +20,7 @@ export const resource = (o: Partial<Resource>): Resource => ({ url: 'https://sho
 export const view = (o: Partial<View> = {}): View => ({
   device: 'phone', shot: 'x.jpg', width: 390, height: 2400, screen: 844, dpr: 2, lcpMs: 1200, lcp: { ...spot(), url: '', lazy: false }, cls: 0.01, shifted: [], fcpMs: 600, loadMs: 1500, longTaskMs: 60,
   resources: [resource({})], transferBytes: 400_000, images: [], lowContrast: [], smallTargets: [], smallText: [], overflow: 0, overflowBy: null,
-  buy: spot(500), price: spot(200), h1: spot(150), footer: spot(2200), addForm: spot(400), cartMain: spot(100), blocked: 0, timedOut: false, ...o,
+  buy: spot(500), price: spot(200), h1: spot(150), footer: spot(2200), addForm: spot(400), cartMain: spot(100), blocked: 0, timedOut: false, texts: [], views: [], ...o,
 });
 export function facts(change: { html?: Partial<Record<PageKind, (h: string) => string>>; view?: Partial<Record<PageKind, Partial<View>>>; page?: Partial<Record<PageKind, Partial<PageFacts>>>; facts?: Partial<Facts> } = {}): Facts {
   const kinds: PageKind[] = ['home', 'collection', 'product', 'cart'];

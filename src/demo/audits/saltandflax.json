@@ -1,0 +1,126 @@
+{
+  "at": "2026-12-22",
+  "answer": {
+    "shop": {
+      "sells": "Washed linen for the home: throws, cushions, table linen, towels and aprons.",
+      "buyer": "People who want natural things for the house and will pay more for ones that last.",
+      "promise": "Free mending for five years, 60 days to send it back, and the shop pays for the return."
+    },
+    "verdict": "This shop has some of the best terms a small shop can offer, and hides them. The £86 throw is delivered free, can come back for 60 days at your cost and is mended free for five years, and its page says none of it. Put those three lines under the button first. Then make the pages lighter, because pictures take four seconds and more to appear on a phone.",
+    "lenses": [
+      { "lens": "clarity", "score": 8, "reason": "Linen, for the house, washed soft. The first screen says it all." },
+      { "lens": "offer", "score": 4, "reason": "The terms are excellent and appear only in the small print." },
+      { "lens": "product", "score": 4, "reason": "Short texts, two of three colours not shown, and nothing about size in a real room." },
+      { "lens": "trust", "score": 4, "reason": "No reviews, and nothing about delivery or returns where people decide." },
+      { "lens": "words", "score": 6, "reason": "Quiet and well written, but they leave out the proof." },
+      { "lens": "path", "score": 4, "reason": "Slow pictures, a page that jumps while it loads, and a button well below the first screen." }
+    ],
+    "issues": [
+      {
+        "title": "The throw ships free and its page does not say so", "lens": "offer", "page": 5,
+        "what": "Delivery is free on orders over £75. The throw costs £86, so it always ships free. The product page does not mention delivery at all.",
+        "why": "People expect to pay extra for something this heavy. You have already paid for the nicest surprise in the shop, and nobody hears about it before the checkout.",
+        "fix": "Under the button on the throw and the tablecloth, write: Free UK delivery. With you in three to five days. On cheaper products, write: £4.50 delivery, free over £75.",
+        "impact": "high", "certainty": "high", "effort": "minutes", "quote": "free on orders over £75", "missing": [], "missing_from": "page",
+        "seen": null, "near": null, "check": "product.delivery", "section": "sw-delivery-estimate"
+      },
+      {
+        "title": "Sixty days to return it, and nobody knows", "lens": "trust", "page": 3,
+        "what": "Your returns page gives 60 days, washed or unwashed, with the label paid. The product page has no word about returns.",
+        "why": "Colour and feel are hard to judge on a screen. Knowing it can go back for free is what lets somebody spend £86 on cloth they have never touched.",
+        "fix": "Add it under the button: Live with it for 60 days. If it is not right, we pay for the return.",
+        "impact": "high", "certainty": "high", "effort": "minutes", "quote": null, "missing": ["return", "refund", "60 days"], "missing_from": "page",
+        "seen": null, "near": "Add to cart", "check": "product.returns", "section": "sw-delivery-estimate"
+      },
+      {
+        "title": "Five years of free mending is a secret", "lens": "offer", "page": 7,
+        "what": "The last line of Our story promises to mend any seam that goes in the first five years. It appears nowhere else.",
+        "why": "It proves everything else you say about quality. Cheaper linen cannot make this promise, so this is your answer to the price.",
+        "fix": "Put it next to the price on every product, and on the home page in place of the general line about small runs.",
+        "impact": "high", "certainty": "high", "effort": "minutes", "quote": "If a seam goes in the first five years, send it back and we will mend it for nothing.", "missing": [], "missing_from": "page",
+        "seen": null, "near": null, "check": null, "section": null
+      },
+      {
+        "title": "On a phone, people wait about five seconds for a picture", "lens": "path", "page": 2,
+        "what": "On a mid-range phone the main picture takes more than five seconds to appear on the shop page, and about four on the home page.",
+        "why": "Linen sells by how it looks. For the first seconds there is nothing to look at, and people who came from an advert leave before the shop has begun.",
+        "fix": "Serve pictures at the size they are shown, which saves about 6 MB on this page alone. Then remove apps you no longer use, because five of them load on every page.",
+        "impact": "high", "certainty": "high", "effort": "an hour", "quote": null, "missing": [], "missing_from": "page",
+        "seen": null, "near": null, "check": "speed.lcp", "section": null
+      },
+      {
+        "title": "The button moves away as people reach for it", "lens": "path", "page": 3,
+        "what": "While the product page loads, its content jumps a long way down.",
+        "why": "People tap the wrong thing or lose their place. It makes a careful shop feel careless.",
+        "fix": "Give every picture its width and height in the theme, so the space is kept free while it loads.",
+        "impact": "medium", "certainty": "high", "effort": "an hour", "quote": null, "missing": [], "missing_from": "page",
+        "seen": null, "near": "Add to cart", "check": "speed.cls", "section": null
+      },
+      {
+        "title": "Two of the three colours have no picture", "lens": "product", "page": 3,
+        "what": "You can choose Brick, Oat or Sea. Both pictures show Brick.",
+        "why": "Nobody spends £86 on a colour they have not seen. For everyone who wants Oat or Sea, this page has no product.",
+        "fix": "Photograph the other two colours and show them when they are chosen. Until then, add one picture with all three folded next to each other.",
+        "impact": "high", "certainty": "high", "effort": "a day", "quote": "Colour Brick Oat Sea", "missing": [], "missing_from": "page",
+        "seen": "Two pictures, a folded stack and the throw on a rail. Both are the brick colour.", "near": null, "check": "product.gallery", "section": "sw-product-gallery"
+      },
+      {
+        "title": "It is hard to picture the throw at home", "lens": "product", "page": 3,
+        "what": "The page calls it heavy and gives 130 x 190 cm. It gives no weight and shows no bed or sofa.",
+        "why": "Few people know what 130 x 190 cm looks like. They wonder if it will cover the bed or only the end of it, and do not order.",
+        "fix": "Add one picture on a sofa or bed. Say in words what it covers, for example: [a two-seat sofa, or the foot of a double bed]. Give the weight.",
+        "impact": "medium", "certainty": "high", "effort": "a day", "quote": "130 x 190 cm", "missing": ["sofa", "bed", "kg"], "missing_from": "page",
+        "seen": null, "near": null, "check": null, "section": null
+      },
+      {
+        "title": "Nobody tells you how the linen turned out", "lens": "trust", "page": 3,
+        "what": "The product page has no reviews and no rating.",
+        "why": "You say it keeps softening for years. Somebody who has owned one for years would be believed.",
+        "fix": "Write to people who bought more than a year ago and ask how it has aged. Three honest answers next to the throw are worth more than a row of stars.",
+        "impact": "medium", "certainty": "high", "effort": "a day", "quote": "keeps softening for years", "missing": ["review", "rated"], "missing_from": "page",
+        "seen": null, "near": null, "check": "product.reviews", "section": "sw-reviews-summary"
+      },
+      {
+        "title": "A £110 tablecloth has one line of text", "lens": "product", "page": 11,
+        "what": "The page describes the weave and the border. It does not say how many people each size seats or how to wash it.",
+        "why": "People buy a tablecloth for a table they own. If they have to work out the size alone, many will put it off.",
+        "fix": "Say how many each size seats, how far it hangs over the edge, and how to wash it. Your throw page already does the washing part.",
+        "impact": "medium", "certainty": "high", "effort": "an hour", "quote": "A plain weave tablecloth with a double indigo border.", "missing": ["seats", "wash at", "people"], "missing_from": "page",
+        "seen": null, "near": null, "check": null, "section": "sw-size-help"
+      }
+    ],
+    "rewrites": [
+      { "page": 1, "place": "Line under the headline on the home page", "before": "Woven in small runs, washed twice before it reaches you.", "after": "Woven by two sisters in small runs, and washed twice so it arrives soft. If a seam goes in the first five years, we mend it for nothing.", "why": "It adds the people and the proof, and is still two sentences." },
+      { "page": 3, "place": "Description of the Brick Linen Throw", "before": "A heavy, loose-woven throw with a hand-knotted fringe. It arrives soft and keeps softening for years.", "after": "Heavy enough to stay where you put it, and soft from the first evening, because we wash it twice before it leaves the workshop.\n\nLoose-woven from Normandy flax, with a fringe knotted by hand. It keeps softening for years. If a seam goes in the first five, we mend it for nothing.", "why": "It turns each fact into something you can feel, and uses the story you already tell." },
+      { "page": 1, "place": "The block about small runs", "before": "We would rather sell out than overproduce. When something goes, we make it again.", "after": "We weave on four looms in an old net loft by the harbour. When something sells out, we make it again. When something wears out in the first five years, we mend it.", "why": "It shows the workshop instead of describing a principle." },
+      { "page": 11, "place": "Description of the Farmhouse Tablecloth", "before": "A plain weave tablecloth with a double indigo border.", "after": "The one that comes out when everybody is home. Plain weave with a double indigo border, washed twice so it falls softly [does it need ironing?].\n\n140 x 180 cm seats [number], 140 x 240 cm seats [number], 160 x 300 cm seats [number].", "why": "It starts with the occasion, then answers the size question." },
+      { "page": 4, "place": "Empty cart", "before": "Nothing in here yet.", "after": "Nothing in here yet. UK delivery is free over £75, and you have 60 days to change your mind.", "why": "The cart is a good place for the two promises nobody has seen." }
+    ],
+    "doubts": [
+      { "question": "What does delivery cost?", "answer": "hard to find", "page": 5, "quote": "Delivery in the UK is £4.50, and free on orders over £75.", "say": "Free UK delivery on this one. It is over £75." },
+      { "question": "What if the colour is wrong in my room?", "answer": "hard to find", "page": 6, "quote": "The return label is in the box and we pay for it.", "say": "Live with it for 60 days. If it is not right, we pay for the return." },
+      { "question": "Is it scratchy? Linen can be.", "answer": "answered", "page": 3, "quote": "It arrives soft and keeps softening for years.", "say": "" },
+      { "question": "Will it last?", "answer": "hard to find", "page": 7, "quote": "If a seam goes in the first five years, send it back and we will mend it for nothing.", "say": "Mended free for five years." },
+      { "question": "Will it cover my bed?", "answer": "not answered", "page": null, "quote": null, "say": "130 x 190 cm: covers [a two-seat sofa, or the foot of a double bed]." },
+      { "question": "Can I put it in the washing machine?", "answer": "answered", "page": 3, "quote": "Wash at 40, dry on the line", "say": "" },
+      { "question": "What does Sea look like?", "answer": "not answered", "page": null, "quote": null, "say": "Show a picture of each colour next to its name." },
+      { "question": "I live in the EU. Will I pay duties?", "answer": "hard to find", "page": 5, "quote": "Duties are paid by us, so nothing is asked of you at the door.", "say": "To the EU for £12, with duties paid." }
+    ],
+    "tests": [
+      { "name": "Mending promise next to the price", "page": 3, "because": "It could be the best argument in the shop, or people may not think about seams when they buy a throw.", "change": "Add one line under the price: Mended free for five years.", "expect": "Fewer people hesitate at £86, and more add the throw.", "measure": "cart", "section": null },
+      { "name": "How far from free delivery", "page": 4, "because": "Most products cost less than £75, so many orders end just below it.", "change": "Show in the cart how much is missing until delivery is free.", "expect": "Some people add tea towels or a bread bag. The average order goes up.", "measure": "order", "section": "sw-free-shipping-progress" }
+    ],
+    "strengths": [
+      { "title": "A headline that says why linen", "page": 1, "detail": "Six words, and they give a reason to buy linen and not cotton.", "quote": "Linen that gets better every wash" },
+      { "title": "Policies written for people", "page": 6, "detail": "Short, warm and generous. They deserve to be seen.", "quote": "Live with it for 60 days." },
+      { "title": "A story with real details", "page": 7, "detail": "Names, places and distances make it believable.", "quote": "The flax grows in Normandy and is spun forty miles from the field." }
+    ]
+  },
+  "asks": [
+    { "q": "What should I fix first?", "a": "Three lines under the Add to cart button. They are all true already, so it takes minutes:\n- Free UK delivery. It is over £75.\n- Live with it for 60 days. If it is not right, we pay for the return.\n- Mended free for five years.\n\nAfter that, work on the pictures. They take about four seconds or more to appear on a phone, and that costs you visitors before they read anything." },
+    { "q": "Write me a better headline", "a": "I would keep \"Linen that gets better every wash\". It gives a reason in six words.\n\nThe line under it could do more. Some options:\n- Woven by two sisters, washed twice so it arrives soft, and mended free for five years.\n- Soft from the first day. Mended for nothing for five years.\n- From flax we know the farmer of, washed twice before it reaches you." },
+    { "q": "Why would someone leave my product page?", "a": "In the order they happen:\n- The picture takes more than five seconds to appear on an ordinary phone, and the page jumps when it does.\n- They want Oat or Sea and only see Brick.\n- They cannot tell how big 130 x 190 cm is on a bed.\n- They see £86 and expect delivery on top, and nothing tells them it is free." },
+    { "q": "What do shoppers worry about here?", "a": "Four of their worries have a very good answer that they will not find: what delivery costs, what happens if the colour is wrong, whether it lasts, and whether they pay duties in the EU.\n\nTwo have no answer yet: how big the throw is on a real bed, and what the other colours look like. Both need a photograph, not words." },
+    { "q": "What should an advert for the throw say?", "a": "Lead with what nobody else offers, and send people straight to the throw, not the home page.\n\nOne version: \"A linen throw we will still be mending in five years. Washed twice, so it arrives soft. Free UK delivery, and 60 days to change your mind.\"\n\nFix the speed of the page first. Paying for visitors who leave before the picture appears is money lost." }
+  ]
+}

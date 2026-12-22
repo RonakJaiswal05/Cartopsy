@@ -1,11 +1,12 @@
 /**
- * One inspection, start to finish. At most a handful of page requests, one at
- * a time, spaced out, and only where robots.txt allows.
+ * One inspection, start to finish. Around twenty page requests, one at a time,
+ * spaced out, and only where robots.txt allows.
  */
 import { guardedFetch, GuardError, isDemoHost, parsePublicUrl, type FetchResult } from '../net/guard.ts';
 import { parseRobots, type RobotsRules } from '../net/robots.ts';
 import type { RawProduct } from '../liquid/objects.ts';
 import { withRendered } from './parse.ts';
+import { choosePages, sitemapUrls, type Reading, type ReadKind, type ReadPage } from './survey.ts';
 import { startAnalyst } from './analyst.ts';
 import { startRenderer } from './render.ts';
 import type { Facts, Finding, PageFacts, PageKind, Tokens } from './types.ts';
@@ -17,7 +18,11 @@ export interface Inspection {
   pages: { kind: PageKind; url: string; title: string; ttfbMs: number; phone: Shot | null; desktop: Shot | null }[];
   metrics: { page: PageKind; lcpMs: number | null; cls: number; longTaskMs: number; transferBytes: number; requests: number; scriptBytes: number; imageBytes: number }[];
   apps: { name: string; bytes: number; files: number }[]; profile: StoreProfile;
+  /** Every page that was read, in the order the audit numbers them. Inspections from before the audit have none. */
+  read?: { n: number; kind: ReadKind; url: string; title: string; words: number }[]; left?: number;
 }
+/** `reading` is what Claude gets. It is large, so it is stored apart from the result. */
+export type Inspected = Inspection & { reading: Reading };
 export interface Shot { file: string; w: number; h: number }
 export type Progress = (step: string, detail?: string) => void;
 
@@ -27,12 +32,12 @@ const MONEY: Record<string, string> = { GBP: '£{{amount}}', EUR: '€{{amount_w
 const cleanTokens = (t: Tokens): Tokens => Object.fromEntries(Object.entries(DEFAULT_TOKENS).map(([k, or]) => { const v = t?.[k as keyof Tokens]; return [k, typeof or === 'number' ? (typeof v === 'number' && v >= 0 && v < 200 ? v : or) : typeof v === 'string' && /^[\w #(),.%'"/-]{1,120}$/.test(v) ? v : or]; })) as unknown as Tokens;
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-export interface InspectOptions { shotDir: string; id: string; progress?: Progress; browser?: boolean; limitMs?: number }
+export interface InspectOptions { shotDir: string; id: string; progress?: Progress; browser?: boolean; limitMs?: number; /** How long to spend on the rest of the shop. 0 reads only the four main pages. */ readMs?: number }
 interface Stops { over: boolean; list: (() => unknown)[]; endsAt: number }
 
 /** Whatever a shop does, an inspection ends: its browser and its worker are stopped when the time is up. */
-export async function inspect(input: string, opts: InspectOptions): Promise<Inspection> {
-  const limitMs = opts.limitMs ?? 180_000;
+export async function inspect(input: string, opts: InspectOptions): Promise<Inspected> {
+  const limitMs = opts.limitMs ?? 240_000;
   const stops: Stops = { over: false, list: [], endsAt: Date.now() + limitMs };
   let timer: NodeJS.Timeout | undefined;
   const work = run(input, opts, stops);
@@ -46,7 +51,7 @@ export async function inspect(input: string, opts: InspectOptions): Promise<Insp
   }
 }
 
-async function run(input: string, opts: InspectOptions, stops: Stops): Promise<Inspection> {
+async function run(input: string, opts: InspectOptions, stops: Stops): Promise<Inspected> {
   const analyst = startAnalyst();
   stops.list.push(analyst.stop);
   const say = opts.progress ?? (() => {});
@@ -124,6 +129,37 @@ async function run(input: string, opts: InspectOptions, stops: Stops): Promise<I
   }
   await attempt('cart', new URL('/cart', base).href);
 
+  // The rest of the shop, as text. Measuring starts afterwards, so nothing here slows a page down.
+  const extra: { kind: ReadKind; url: string; title: string; description: string | null; text: string }[] = [];
+  const links = pages.flatMap((p) => p.doc.links).filter(sameHost).map((l) => ({ path: pathOf(l), text: l.text }));
+  const readUntil = Math.min(Date.now() + (opts.readMs ?? 45_000), stops.endsAt - 90_000);
+  if (opts.readMs !== 0) {
+    say('read', 'Looking for the rest of the shop');
+    const map = new URL('/sitemap.xml', base).href;
+    if (robots.allows('/sitemap.xml')) {
+      try {
+        const r = await get(map, 2_000_000);
+        const urls = r.status === 200 ? sitemapUrls(r.body.toString('utf8')) : [];
+        // Shopify's sitemap is a list of sitemaps. The one with pages is small and has what the menus leave out.
+        const inside = urls.find((u) => /sitemap_pages_/.test(u) && sameHost({ href: u }));
+        const inner = inside ? await get(inside, 2_000_000) : null;
+        for (const u of [...urls, ...(inner?.status === 200 ? sitemapUrls(inner.body.toString('utf8')) : [])]) if (sameHost({ href: u }) && !/\.xml/.test(u)) links.push({ path: pathOf({ href: u }), text: '' });
+      } catch (e) { if (!(e instanceof GuardError)) throw e; }
+    }
+  }
+  const { chosen: more, found } = opts.readMs === 0 ? { chosen: [], found: 0 } : choosePages(links, products, pages.map((p) => new URL(p.url).pathname));
+  for (const c of more) {
+    if (Date.now() > readUntil) break;
+    if (!robots.allows(c.path)) continue;
+    say('read', `Reading ${c.path}`);
+    try {
+      const r = await get(new URL(c.path, base).href, 3_000_000);
+      if (r.status !== 200 || !/html/i.test(r.headers['content-type'] ?? 'html')) continue;
+      const doc = await analyst.parse(r.body.toString('utf8'), r.url);
+      if (doc.mainText.length > 40) extra.push({ kind: c.kind, url: r.url, title: doc.title, description: doc.description, text: doc.mainText });
+    } catch (e) { if (!(e instanceof GuardError)) throw e; } // one page we could not read
+  }
+
   let tokens: Tokens | null = null, usedBrowser = false;
   if (opts.browser !== false) {
     say('browser', 'Opening the pages in a browser');
@@ -164,6 +200,13 @@ async function run(input: string, opts: InspectOptions, stops: Stops): Promise<I
     browser: usedBrowser && pages.some((p) => p.phone), reviewsKnown: products.some((p) => p.rating && productPage?.url.endsWith(`/${p.handle}`)),
   };
   const { findings, passed, skipped } = await analyst.judge(facts);
+  const reading: Reading = {
+    left: Math.max(0, found - extra.length),
+    pages: [
+      ...pages.map((p) => ({ kind: p.kind as ReadKind, url: p.url, title: p.doc.title, description: p.doc.description, text: (p.kind === 'home' ? p.doc.text : p.doc.mainText).slice(0, 12_000), spots: p.phone?.texts ?? [], shot: p.phone ? { file: p.phone.shot, w: p.phone.width, h: p.phone.height } : null, views: [...(p.phone?.views ?? []), ...(p.desktop?.views ?? [])] })),
+      ...extra.map((e) => ({ ...e, text: e.text.slice(0, 6000), spots: [], shot: null, views: [] })),
+    ].map((p, i): ReadPage => ({ n: i + 1, ...p })),
+  };
   const currency = pages.find((p) => p.doc.currency)?.doc.currency ?? 'USD';
   const shot = (v?: { shot: string; width: number; height: number }): Shot | null => (v ? { file: v.shot, w: v.width, h: v.height } : null);
   const sum = (p: PageFacts, type: string) => p.phone!.resources.filter((r) => r.type === type).reduce((n, r) => n + r.bytes, 0);
@@ -175,6 +218,7 @@ async function run(input: string, opts: InspectOptions, stops: Stops): Promise<I
     metrics: pages.filter((p) => p.phone).map((p) => ({ page: p.kind, lcpMs: p.phone!.lcpMs, cls: p.phone!.cls, longTaskMs: p.phone!.longTaskMs, transferBytes: p.phone!.transferBytes, requests: p.phone!.resources.length, scriptBytes: sum(p, 'script'), imageBytes: sum(p, 'image') })),
     apps: [...apps].map(([name, a]) => ({ name, ...a })).sort((a, b) => b.bytes - a.bytes),
     profile: { name: shopName(homePage.doc.title, base.hostname), currency, moneyFormat: MONEY[currency] ?? `{{amount}} ${currency}`, products, tokens: tokens ?? DEFAULT_TOKENS },
+    read: reading.pages.map((p) => ({ n: p.n, kind: p.kind, url: p.url, title: p.title, words: p.text.split(' ').length })), left: reading.left, reading,
   };
 }
 
@@ -187,9 +231,16 @@ export function chooseProduct(linked: string[], products: RawProduct[]): string 
   const odd = /gift[\s_-]*card|e-?gift|voucher|gutschein|geschenk|carte[\s-]cadeau|tarjeta[\s-]regalo|donation|insurance|(shipping|package|order)[\s-]protection|warranty|digital|download|e-?book|sample|swatch|subscription/i;
   const byHandle = new Map(products.map((p) => [p.handle, p]));
   const paths = [...new Set([...linked, ...products.map((p) => `/products/${p.handle}`)])];
+  // A coffee shop also sells T-shirts. What most of its products are is what it should be judged on.
+  const count = new Map<string, number>();
+  for (const p of products) if (p.product_type) count.set(p.product_type, (count.get(p.product_type) ?? 0) + 1);
+  const main = [...count].sort((a, b) => b[1] - a[1])[0];
   const score = (path: string, i: number) => {
     const handle = path.split('/').pop()!, p = byHandle.get(handle);
-    let s = -i / 1000 + (i < linked.length ? 2 : 0);
+    let s = -Math.min(i, 30) / 10 + (i < linked.length ? 2 : 0);
+    // The public list is short, so a product from the shop window that is not on it is most likely fine.
+    if (!p && i < linked.length) s += 5;
+    if (p && main && main[1] > 1 && p.product_type === main[0]) s += 1;
     if (odd.test(`${handle} ${p?.title ?? ''} ${p?.product_type ?? ''}`)) s -= 20;
     if (p) s += (p.variants.some((v) => v.available !== false) ? 4 : 0) + (p.variants.length > 1 ? 2 : 0) + (p.images.length > 1 ? 1 : 0);
     return s;

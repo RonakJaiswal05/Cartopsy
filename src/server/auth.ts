@@ -31,7 +31,7 @@ h1,form,[role=alert]{margin:0 30px}h1{font-size:29px;font-weight:800;letter-spac
 button{margin-top:14px;background:#0e5445;border-color:#0e5445;color:#fff;font-weight:700;cursor:pointer}button:hover{background:#093d32}:focus-visible{outline:3px solid #1f6fe0;outline-offset:2px}[role=alert]{color:#a82813;font-weight:600;margin-bottom:16px}</style></head>
 <body><main><h1>Log in to Storewright</h1>${message ? `<p role="alert">${message}</p>` : ''}<form method="post" action="/login"><label for="p">Password</label><input id="p" name="password" type="password" autocomplete="current-password" required autofocus><button>Log in</button></form></main></body></html>`;
 
-export function addAuth(app: Hono, o: { password?: string; ip: (c: Context) => string; origins: () => string[]; secure: boolean; isOpen: (c: Context) => boolean }) {
+export function addAuth(app: Hono, o: { password?: string; ip: (c: Context) => string; origins: () => string[]; secure: boolean; about: () => Record<string, unknown>; isOpen: (c: Context) => boolean }) {
   const sessions = new Map<string, number>();
   const tries = bucket(6, 6);
   const wanted = o.password ? digest(o.password) : null;
@@ -54,7 +54,8 @@ export function addAuth(app: Hono, o: { password?: string; ip: (c: Context) => s
     c.header('Set-Cookie', cookie(token, DAYS * 86_400));
     return c.redirect('/', 303);
   });
-  app.get('/api/session', (c) => c.json({ needed: !!wanted, inside: inside(c) }));
+  app.get('/api/session', (c) => c.json({ needed: !!wanted, inside: inside(c), ...o.about() }));
   app.use('*', async (c, next) => (inside(c) || o.isOpen(c) ? next() : c.json({ error: 'Log in first.' }, 401)));
   app.post('/api/logout', (c) => { sessions.delete(key(c)); c.header('Set-Cookie', cookie('', 0)); return c.json({ ok: true }); });
+  return { inside };
 }

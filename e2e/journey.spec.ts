@@ -7,9 +7,10 @@ test('find a fault, build the fix, install it, and prove it', async ({ page, con
   test.setTimeout(110_000);
   const problems = watch(page);
   await page.goto('/');
-  await page.getByRole('listitem').filter({ hasText: 'Motley' }).first().getByRole('link', { name: 'Read the inspection' }).click();
+  await page.getByRole('listitem').filter({ hasText: 'Motley' }).first().getByRole('link', { name: 'Read the audit' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Motley & Stripe' })).toBeVisible();
   const first = page.url().split('/').pop()!;
+  await page.getByRole('tab', { name: /Measured/ }).click();
   await page.getByRole('button', { name: /Sizes are offered with no help choosing/ }).click();
   await page.getByRole('link', { name: 'Build the fix in the studio' }).click();
   await expect(page).toHaveURL(/studio\/sw-size-help\?shop=motleyandstripe\.test/);
@@ -22,7 +23,7 @@ test('find a fault, build the fix, install it, and prove it', async ({ page, con
   await page.getByRole('button', { name: /^Install in Motley/ }).click();
   await expect(page.getByRole('status').filter({ hasText: /installed/i })).toBeVisible();
 
-  await page.goto(`/i/${first}`);
+  await page.goto(`/i/${first}#measured`);
   await page.getByRole('checkbox', { name: /Product layout/ }).check();
   await page.getByRole('button', { name: 'Inspect again' }).last().click();
   await expect(page).not.toHaveURL(new RegExp(first));
@@ -48,6 +49,36 @@ test('find a fault, build the fix, install it, and prove it', async ({ page, con
   await expect(page.getByText('Harbour Lane Studio').first()).toBeVisible();
   await expect(page.getByRole('button')).toHaveCount(0);
   expect(problems).toEqual([]);
+});
+
+test('read an audit: the proof, new words, doubts, a test plan and a question', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const problems = watch(page);
+  await page.goto(`/i/${await latest(page, 'saltandflax.test')}`);
+  await expect(page.getByText('out of 100')).toBeVisible();
+  await page.getByRole('button', { name: /Sixty days to return it/ }).click();
+  await expect(page.getByText('Not found on this page')).toBeVisible();
+  await expect(page.locator('.drawing .mark')).toBeInViewport();
+  await page.getByRole('tab', { name: /What to fix/ }).press('ArrowRight');
+  await expect(page.getByRole('heading', { name: 'Words to paste in' })).toBeVisible();
+  await page.getByRole('button', { name: 'Copy the new text' }).first().click();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('we mend it for nothing');
+  await page.getByRole('tab', { name: 'Ask Claude' }).click();
+  await page.getByRole('button', { name: 'What should I fix first?' }).click();
+  await expect(page.getByText('Three lines under the Add to cart button')).toBeVisible();
+  await page.reload();
+  await expect(page.getByText('Three lines under the Add to cart button')).toBeVisible();
+  await page.getByRole('tab', { name: /Tests/ }).click();
+  await page.getByRole('link', { name: 'Plan this test' }).last().click();
+  await expect(page.getByLabel('Name', { exact: true })).toHaveValue('How far from free delivery');
+  expect(problems).toEqual([]);
+});
+
+test('two shops next to each other', async ({ page }) => {
+  await page.goto('/versus');
+  await page.getByRole('link', { name: / next to / }).click();
+  await expect(page.getByRole('heading', { name: 'What Claude thought of each' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /^Fine at/ })).toHaveCount(2);
 });
 
 test('the exported zip holds a complete section with the chosen settings', async ({ page }) => {
@@ -92,7 +123,7 @@ test('broken Liquid is explained and does not break the studio', async ({ page }
 test('private addresses are refused in plain words', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('textbox').first().fill('http://169.254.169.254/latest');
-  await page.getByRole('button', { name: 'Inspect', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Audit it' }).first().click();
   await expect(page.getByRole('alert')).toContainText(/private/);
 });
 

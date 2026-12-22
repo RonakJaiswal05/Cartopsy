@@ -1,0 +1,126 @@
+{
+  "at": "2026-12-22",
+  "answer": {
+    "shop": {
+      "sells": "Brightly patterned combed cotton socks, sold by the pair and as a gift box of three.",
+      "buyer": "People who like loud socks but want good ones, and people looking for a small present.",
+      "promise": "A pair that gets a hole in the first year is replaced free, and you do not have to send the old one back."
+    },
+    "verdict": "The shop has charm, and you know what it sells at once. But it asks strangers to order without saying what delivery costs, whether they can return anything, or who to write to. Say those three things first, then bring your free replacement promise out of the story page, because it is the best reason to buy here and almost nobody will see it.",
+    "lenses": [
+      { "lens": "clarity", "score": 8, "reason": "A row of loud socks and a headline that says wear them. Nobody will wonder what this is." },
+      { "lens": "offer", "score": 5, "reason": "There is a real guarantee and a saving on three pairs, and neither is mentioned where people decide." },
+      { "lens": "product", "score": 4, "reason": "One picture, sizes that most dollar shoppers cannot read, and a long story above the button." },
+      { "lens": "trust", "score": 3, "reason": "No delivery cost, no returns, no reviews and no way to ask a question." },
+      { "lens": "words", "score": 7, "reason": "They have a voice of their own. They only tell the good parts in the wrong order." },
+      { "lens": "path", "score": 5, "reason": "The button is well past the first screen, and the gift box cannot be put together at all." }
+    ],
+    "issues": [
+      {
+        "title": "Nobody can tell what delivery costs or how long it takes", "lens": "trust", "page": 3,
+        "what": "The product page does not mention delivery. Neither does any other page we read, and there is no delivery page linked at the bottom of the shop.",
+        "why": "On a $14 pair of socks, delivery can be a third of the bill. People who cannot see it assume the worst, or go to the checkout only to find out and leave from there.",
+        "fix": "Put one line under the Add to cart button with the price and the days: Delivery [price], arrives in [number] days. Then write a short delivery page and link it at the bottom of every page.",
+        "impact": "high", "certainty": "high", "effort": "an hour", "quote": null, "missing": ["deliver", "shipping", "postage"], "missing_from": "shop",
+        "seen": null, "near": "Add to cart", "check": "product.delivery", "section": "sw-delivery-estimate"
+      },
+      {
+        "title": "Your best promise is on a page few people open", "lens": "offer", "page": 5,
+        "what": "The story page says you replace any pair that gets a hole in the first year. The product page only says you would want to hear about it.",
+        "why": "This settles the biggest worry about a $14 sock: that it wears out like a cheap one. Somebody looking at the price never learns about it.",
+        "fix": "Put it next to the price on every product: A hole in the first year? We send a new pair. Repeat it on the home page under the headline.",
+        "impact": "high", "certainty": "high", "effort": "minutes", "quote": "Get a hole in the first year and we send you a new pair. You do not have to post the old one back.", "missing": [], "missing_from": "page",
+        "seen": null, "near": null, "check": null, "section": null
+      },
+      {
+        "title": "You cannot choose the three pairs in the gift box", "lens": "path", "page": 8,
+        "what": "The page says to pick any three pairs, but offers only a size and a quantity. There is nowhere to say which patterns you want.",
+        "why": "Somebody who came for a present, ready to spend $38, gets stuck at the last step. Some will order and hope. Many will not.",
+        "fix": "Let people pick three patterns on this page and add them together. Until that is built, add a text field for the three names, and say what happens if it is left empty.",
+        "impact": "high", "certainty": "high", "effort": "a day", "quote": "Pick any three pairs. We box them and tie the ribbon.", "missing": [], "missing_from": "page",
+        "seen": null, "near": null, "check": null, "section": "sw-bundle-builder"
+      },
+      {
+        "title": "Prices are in dollars and sizes are European", "lens": "product", "page": 3,
+        "what": "The sizes read 36-38, 39-42 and 43-47. There are no US sizes and no chart.",
+        "why": "Most people who pay in dollars do not know their European size. They have to leave the page to look it up, and not everybody comes back.",
+        "fix": "Write both on the buttons, for example M (EU 39-42, US [sizes]). Add a small chart next to the word Size for anyone in between.",
+        "impact": "high", "certainty": "high", "effort": "an hour", "quote": "S (36-38)", "missing": [], "missing_from": "page",
+        "seen": null, "near": null, "check": "product.size-help", "section": "sw-size-help"
+      },
+      {
+        "title": "There is no word on returns", "lens": "trust", "page": 3,
+        "what": "The product page says nothing about sending something back, and no returns page is linked anywhere.",
+        "why": "It matters most for presents, when the buyer is guessing the size. Without an answer, the safe choice is not to order.",
+        "fix": "Decide on a simple rule and put it under the button, for example: Wrong size? Swap unworn pairs within [number] days. Link the full text at the bottom of the page.",
+        "impact": "high", "certainty": "high", "effort": "an hour", "quote": null, "missing": ["return", "refund", "exchange"], "missing_from": "shop",
+        "seen": null, "near": "$14.00", "check": "product.returns", "section": "sw-delivery-estimate"
+      },
+      {
+        "title": "The story stands between the price and the button", "lens": "path", "page": 3,
+        "what": "On a phone, three paragraphs come after the price. Size and Add to cart start almost two screens down.",
+        "why": "Somebody who already likes the pattern has to scroll past the whole story to buy it. Some will think there is no button.",
+        "fix": "Keep the first line about the pattern, then size and button. Move the three paragraphs below them. They are good, and people who want them will find them there.",
+        "impact": "medium", "certainty": "high", "effort": "an hour", "quote": "Every pair starts as combed cotton spun at a mill we have visited", "missing": [], "missing_from": "page",
+        "seen": "The first phone screen of the product page shows the picture, the name and the price. The size buttons appear only on the second picture we took, below the whole story.", "near": null, "check": "product.buy-position", "section": "sw-sticky-buy-bar"
+      },
+      {
+        "title": "Nobody else says these socks are good", "lens": "trust", "page": 3,
+        "what": "There is no review, no rating and no customer anywhere on the product page.",
+        "why": "The shop says the socks last and stay up. Coming from the shop alone, that is a claim. Coming from somebody who has worn them for a year, it is a reason.",
+        "fix": "Write to everybody who bought in the last six months and ask one question: how are they holding up? Show the answers near the title once you have a handful.",
+        "impact": "medium", "certainty": "high", "effort": "a day", "quote": null, "missing": ["review", "rated", "stars"], "missing_from": "page",
+        "seen": null, "near": "Liquorice Stripe", "check": "product.reviews", "section": "sw-reviews-summary"
+      },
+      {
+        "title": "You never see the socks on a foot", "lens": "product", "page": 3,
+        "what": "The product has one picture: the pair lying flat on a pink background.",
+        "why": "People buy these to be seen in them. A flat picture does not show how high they come, or how they look with shoes and trousers.",
+        "fix": "Add two pictures to each pattern: one worn with ordinary shoes and trousers, and one close to the toe seam you are proud of.",
+        "impact": "medium", "certainty": "high", "effort": "a day", "quote": null, "missing": [], "missing_from": "page",
+        "seen": "A single picture of the folded pair on pink. No leg, no shoe, nothing to judge the height by.", "near": "Liquorice Stripe", "check": "product.gallery", "section": "sw-product-gallery"
+      },
+      {
+        "title": "Dotty Teal suggests you might also like Dotty Teal", "lens": "path", "page": 6,
+        "what": "The row under every product shows the same four pairs, including the one you are looking at. The gift box is never one of them.",
+        "why": "This is the easiest moment to turn one pair into three, and it goes to waste.",
+        "fix": "Leave out the product people are already on, and put the Gift Box of Three first with the saving spelled out.",
+        "impact": "low", "certainty": "medium", "effort": "an hour", "quote": "You may also like Dotty Teal", "missing": [], "missing_from": "page",
+        "seen": null, "near": null, "check": null, "section": null
+      }
+    ],
+    "rewrites": [
+      { "page": 1, "place": "Line under the headline on the home page", "before": "Combed cotton, flat toe seams, and far too many colours.", "after": "Combed cotton, flat toe seams, far too many colours. And a new pair, free, if you wear a hole in them within a year.", "why": "It keeps the joke and adds the one thing no cheap sock can say." },
+      { "page": 3, "place": "The last paragraph on every product page", "before": "If a pair ever lets you down, we want to hear about it, partly to fix it and partly because it rarely happens and we are curious.", "after": "Get a hole in the first year and we send you a new pair. Keep the old one. It rarely happens, so tell us how you did it.", "why": "The old line hints at a guarantee. This one gives it, in the same voice." },
+      { "page": 3, "place": "First line of Liquorice Stripe", "before": "Five colours, no two stripes the same width. Combed cotton with a flat toe seam.", "after": "Five colours, no two stripes the same width. Dyed in the yarn, not printed on top, so they stay loud in the wash. Flat toe seam, and a cuff that stays up without leaving a mark.", "why": "It brings up the two things people care about, which are now three paragraphs down." },
+      { "page": 8, "place": "Gift Box of Three", "before": "Pick any three pairs. We box them and tie the ribbon.", "after": "Pick any three pairs for $38. We box them and tie the ribbon, so all you have to do is hand them over. Bought one by one, three pairs cost $42 or more.", "why": "The saving is real and nobody mentions it: the cheapest three pairs cost 3 x $14." },
+      { "page": 4, "place": "Empty cart", "before": "Nothing in here yet.", "after": "Nothing in here yet. Your ankles look plain. Start with the bestsellers.", "why": "An empty cart is a place to send people somewhere, not a dead end." }
+    ],
+    "doubts": [
+      { "question": "What does delivery cost?", "answer": "not answered", "page": null, "quote": null, "say": "Delivery [price]. Free from [amount]." },
+      { "question": "When will they arrive? It is for a birthday.", "answer": "not answered", "page": null, "quote": null, "say": "Order today and they arrive by [date]." },
+      { "question": "I wear a US 9. Which size is that?", "answer": "not answered", "page": null, "quote": null, "say": "M fits EU 39-42, which is US [sizes]." },
+      { "question": "What if they do not fit, or it is a present?", "answer": "not answered", "page": null, "quote": null, "say": "Wrong size? Swap unworn pairs within [number] days." },
+      { "question": "Will they wear out like cheap ones?", "answer": "hard to find", "page": 5, "quote": "Get a hole in the first year and we send you a new pair.", "say": "A hole in the first year? We send a new pair." },
+      { "question": "Do the colours fade?", "answer": "answered", "page": 3, "quote": "Colours are dyed in the yarn, not printed on top, so they stay loud.", "say": "" },
+      { "question": "Is it cheaper if I buy three?", "answer": "hard to find", "page": 5, "quote": "The Gift Box takes any three pairs for $38, ribbon included.", "say": "Any three pairs in a gift box: $38." },
+      { "question": "Can I ask somebody a question?", "answer": "not answered", "page": null, "quote": null, "say": "Questions? Write to [address]. We answer within [time]." }
+    ],
+    "tests": [
+      { "name": "Short story or long story", "page": 3, "because": "The three paragraphs are charming and also push the button off the first screen. It is not clear which matters more.", "change": "Move the three paragraphs below the Add to cart button and keep only the first line above it.", "expect": "More people reach the button and add a pair. If the story is what sells, fewer will.", "measure": "cart", "section": null },
+      { "name": "Offer the gift box under single pairs", "page": 3, "because": "Three pairs in a box cost less than three single pairs, and single product pages never say so.", "change": "Show a line under the button: Make it three for $38, boxed.", "expect": "Some people who came for one pair leave with three.", "measure": "order", "section": "sw-bundle-builder" }
+    ],
+    "strengths": [
+      { "title": "You know what it is at once", "page": 1, "detail": "The picture and the headline say the same thing. Keep both.", "quote": "Life is short. Wear the loud ones." },
+      { "title": "The products have a voice", "page": 7, "detail": "Lines like this one make people smile, and a bigger shop could not write them.", "quote": "The one your grandfather would have worn, if he had been braver." },
+      { "title": "Pictures that belong together", "page": 2, "detail": "Every pair is shown the same way on its own bright colour, so the whole page is easy to compare.", "quote": null }
+    ]
+  },
+  "asks": [
+    { "q": "What should I fix first?", "a": "Start with delivery. Nobody can find out what it costs, on any page, and that stops people who already want the socks.\n\nOne line under the Add to cart button is enough for today: \"Delivery [price], arrives in [number] days.\" After that, put your free replacement promise next to the price. It is already true, so it only takes a few minutes." },
+    { "q": "Write me a better headline", "a": "I would keep \"Life is short. Wear the loud ones.\" It says what you sell and it sounds like you.\n\nChange the line under it instead. Three versions:\n- Combed cotton, flat toe seams, and a new pair, free, if you wear a hole in them within a year.\n- Far too many colours. A free new pair if one gets a hole in the first year.\n- Loud on the outside, flat at the toe seam, and replaced free for a year." },
+    { "q": "Why would someone leave my product page?", "a": "Most likely for one of these:\n- They see $14.00 and cannot find what delivery adds.\n- They pay in dollars and do not know what 39-42 means in their own size.\n- They have scrolled past the picture and three paragraphs and have not seen a button yet.\n- It is a present and nothing says what happens if the size is wrong.\n\nAll four can be answered in the space right around the button." },
+    { "q": "What do shoppers worry about here?", "a": "Of the eight questions I went through, five have no answer anywhere: the cost of delivery, the arrival date, US sizes, returns, and how to reach you.\n\nTwo have a very good answer that is hidden on the story page: what happens when a pair wears out, and what three pairs cost together. Those are the quickest wins, because you only have to copy the sentence." },
+    { "q": "How do I sell more gift boxes?", "a": "First make it possible to buy one properly. The page says to pick any three pairs but has no place to pick them.\n\nThen tell people about it:\n- Under every single pair: \"Make it three for $38, boxed.\"\n- On the home page, as one of the bestsellers.\n- On the gift box page, say what it saves. Three pairs bought one by one cost $42 or more." }
+  ]
+}

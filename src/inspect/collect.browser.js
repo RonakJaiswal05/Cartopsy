@@ -56,6 +56,17 @@
     const large = size >= 24 || (size >= 18.66 && Number(s.fontWeight) >= 700), needs = large ? 3 : 4.5;
     if (ratio < needs - 0.05) lowContrast.push({ el, ratio: Math.round(ratio * 100) / 100, needs, color: hex(fg), background: hex(bg) });
   }
+  /* Whole paragraphs, headings, buttons and labels with their place, so a quote can be pointed at later. */
+  const texts = [], blocks = 'h1,h2,h3,h4,h5,h6,p,li,button,a,label,legend,summary,dt,dd,td,th,figcaption,blockquote,span,strong,b,em,small,div,input[type=submit],option';
+  for (const el of document.querySelectorAll(blocks)) {
+    if (texts.length >= 500) break;
+    if (/^(li|a|div|td|dd|label|span)$/.test(el.localName) && el.querySelector('p,h1,h2,h3,h4,h5,h6,li,div,table')) continue;
+    if (el.localName === 'div' && ![...el.childNodes].some((n) => n.nodeType === 3 && n.data.trim().length > 1)) continue;
+    const t = String(el.localName === 'input' ? el.value : el.innerText || '').replace(/\s+/g, ' ').trim();
+    if (t.length < 2 || !visible(el)) continue;
+    const box = boxOf(el);
+    if (box.y < 5600 && box.w > 0) texts.push({ t: t.slice(0, 400), box });
+  }
   const buySelector = 'form[action*="/cart/add"] button[name="add"], form[action*="/cart/add"] [type="submit"], form[action*="/cart/add"] button:not([type="button"]), button[name="add"]';
   let buy = [...document.querySelectorAll(buySelector)].find(visible) || null;
   const buyWords = /^\s*(add to (cart|bag|basket)|buy (it )?now|in den warenkorb|ajouter au panier|a[ñn]adir al carrito)\b/i;
@@ -103,7 +114,7 @@
     fcpMs: Math.round(performance.getEntriesByName('first-contentful-paint')[0]?.startTime || 0) || null, loadMs: Math.round(performance.getEntriesByType('navigation')[0]?.loadEventEnd || 0) || null,
     images, lowContrast: lowContrast.slice(0, 12).map(({ el, ...rest }) => ({ ...spot(el), ...rest })), smallTargets: targets.slice(0, 12).map(spot), smallText: smallText.slice(0, 8).map(spot), overflow: Math.max(0, wide), overflowBy: spot(overflowEl),
     buy: spot(buy), price: spot(priceEl), h1: spot([...document.querySelectorAll('main h1')].find(visible) || [...document.querySelectorAll('h1')].find(visible)), footer: spot(document.querySelector('footer, [class*="footer"]')), addForm: spot(document.querySelector('form[action*="/cart/add"]')), cartMain: spot(document.querySelector('main')),
-    html: document.documentElement.outerHTML.slice(0, 4000000), widgetText: widgetText.slice(0, 20000),
+    texts, html: document.documentElement.outerHTML.slice(0, 4000000), widgetText: widgetText.slice(0, 20000),
     height: Math.max(document.documentElement.scrollHeight, document.body.scrollHeight), tokens,
   };
 })();

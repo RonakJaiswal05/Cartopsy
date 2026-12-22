@@ -1,7 +1,7 @@
 import { Hono, type Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { createHmac, randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { demoStore, demoStores } from '../demo/catalogue.ts';
 import { repairs, type Repair } from '../demo/faults.ts';
@@ -15,15 +15,21 @@ import { GuardError, isDemoHost, parsePublicUrl } from '../net/guard.ts';
 import { readOut, sampleSize, sequential, simulateDays } from '../stats/index.ts';
 import { newId, saveSetting, setting, type Db } from './db.ts';
 import { addAuth } from './auth.ts';
+import { addAudits } from './audits.ts';
+import type { Brain } from '../audit/claude.ts';
+import type { Reading } from '../inspect/survey.ts';
 import { bucket, queue } from './limits.ts';
 
-export interface AppOptions { db: Db; dataDir: string; origins: () => string[]; demoPorts: () => Record<string, number>; clientIp?: (c: Context) => string; browser?: boolean; selfUrl: () => string; password?: string; secureCookie?: boolean; hosted?: boolean }
+export interface AppOptions { db: Db; dataDir: string; origins: () => string[]; demoPorts: () => Record<string, number>; clientIp?: (c: Context) => string; browser?: boolean; selfUrl: () => string; password?: string; secureCookie?: boolean; hosted?: boolean;
+  /** Claude, when there is a key. Without one only the practice shops have an audit. */ brain?: Brain; /** Dollars a day. */ dailyLimit?: number;
+  /** Anyone may paste a shop. Everything else still needs the password. */ publicAudits?: boolean; publicDaily?: number }
 export interface Agency { name: string; email: string; accent: string; logo: string | null }
 const DEFAULT_AGENCY: Agency = { name: 'Your studio', email: '', accent: '#1d4f91', logo: null };
 
-class HttpError extends Error { status: 400 | 403 | 404 | 409 | 413 | 429; constructor(status: 400 | 403 | 404 | 409 | 413 | 429, message: string) { super(message); this.status = status; } }
-function need(ok: unknown, message: string, status: HttpError['status'] = 400): asserts ok { if (!ok) throw new HttpError(status, message); }
-const text = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+type Status = 400 | 403 | 404 | 409 | 413 | 429 | 503;
+export class HttpError extends Error { status: Status; constructor(status: Status, message: string) { super(message); this.status = status; } }
+export function need(ok: unknown, message: string, status: HttpError['status'] = 400): asserts ok { if (!ok) throw new HttpError(status, message); }
+export const text = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 
 export function createApp(o: AppOptions) {
   const { db } = o;
@@ -63,9 +69,13 @@ export function createApp(o: AppOptions) {
   });
   // Open to everyone: what shoppers send, what clients are sent, and the bundled pictures. All else is for the owner.
   const reported = db.prepare('SELECT 1 FROM reports WHERE inspection_id = ? OR before_id = ?');
-  addAuth(app, {
-    password: o.password, ip, origins: o.origins, secure: !!o.secureCookie,
+  const openToAll = (c: Context) => !!o.publicAudits && (c.req.method === 'GET'
+    ? /^\/api\/(inspections\/[\w-]+|compare\/[\w-]+\/[\w-]+|stores|demo|sections|rules)$|^\/shots\/[\w-]+-(home|collection|product|cart)-(phone|desktop)\.jpg$/.test(c.req.path)
+    : c.req.method === 'POST' && /^\/api\/inspections(\/[\w-]+\/ask)?$/.test(c.req.path));
+  const { inside } = addAuth(app, {
+    about: () => ({ public: !!o.publicAudits, claude: !!o.brain }), password: o.password, ip, origins: o.origins, secure: !!o.secureCookie,
     isOpen: (c) => {
+      if (openToAll(c)) return true;
       const shot = c.req.path.match(/^\/shots\/([\w-]+)-(home|collection|product|cart)-(phone|desktop)\.jpg$/);
       return c.req.path === '/collect' || c.req.path.startsWith('/demo-cdn/') || (c.req.method === 'GET' && (/^\/r\/[\w-]+\/report\.pdf$|^\/api\/reports\/[\w-]+$/.test(c.req.path) || (!!shot && !!reported.get(shot[1], shot[1]))));
     },
@@ -74,20 +84,34 @@ export function createApp(o: AppOptions) {
   app.use('/collect', bodyLimit({ maxSize: 2_000, onError: (c) => c.body(null, 413) }));
 
   /* ---------- inspections ---------- */
+  const demoState = (key: string) => setting<DemoState>(db, `demo:${key}`, { repairs: [], installed: [] });
   const row = (id: string) => db.prepare('SELECT * FROM inspections WHERE id = ?').get(id) as Record<string, any> | undefined;
   const full = (id: string) => { const r = row(id); need(r?.status === 'done', 'That inspection was not found.', 404); return { ...(JSON.parse(r.result) as Inspection), id, started: r.started as number }; };
   const steps = new Map<string, { step: string; detail?: string; at: number }[]>();
 
-  const startInspection = (url: URL) => {
+  const forget = (id: string) => {
+    for (const f of readdirSync(shots)) if (f.startsWith(`${id}-`)) rmSync(join(shots, f), { force: true });
+    db.prepare('DELETE FROM inspections WHERE id = ?').run(id);
+  };
+  /** What visitors asked for is kept for two weeks, unless a client report uses it. */
+  const tidy = () => { for (const { id } of db.prepare("SELECT id FROM inspections WHERE visitor = 1 AND started < ? AND status IN ('done','failed') AND id NOT IN (SELECT inspection_id FROM reports UNION SELECT before_id FROM reports WHERE before_id IS NOT NULL)").all(Date.now() - 14 * 86_400_000) as { id: string }[]) forget(id); };
+  tidy();
+  setInterval(tidy, 6 * 3_600_000).unref();
+  const visitorLimit = bucket(4, 4 / 60);
+  const audits = addAudits(app, { db, shots, ip, inside, row, brain: o.brain, dailyLimit: o.dailyLimit ?? 3 });
+
+  const startInspection = (url: URL, visitor = false) => {
     const id = newId();
     const host = url.hostname.toLowerCase();
-    db.prepare("INSERT INTO inspections (id, host, url, status, started) VALUES (?, ?, ?, 'queued', ?)").run(id, host, url.href, Date.now());
+    db.prepare("INSERT INTO inspections (id, host, url, status, started, visitor) VALUES (?, ?, ?, 'queued', ?, ?)").run(id, host, url.href, Date.now(), visitor ? 1 : 0);
+    const store = demoStore(host), before = store && demoState(store.key), untouched = !!before && !before.repairs.length && !before.installed.length;
     steps.set(id, []);
     void jobs.run(async () => {
       db.prepare("UPDATE inspections SET status = 'running' WHERE id = ?").run(id);
       try {
-        const result = await inspect(url.href, { shotDir: shots, id, browser: o.browser, progress: (step, detail) => steps.get(id)?.push({ step, detail, at: Date.now() }) });
-        db.prepare("UPDATE inspections SET status = 'done', finished = ?, host = ?, result = ? WHERE id = ?").run(Date.now(), result.host, JSON.stringify(result), id);
+        const { reading, ...result } = await inspect(url.href, { shotDir: shots, id, browser: o.browser, progress: (step, detail) => steps.get(id)?.push({ step, detail, at: Date.now() }) });
+        db.prepare("UPDATE inspections SET status = 'done', finished = ?, host = ?, result = ?, reading = ? WHERE id = ?").run(Date.now(), result.host, JSON.stringify(result), JSON.stringify(reading satisfies Reading), id);
+        try { audits.start(id, untouched ? store!.key : undefined); } catch (e) { console.error('[audit]', e); } // the inspection stands on its own
       } catch (e) {
         if (!(e instanceof GuardError)) console.error('[inspection]', e);
         db.prepare("UPDATE inspections SET status = 'failed', finished = ?, error = ? WHERE id = ?").run(Date.now(), e instanceof GuardError ? e.message : 'The inspection stopped because of an unexpected error.', id);
@@ -106,36 +130,44 @@ export function createApp(o: AppOptions) {
     need(url.hostname.includes('.') || url.hostname.startsWith('['), 'That does not look like a web address. Try something like yourshop.com.');
     const busy = db.prepare("SELECT id FROM inspections WHERE host = ? AND status IN ('queued','running')").get(url.hostname.toLowerCase()) as { id: string } | undefined;
     if (busy) return c.json({ id: busy.id });
+    const visitor = !inside(c);
     if (!isDemoHost(url.hostname)) {
-      const recent = db.prepare("SELECT id FROM inspections WHERE host = ? AND status = 'done' AND started > ? ORDER BY started DESC").get(url.hostname.toLowerCase(), Date.now() - 10 * 60_000) as { id: string } | undefined;
+      const recent = db.prepare("SELECT id FROM inspections WHERE host = ? AND status = 'done' AND started > ? ORDER BY started DESC").get(url.hostname.toLowerCase(), Date.now() - (visitor ? 24 * 60 : 10) * 60_000) as { id: string } | undefined;
       if (recent) return c.json({ id: recent.id, reused: true });
     }
     need(inspectLimit(ip(c)), 'That is a lot of inspections. Wait a minute, then try again.', 429);
     need(!jobs.full, 'The queue is full. Try again in a minute.', 429);
-    return c.json({ id: startInspection(url) });
+    if (visitor) {
+      const today = db.prepare('SELECT COUNT(*) AS n FROM inspections WHERE visitor = 1 AND started > ?').get(Date.now() - 86_400_000) as { n: number };
+      need(today.n < (o.publicDaily ?? 60), 'That is all for today. Look at one of the example audits, or come back tomorrow.', 429);
+      need(visitorLimit(ip(c)), 'You can audit four shops an hour. Try again later.', 429);
+    }
+    return c.json({ id: startInspection(url, visitor) });
   });
   app.get('/api/inspections/:id', (c) => {
     const r = row(c.req.param('id'));
     need(r, 'That inspection was not found.', 404);
     const base = { id: r.id, host: r.host, url: r.url, status: r.status, error: r.error, started: r.started, finished: r.finished, steps: steps.get(r.id) ?? [] };
-    return c.json(r.status === 'done' ? { ...base, result: JSON.parse(r.result) } : base);
+    return c.json(r.status === 'done' ? { ...base, result: JSON.parse(r.result), audit: audits.view(c, r.id) } : base);
   });
   app.delete('/api/inspections/:id', (c) => {
     const id = c.req.param('id');
     const r = row(id);
     need(r, 'That inspection was not found.', 404);
     need(r.status === 'done' || r.status === 'failed', 'Wait until it has finished.', 409);
-    if (r.result) for (const p of (JSON.parse(r.result) as Inspection).pages) for (const s of [p.phone, p.desktop]) if (s) rmSync(join(shots, s.file), { force: true });
-    db.prepare('DELETE FROM inspections WHERE id = ?').run(id);
+    need(!audits.busy(id), 'Wait until Claude has finished.', 409);
+    forget(id);
     return c.json({ ok: true });
   });
   app.get('/api/stores', (c) => {
     const all = db.prepare("SELECT id, host, started, result FROM inspections WHERE status = 'done' ORDER BY started DESC").all() as { id: string; host: string; started: number; result: string }[];
-    const stores = new Map<string, { host: string; name: string; demo: boolean; runs: { id: string; started: number; findings: number; top: number; lcpMs: number | null }[]; shot: unknown }>();
+    const stores = new Map<string, { host: string; name: string; demo: boolean; runs: { id: string; started: number; findings: number; top: number; lcpMs: number | null; score: number | null; issues: number | null }[]; shot: unknown }>();
+    const mine = inside(c);
     for (const r of all) {
+      if (!mine && !isDemoHost(r.host)) continue; // what others looked at is their business
       const x = JSON.parse(r.result) as Inspection;
       const s = stores.get(r.host) ?? { host: r.host, name: x.profile.name, demo: isDemoHost(r.host), runs: [], shot: x.pages.find((p) => p.kind === 'home')?.desktop ?? null };
-      s.runs.push({ id: r.id, started: r.started, findings: x.findings.length, top: x.findings[0]?.score ?? 0, lcpMs: x.metrics.find((m) => m.page === 'product')?.lcpMs ?? null });
+      s.runs.push({ id: r.id, started: r.started, findings: x.findings.length, top: x.findings[0]?.score ?? 0, lcpMs: x.metrics.find((m) => m.page === 'product')?.lcpMs ?? null, ...audits.short(r.id) });
       stores.set(r.host, s);
     }
     return c.json({ stores: [...stores.values()] });
@@ -155,7 +187,6 @@ export function createApp(o: AppOptions) {
 
   /* ---------- sections and demo stores ---------- */
   app.get('/api/sections', (c) => c.json({ sections: sectionNames().map((name) => ({ name, source: sectionSource(name) })) }));
-  const demoState = (key: string) => setting<DemoState>(db, `demo:${key}`, { repairs: [], installed: [] });
   const demoView = (key: string) => { const s = demoState(key); return { key, host: demoStore(key)!.host, name: demoStore(key)!.shop.name, brief: demoStore(key)!.brief, tagline: demoStore(key)!.tagline, visit: o.hosted ? null : `http://localhost:${o.demoPorts()[key]}`, hero: `/demo-cdn/${key}/files/${demoStore(key)!.hero}.jpg?width=800`, repairs: s.repairs, installed: s.installed.map((i) => ({ section: i.section, slot: i.slot })) }; };
   app.get('/api/demo', (c) => c.json({ stores: demoStores.map((s) => demoView(s.key)), repairs: Object.entries(repairs).map(([id, r]) => ({ id, label: r.label, detail: r.detail })) }));
   const SLOT: Record<string, Slot> = { 'sw-product-gallery': 'gallery', 'sw-delivery-estimate': 'product_form', 'sw-size-help': 'product_form', 'sw-free-shipping-progress': 'cart' };
@@ -301,7 +332,7 @@ export function createApp(o: AppOptions) {
     need(r, 'This report does not exist or has been removed.', 404);
     const x = full(r.inspection_id);
     const { profile, ...rest } = x;
-    return c.json({ agency: setting(db, 'agency', DEFAULT_AGENCY), client: r.client || profile.name, note: r.note, created: r.created, inspection: { ...rest, name: profile.name }, comparison: r.before_id ? compare(full(r.before_id), x) : null });
+    return c.json({ agency: setting(db, 'agency', DEFAULT_AGENCY), client: r.client || profile.name, note: r.note, created: r.created, inspection: { ...rest, name: profile.name }, audit: audits.result(x.id), comparison: r.before_id ? compare(full(r.before_id), x) : null });
   });
   app.get('/r/:token/report.pdf', async (c) => {
     const token = c.req.param('token');
@@ -330,7 +361,7 @@ export function createApp(o: AppOptions) {
     }
   };
   app.all('/api/*', (c) => c.json({ error: 'Not found' }, 404));
-  return { app, startInspection, demoState };
+  return { app, startInspection, demoState, audits };
 }
 
 const pick = (from: unknown, ids: (string | undefined)[]) => {

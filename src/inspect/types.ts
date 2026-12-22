@@ -21,6 +21,8 @@ export interface View {
   lcpMs: number | null; lcp: (Spot & { url: string; lazy: boolean }) | null; cls: number; shifted: Spot[]; fcpMs: number | null; loadMs: number | null; longTaskMs: number;
   resources: Resource[]; transferBytes: number; images: ViewImage[]; lowContrast: (Spot & { ratio: number; needs: number; color: string; background: string })[];
   smallTargets: Spot[]; smallText: Spot[]; overflow: number; overflowBy: Spot | null; buy: Spot | null; price: Spot | null; h1: Spot | null; footer: Spot | null; addForm: Spot | null; cartMain: Spot | null; blocked: number; timedOut: boolean;
+  /** Readable pieces of the page and where they are. */
+  texts: { t: string; box: Box }[]; views: { file: string; device: 'phone' | 'desktop'; from: number; w: number; h: number }[];
 }
 export interface Resource { url: string; type: string; bytes: number; ms: number; blocking: boolean; thirdParty: boolean; app: string | null }
 export interface PageFacts { kind: PageKind; url: string; status: number; ttfbMs: number; doc: Doc; /** Unavailable variants according to products.json. */ soldOut?: number; phone?: View; desktop?: View }

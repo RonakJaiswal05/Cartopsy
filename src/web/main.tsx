@@ -8,6 +8,7 @@ import Home from './Home.tsx';
 
 const Report = lazy(() => import('./Report.tsx'));
 const Compare = lazy(() => import('./Compare.tsx'));
+const Versus = lazy(() => import('./Versus.tsx'));
 const StudioPage = lazy(() => import('./StudioPage.tsx'));
 const Tests = lazy(() => import('./Tests.tsx'));
 const TestDetail = lazy(() => import('./TestDetail.tsx'));
@@ -26,6 +27,8 @@ createRoot(document.getElementById('root')!).render(
       <Route path="/"><Home /></Route>
       <Route path="/i/:id">{(p) => <Report key={p.id} id={p.id} />}</Route>
       <Route path="/compare/:a/:b">{(p) => <Compare key={p.a + p.b} a={p.a} b={p.b} />}</Route>
+      <Route path="/versus/:a/:b">{(p) => <Versus key={p.a + p.b} a={p.a} b={p.b} />}</Route>
+      <Route path="/versus"><Versus /></Route>
       <Route path="/studio/:section?">{(p) => <StudioPage section={p.section} />}</Route>
       <Route path="/tests"><Tests /></Route>
       <Route path="/tests/:key">{(p) => <TestDetail key={p.key} id={p.key} />}</Route>

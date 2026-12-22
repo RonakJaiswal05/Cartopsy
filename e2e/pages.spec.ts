@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 import { latest, watch } from './helpers.ts';
 
 const pages: Record<string, (id: string) => string> = {
-  home: () => '/', report: (id) => `/i/${id}`, comparison: (id) => `/compare/${id}/${id}`, studio: () => '/studio/sw-comparison-table?shop=kettlewick.test', tests: () => '/tests', 'test detail': () => '/tests/demo-size-help', checks: () => '/checks', missing: () => '/nowhere',
+  home: () => '/', 'audit fixes': (id) => `/i/${id}`, 'audit words': (id) => `/i/${id}#words`, 'audit doubts': (id) => `/i/${id}#doubts`, 'audit tests': (id) => `/i/${id}#tests`, measured: (id) => `/i/${id}#measured`, ask: (id) => `/i/${id}#ask`, 'two shops': () => '/versus', versus: (id) => `/versus/${id}/${id}`, comparison: (id) => `/compare/${id}/${id}`, studio: () => '/studio/sw-comparison-table?shop=kettlewick.test', tests: () => '/tests', 'test detail': () => '/tests/demo-size-help', checks: () => '/checks', missing: () => '/nowhere',
 };
 for (const [name, path] of Object.entries(pages)) for (const [size, viewport] of Object.entries({ desktop: { width: 1360, height: 860 }, tablet: { width: 768, height: 1024 }, phone: { width: 390, height: 844 }, small: { width: 320, height: 640 } })) {
   test(`${name} on ${size}: no errors, no sideways scroll, no accessibility violations`, async ({ page }) => {

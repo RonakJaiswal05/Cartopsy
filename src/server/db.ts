@@ -9,7 +9,8 @@ import { randomBytes } from 'node:crypto';
 import { dirname } from 'node:path';
 
 export type Db = DatabaseSync;
-export function openDb(path: string): Db {
+/** `visiting` opens the database of a server that may be running, so it leaves unfinished work alone. */
+export function openDb(path: string, visiting = false): Db {
   if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
   const db = new DatabaseSync(path);
   db.exec(`
@@ -30,9 +31,20 @@ export function openDb(path: string): Db {
       PRIMARY KEY (experiment, visitor, event)
     ) WITHOUT ROWID;
     CREATE TABLE IF NOT EXISTS experiment_days (experiment TEXT NOT NULL REFERENCES experiments ON DELETE CASCADE, day INTEGER NOT NULL, an INTEGER, ax INTEGER, bn INTEGER, bx INTEGER, PRIMARY KEY (experiment, day));
+    CREATE TABLE IF NOT EXISTS audits (
+      inspection_id TEXT PRIMARY KEY REFERENCES inspections ON DELETE CASCADE, status TEXT NOT NULL CHECK (status IN ('waiting','running','done','failed')),
+      error TEXT, result TEXT, cost REAL NOT NULL DEFAULT 0, started INTEGER NOT NULL, finished INTEGER
+    );
+    CREATE TABLE IF NOT EXISTS spending (day TEXT PRIMARY KEY, usd REAL NOT NULL);
   `);
+  // Added after the first version. SQLite has no "ADD COLUMN IF NOT EXISTS".
+  const columns = new Set((db.prepare('PRAGMA table_info(inspections)').all() as { name: string }[]).map((c) => c.name));
+  if (!columns.has('reading')) db.exec('ALTER TABLE inspections ADD COLUMN reading TEXT');
+  if (!columns.has('visitor')) db.exec('ALTER TABLE inspections ADD COLUMN visitor INTEGER NOT NULL DEFAULT 0');
+  if (visiting) return db;
   // A restart in the middle of an inspection must not leave it running for ever.
   db.prepare("UPDATE inspections SET status = 'failed', error = 'The server restarted during this inspection.' WHERE status IN ('queued', 'running')").run();
+  db.prepare("UPDATE audits SET status = 'failed', error = 'The server restarted during this audit.' WHERE status IN ('waiting', 'running')").run();
   return db;
 }
 export const newId = (bytes = 9) => randomBytes(bytes).toString('base64url');

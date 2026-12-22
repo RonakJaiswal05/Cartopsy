@@ -1,56 +1,122 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { Link } from 'wouter';
 import type { Inspection } from '../inspect/crawl.ts';
 import type { Box, Evidence, Finding, PageKind } from '../inspect/types.ts';
+import type { AuditView } from '../server/audits.ts';
 import { post, useApi } from './api.ts';
+import Ask from './Ask.tsx';
+import { Doubts, Issues, Lenses, Rewrites, TestIdeas } from './AuditParts.tsx';
 import type { DemoRow, StoreRow } from './Home.tsx';
 import { useInspect } from './Home.tsx';
 import ShareDialog from './Share.tsx';
-import { CopyButton, DownTicks, fmtBytes, fmtMs, fmtTime, NumberBox, num, pageName, pct, Problem, Prose, Shell, Ticks, useTitle, Waiting, Scroll } from './ui.tsx';
+import { CopyButton, DownTicks, fmtBytes, fmtMs, fmtTime, NumberBox, num, pageName, pct, Problem, Prose, Shell, Ticks, useSession, useTitle, Waiting, Scroll } from './ui.tsx';
 
-export interface Job { id: string; host: string; url: string; status: 'queued' | 'running' | 'done' | 'failed'; error: string | null; started: number; finished: number | null; steps: { step: string; detail?: string; at: number }[]; result?: Inspection }
+export interface Job { id: string; host: string; url: string; status: 'queued' | 'running' | 'done' | 'failed'; error: string | null; started: number; finished: number | null; steps: { step: string; detail?: string; at: number }[]; result?: Inspection; audit?: AuditView }
 
 export default function Report({ id }: { id: string }) {
   const job = useApi<Job>(`/api/inspections/${id}`);
-  const live = job.data?.status === 'queued' || job.data?.status === 'running';
-  useEffect(() => { if (!live) return; const t = setInterval(() => void job.reload(), 700); return () => clearInterval(t); }, [live, job.reload]);
-  useTitle(job.data?.result?.profile.name ?? job.data?.host ?? 'Inspection');
+  const live = job.data?.status === 'queued' || job.data?.status === 'running', reading = job.data?.audit?.status === 'waiting' || job.data?.audit?.status === 'running';
+  useEffect(() => { if (!live && !reading) return; const t = setInterval(() => void job.reload(), live ? 700 : 2500); return () => clearInterval(t); }, [live, reading, job.reload]);
+  useTitle(job.data?.result?.profile.name ?? job.data?.host ?? 'Audit');
   if (job.error) return <Shell><Problem retry={job.reload}>{job.error}</Problem></Shell>;
   if (!job.data) return <Shell><Waiting /></Shell>;
-  if (job.data.status === 'failed') return <Shell band={<h1>{job.data.host} could not be inspected</h1>}><Problem>{job.data.error}</Problem><p><Link href="/" className="btn">Try another address</Link></p></Shell>;
+  if (job.data.status === 'failed') return <Shell band={<h1>{job.data.host} could not be read</h1>}><Problem>{job.data.error}</Problem><p><Link href="/" className="btn">Try another address</Link></p></Shell>;
   if (!job.data.result) return <Shell band={<Progress job={job.data} />} />;
-  return <Findings job={job.data} x={job.data.result} />;
+  return <Whole job={job.data} x={job.data.result} reload={job.reload} />;
 }
 
 function Progress({ job }: { job: Job }) {
-  // Four pages, each fetched and then opened twice, plus the start and the end.
-  const share = Math.min(0.97, (job.steps.length + 0.4) / 14);
+  // How many pages there are is not known at the start. The tape slows down as it goes and never claims to be done.
+  const n = job.steps.length, share = Math.min(0.97, (n + 0.4) / (n + 7));
   return (
     <section className="measuring">
-      <h1>Measuring {job.host}</h1>
-      <p className="lead">{job.status === 'queued' ? 'Waiting for its turn.' : 'This takes 10 to 40 seconds. Pages are opened one at a time.'}</p>
+      <h1>Reading {job.host}</h1>
+      <p className="lead">{job.status === 'queued' ? 'Waiting for its turn.' : 'This takes one to three minutes. Pages are opened one at a time, so the shop does not notice.'}</p>
       <div className="measuring__track"><div className="measuring__tape" style={{ width: `${share * 100}%` }}><Ticks length={2400} height={46} /></div></div>
-      <ol className="steps" aria-live="polite">{job.steps.map((s, i) => <li key={i}>{s.step}{s.detail && <small>{s.detail}</small>}</li>)}</ol>
+      <ol className="steps" aria-live="polite">{job.steps.slice(-9).map((s, i) => <li key={Math.max(0, n - 9) + i}>{s.step}{s.detail && <small>{s.detail}</small>}</li>)}</ol>
     </section>
   );
+}
+
+type Tab = 'fix' | 'words' | 'doubts' | 'tests' | 'measured' | 'ask';
+function Whole({ job, x, reload }: { job: Job; x: Inspection; reload: () => Promise<void> }) {
+  const view = job.audit, a = view?.result ?? null;
+  const session = useSession(), inside = !!session?.inside;
+  const [share, setShare] = useState(false), [error, setError] = useState('');
+  const stores = useApi<{ stores: StoreRow[] }>('/api/stores');
+  const history = stores.data?.stores.find((s) => s.host === x.host);
+  const at = history?.runs.findIndex((r) => r.id === job.id) ?? -1;
+  const before = at >= 0 ? history?.runs[at + 1] : undefined, newer = at > 0 ? history?.runs[0] : undefined;
+  const tabs: [Tab, string, number?][] = a ? [['fix', 'What to fix', a.issues.length], ['words', 'New words', a.rewrites.length], ['doubts', 'Doubts', a.doubts.length], ['tests', 'Tests', a.tests.length], ['measured', 'Measured', x.findings.length], ['ask', 'Ask Claude']] : [];
+  const wanted = () => location.hash.slice(1) as Tab;
+  const [chosen, setChosen] = useState<Tab>(wanted);
+  useEffect(() => { const f = () => setChosen(wanted()); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
+  const tab: Tab = !a ? 'measured' : tabs.some((t) => t[0] === chosen) ? chosen : 'fix';
+  useEffect(() => { const el = document.getElementById(`tab-${tab}`), bar = el?.parentElement; if (el && bar) bar.scrollLeft = el.offsetLeft - bar.offsetLeft - 24; }, [tab]);
+  const pick = (t: Tab) => { rememberTab(t); setChosen(t); };
+  const keys = (e: KeyboardEvent) => {
+    const i = tabs.findIndex((t) => t[0] === tab), to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key];
+    if (to === undefined) return;
+    e.preventDefault(); const next = tabs[(to + tabs.length) % tabs.length][0]; pick(next); document.getElementById(`tab-${next}`)?.focus();
+  };
+  const again = () => post(`/api/inspections/${job.id}/audit`).then(() => { setError(''); return reload(); }, (e) => setError((e as Error).message));
+  const pages = x.read?.length ?? x.pages.length;
+  return (
+    <Shell wide band={<>
+      <header className="report-head">
+        <div>
+          <h1>{x.profile.name}</h1>
+          <p><a href={x.url} rel="noreferrer noopener" target="_blank">{x.host}</a>, {pages} pages read {fmtTime(job.started)}{x.theme ? `. Theme: ${x.theme.name}${x.theme.version ? ` ${x.theme.version}` : ''}` : ''}{x.isShopify ? '' : '. This does not look like a Shopify store, so some checks may not fit'}.{view?.cost != null && ` This audit cost $${view.cost.toFixed(2)}.`}</p>
+        </div>
+        <div className="row">
+          {newer && <Link className="btn quiet" href={`/i/${newer.id}`}>Go to the latest</Link>}
+          {before && <Link className="btn quiet" href={`/compare/${before.id}/${job.id}`}>Compare with {fmtTime(before.started)}</Link>}
+          <Link className="btn quiet" href={`/versus?mine=${encodeURIComponent(x.host)}`}>Compare with another shop</Link>
+          {inside && <button className="btn" onClick={() => setShare(true)}>Make a client report</button>}
+        </div>
+      </header>
+      {a && <div className="judged">
+        <div className="judged__score"><p><b>{a.score}</b> out of 100</p><p className="verdict">{a.verdict}</p></div>
+        <Lenses a={a} />
+      </div>}
+      {!a && view && <Pending view={view} host={x.host} pages={pages} inside={inside} error={error} again={again} />}
+    </>}>
+      {!x.browser && <div className="problem">Chrome or Chromium was not found on this computer, so speed, contrast and layout were not measured. {x.skipped.length} checks were skipped.</div>}
+      {a && <div className="parts" role="tablist" aria-label="Parts of the audit" onKeyDown={keys}>{tabs.map(([t, label, n]) => <button key={t} id={`tab-${t}`} role="tab" aria-selected={t === tab} aria-controls="part" tabIndex={t === tab ? 0 : -1} onClick={() => pick(t)}>{label}{n != null && <span>{n}</span>}</button>)}</div>}
+      <div {...(a ? { id: 'part', role: 'tabpanel', 'aria-labelledby': `tab-${tab}` } : {})} className="part">
+        {a && tab === 'fix' && <Issues a={a} x={x} inside={inside} />}
+        {a && tab === 'words' && <Rewrites a={a} />}
+        {a && tab === 'doubts' && <Doubts a={a} />}
+        {a && tab === 'tests' && <TestIdeas a={a} inside={inside} />}
+        {tab === 'measured' && <Findings job={job} x={x} inside={inside} history={history} />}
+        {a && tab === 'ask' && <Ask id={job.id} name={x.profile.name} view={view!} />}
+      </div>
+      {share && <ShareDialog inspection={job.id} before={before?.id} name={x.profile.name} onClose={() => setShare(false)} />}
+    </Shell>
+  );
+}
+/** The tab is part of the address, so it can be shared, without filling up the back button. */
+const rememberTab = (t: Tab) => window.history.replaceState(null, '', `${location.pathname}#${t}`);
+
+function Pending({ view, host, pages, inside, error, again }: { view: AuditView; host: string; pages: number; inside: boolean; error: string; again: () => void }) {
+  if (view.status === 'waiting' || view.status === 'running') return <div className="pending" role="status"><p className="verdict">{view.status === 'waiting' ? 'The measurements are ready. Claude starts in a moment.' : `Claude is reading ${pages} pages and writing the audit.`}</p><p>This takes a minute or two. Until then, here is what we measured.</p><div className="pending__tape" aria-hidden="true"><Ticks length={2400} height={28} /></div></div>;
+  if (view.status === 'failed') return <div className="pending" role="alert"><p className="verdict">The audit is missing. {view.error}</p><p>The measurements below are complete.</p>{error && <p className="field-error">{error}</p>}{inside && view.open && <button className="btn" onClick={again}>Ask Claude again</button>}</div>;
+  return <div className="pending"><p className="verdict">These are the measurements only. {host.endsWith('.test') ? 'The saved audit describes this shop before your repairs, so it is not shown here.' : 'Claude is not connected on this server, so nobody has judged the words, the offer or the trust.'}</p>
+    {inside && !view.open && <p>Set ANTHROPIC_API_KEY to get audits here. Or use the Claude you already have: <code>npm run brief -- {host}</code></p>}
+    {inside && view.open && <button className="btn" onClick={again}>Ask Claude for an audit</button>}{error && <p className="field-error">{error}</p>}</div>;
 }
 
 type Region = { n: number; box: Box; label: string; id: string };
 const severity = (score: number) => (score >= 60 ? 'high' : score >= 35 ? 'mid' : 'low');
 export const severityWord = { high: 'Fix first', mid: 'Worth fixing', low: 'Tidy up' } as const;
 
-function Findings({ job, x }: { job: Job; x: Inspection }) {
+function Findings({ job, x, inside, history }: { job: Job; x: Inspection; inside: boolean; history?: StoreRow }) {
   const kinds = x.pages.filter((p) => p.phone || p.desktop).map((p) => p.kind);
   const first = x.findings.find((f) => f.evidence.some((e) => e.type === 'region')) ?? x.findings[0];
   const [open, setOpen] = useState<string | null>(first?.id ?? null);
   const [page, setPage] = useState<PageKind>(first?.page ?? kinds[0] ?? 'home');
   const regionShot = (f?: Finding) => f?.evidence.find((e): e is Extract<Evidence, { type: 'region' }> => e.type === 'region')?.shot;
   const [device, setDevice] = useState<'phone' | 'desktop'>(regionShot(first)?.includes('desktop') ? 'desktop' : 'phone');
-  const [share, setShare] = useState(false);
-  const stores = useApi<{ stores: StoreRow[] }>('/api/stores');
-  const history = stores.data?.stores.find((s) => s.host === x.host);
-  const at = history?.runs.findIndex((r) => r.id === job.id) ?? -1;
-  const before = at >= 0 ? history?.runs[at + 1] : undefined, newer = at > 0 ? history?.runs[0] : undefined;
 
   const shot = x.pages.find((p) => p.kind === page)?.[device];
   const regions = useMemo<Region[]>(() => x.findings.flatMap((f, i) => f.evidence.flatMap((e) => (e.type === 'region' && e.shot === shot?.file ? [{ n: i + 1, box: e.box, label: e.label, id: f.id }] : [])).slice(0, 1)), [x, shot]);
@@ -62,29 +128,14 @@ function Findings({ job, x }: { job: Job; x: Inspection }) {
   };
 
   const count = (l: 'high' | 'mid' | 'low') => x.findings.filter((f) => severity(f.score) === l).length;
-  const top = (
+  return (
     <>
-      <header className="report-head">
-        <div>
-          <h1>{x.profile.name}</h1>
-          <p><a href={x.url} rel="noreferrer noopener" target="_blank">{x.host}</a>, inspected {fmtTime(job.started)}{x.theme ? `. Theme: ${x.theme.name}${x.theme.version ? ` ${x.theme.version}` : ''}` : ''}{x.isShopify ? '' : '. This does not look like a Shopify store, so some checks may not fit'}.</p>
-        </div>
-        <div className="row">
-          {newer && <Link className="btn quiet" href={`/i/${newer.id}`}>Go to the latest</Link>}
-          {before && <Link className="btn quiet" href={`/compare/${before.id}/${job.id}`}>Compare with {fmtTime(before.started)}</Link>}
-          <button className="btn" onClick={() => setShare(true)}>Make a client report</button>
-        </div>
-      </header>
-      <div className="tally">
+      <div className="tally tally--paper">
         <p className="verdict">{summary(x)}</p>
         {x.findings.length > 0 && <div><div className="levels__bar" aria-hidden="true">{(['high', 'mid', 'low'] as const).map((l) => count(l) > 0 && <i key={l} className={`l-${l}`} style={{ flex: count(l) }} />)}</div><dl className="levels">
           {(['high', 'mid', 'low'] as const).map((l) => <div key={l}><dt><i className={`l-${l}`} />{severityWord[l]}</dt><dd>{count(l)}</dd></div>)}
         </dl></div>}
       </div>
-    </>
-  );
-  return (
-    <Shell wide band={top}>
       {!x.browser && <div className="problem">Chrome or Chromium was not found on this computer, so speed, contrast and layout were not measured. {x.skipped.length} checks were skipped.</div>}
       <div className="inspect">
         <section className="sheet mat" aria-label="Screenshots with the findings marked">
@@ -96,7 +147,7 @@ function Findings({ job, x }: { job: Job; x: Inspection }) {
         </section>
 
         <section className="findings" aria-labelledby="findings-h">
-          <h2 id="findings-h">{x.findings.length} findings, most useful first</h2>
+          <h2 id="findings-h">{x.findings.length} measured findings, most useful first</h2>
           <details className="how"><summary>How the order is decided</summary><p>Each finding gets a score out of 100: impact × how many shoppers meet it × how sure we are × how bad it is here. Impact is our judgement and the reason is written on every finding. The rest is measured. A higher score means "do this sooner". It is not a forecast of sales.</p></details>
           <ol className="flist">
             {x.findings.map((f, i) => (
@@ -106,7 +157,7 @@ function Findings({ job, x }: { job: Job; x: Inspection }) {
                   <span className="f__title">{f.title}<small>{pageName[f.page]}. {f.effort === 'minutes' ? 'Takes minutes' : `Takes about ${f.effort}`}</small></span>
                   <span className="f__level"><span className={`pill pill--${severity(f.score)}`}>{severityWord[severity(f.score)]}</span><span className="f__score" aria-hidden="true"><i style={{ width: `${f.score}%` }} /></span></span>
                 </button></h3>
-                {open === f.id && <FindingBody f={f} host={x.host} />}
+                {open === f.id && <FindingBody f={f} host={inside ? x.host : undefined} />}
               </li>
             ))}
           </ol>
@@ -125,7 +176,7 @@ function Findings({ job, x }: { job: Job; x: Inspection }) {
       </section>
 
       <div className="twocol">
-        <WhatIf currency={x.profile.currency} />
+        <WhatIf currency={x.profile.currency} inside={inside} />
         <section className="sheet-card">
           <h2>{x.passed.length} checks passed</h2>
           <ul className="passed">{x.passed.map((p) => <li key={p.id}>{p.title}</li>)}</ul>
@@ -133,10 +184,9 @@ function Findings({ job, x }: { job: Job; x: Inspection }) {
           {x.robotsBlocked.length > 0 && <p className="note">Not visited because robots.txt asks machines not to: {x.robotsBlocked.join(', ')}.</p>}
         </section>
       </div>
-      <DemoPanel host={x.host} />
-      {history && history.runs.length > 1 && <section><h2>Every inspection of this shop</h2><Scroll><table className="list"><thead><tr><th>When</th><th className="n">Findings</th><th className="n">Main picture, product page</th><th>Compare</th></tr></thead><tbody>{history.runs.map((r, i) => <tr key={r.id} aria-current={r.id === job.id ? 'true' : undefined}><td><Link href={`/i/${r.id}`}>{fmtTime(r.started)}</Link>{r.id === job.id && <small>You are here</small>}</td><td className="n">{r.findings}</td><td className="n">{r.lcpMs ? fmtMs(r.lcpMs) : 'Not measured'}</td><td>{history.runs[i + 1] ? <Link href={`/compare/${history.runs[i + 1].id}/${r.id}`}>With the one before</Link> : 'The first one'}</td></tr>)}</tbody></table></Scroll></section>}
-      {share && <ShareDialog inspection={job.id} before={before?.id} name={x.profile.name} onClose={() => setShare(false)} />}
-    </Shell>
+      {inside && <DemoPanel host={x.host} />}
+      {history && history.runs.length > 1 && <section><h2>Every audit of this shop</h2><Scroll><table className="list"><thead><tr><th>When</th><th className="n">Findings</th><th className="n">Main picture, product page</th><th>Compare</th></tr></thead><tbody>{history.runs.map((r, i) => <tr key={r.id} aria-current={r.id === job.id ? 'true' : undefined}><td><Link href={`/i/${r.id}`}>{fmtTime(r.started)}</Link>{r.id === job.id && <small>You are here</small>}</td><td className="n">{r.findings}</td><td className="n">{r.lcpMs ? fmtMs(r.lcpMs) : 'Not measured'}</td><td>{history.runs[i + 1] ? <Link href={`/compare/${history.runs[i + 1].id}/${r.id}`}>With the one before</Link> : 'The first one'}</td></tr>)}</tbody></table></Scroll></section>}
+    </>
   );
 }
 
@@ -211,7 +261,7 @@ export function EvidenceView({ e, forClient }: { e: Evidence; forClient?: boolea
   );
 }
 
-function WhatIf({ currency }: { currency: string }) {
+function WhatIf({ currency, inside }: { currency: string; inside: boolean }) {
   const [v, set] = useState({ visits: 10000, rate: 2, order: 50, lift: 5 });
   const money = (n: number) => new Intl.NumberFormat('en-GB', { style: 'currency', currency, maximumFractionDigits: 0 }).format(n);
   let ok = true;
@@ -229,7 +279,7 @@ function WhatIf({ currency }: { currency: string }) {
         <label>If that share rose by <NumberBox value={v.lift} min={0} max={500} unit="%" onChange={(lift) => set({ ...v, lift })} /></label>
       </div>
       <p className="whatif__out"><strong>{show((then - now) * v.order)} more a month</strong> {num(now)} orders would become {num(then)}.</p>
-      <p className="note">An estimate made only from the four numbers above. To find out whether a change really works, <Link href="/tests">test it</Link>.</p>
+      <p className="note">An estimate made only from the four numbers above. To find out whether a change really works, {inside ? <Link href="/tests">test it</Link> : 'test it'}.</p>
     </section>
   );
 }

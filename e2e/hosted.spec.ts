@@ -33,7 +33,7 @@ test('asks for the password, then works, and a client report needs none', async 
   await expect(page.getByRole('alert')).toHaveText('That is not the password.');
   await page.getByLabel('Password').fill(PASSWORD);
   await page.getByRole('button', { name: 'Log in' }).click();
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('Measure a shop');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Find out why');
   await expect(page.getByRole('link', { name: 'Visit the shop' })).toHaveCount(0);
 
   type Stores = { stores: { runs: { id: string }[] }[] };
@@ -46,7 +46,7 @@ test('asks for the password, then works, and a client report needs none', async 
   const refused: string[] = [];
   client.on('response', (r) => { if (r.status() >= 400) refused.push(r.url()); });
   await client.goto(`${HOME}/r/${token}`);
-  await expect(client.getByRole('heading', { level: 1 })).toContainText('Shop inspection');
+  await expect(client.getByRole('heading', { level: 1 })).toContainText('Shop audit');
   await client.waitForLoadState('networkidle');
   expect(refused).toEqual([]);
   const pdf = await client.request.get(`${HOME}/r/${token}/report.pdf`);

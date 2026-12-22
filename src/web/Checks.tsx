@@ -1,12 +1,13 @@
 import { Link } from 'wouter';
 import type { Finding } from '../inspect/types.ts';
 import { useApi } from './api.ts';
-import { Problem, Prose, Shell, useTitle, Waiting } from './ui.tsx';
+import { Problem, Prose, Shell, useSession, useTitle, Waiting } from './ui.tsx';
 
 const slug = (a: string) => a.toLowerCase().replace(/\W+/g, '-');
 export default function Checks() {
   useTitle('What is checked');
   const { data, error } = useApi<{ rules: (Finding & { needsBrowser?: boolean })[]; reach: Record<string, number> }>('/api/rules');
+  const inside = !!useSession()?.inside;
   if (error) return <Shell><Problem>{error}</Problem></Shell>;
   if (!data) return <Shell><Waiting /></Shell>;
   const areas = [...new Set(data.rules.map((r) => r.area))];
@@ -24,7 +25,7 @@ export default function Checks() {
               <ul className="rules" role="list">{data.rules.filter((r) => r.area === a).map((r) => (
                 <li key={r.id}>
                   <div><h3>{r.title}</h3><p>{r.impactReason}</p><p className="note"><span className="impact" aria-hidden="true">{[1, 2, 3, 4, 5].map((n) => <i key={n} className={n <= r.impact ? 'on' : ''} />)}</span>Impact {r.impact} of 5. {r.needsBrowser ? 'Needs a browser' : 'Read from the page source'}.</p></div>
-                  <div><p><Prose html={r.fix} />{r.section && <> <Link href={`/studio/${r.section}`}>Open the section</Link></>}</p></div>
+                  <div><p><Prose html={r.fix} />{r.section && inside && <> <Link href={`/studio/${r.section}`}>Open the section</Link></>}</p></div>
                 </li>))}</ul></section>
           ))}
         </div>

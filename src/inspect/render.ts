@@ -154,23 +154,44 @@ async function measure(browser: Browser, proxy: GuardProxy, shotDir: string, url
     await page.waitForLoadState('networkidle', { timeout: 2500 }).catch(() => {});
 
     await page.evaluate(HIDE_POPUPS).catch(() => {});
-    const data = (await page.evaluate(COLLECT)) as Omit<View, 'device' | 'shot' | 'width' | 'screen' | 'dpr' | 'resources' | 'transferBytes' | 'blocked' | 'timedOut'> & { tokens: Tokens; html: string; widgetText: string };
+    const data = (await page.evaluate(COLLECT)) as Omit<View, 'device' | 'shot' | 'width' | 'screen' | 'dpr' | 'resources' | 'transferBytes' | 'blocked' | 'timedOut' | 'views'> & { tokens: Tokens; html: string; widgetText: string };
     const { tokens, html, widgetText, ...rest } = data;
     const height = Math.min(rest.height, 5600);
     await page.evaluate(HIDE_POPUPS).catch(() => {}); // some arrive late
     const jpeg = await page.screenshot({ type: 'jpeg', quality: 72, scale: device === 'phone' ? 'device' : 'css', clip: { x: 0, y: 0, width: profile.width, height }, fullPage: true, animations: 'disabled', timeout: 12_000 });
     writeFileSync(join(shotDir, shotName), jpeg);
+    const views = await pieces(page, shotDir, shotName, device, height);
 
     const resources = [...live.values()].filter((r) => !r.url.startsWith('data:')).map(({ start: _, ...r }) => r);
     const bytes = new Map(resources.map((r) => [r.url, r.bytes]));
     for (const i of rest.images) i.bytes = bytes.get(i.src) ?? 0;
     return {
       tokens, html: String(html).slice(0, 5_000_000), widgetText: String(widgetText).slice(0, 60_000),
-      view: { ...rest, lcpMs: early.lcp ? Math.round(early.lcp) : rest.lcpMs, cls: Math.round(early.cls * 1000) / 1000, longTaskMs: Math.round(early.long), device, shot: shotName, width: profile.width, height, screen: profile.height, dpr: profile.dpr, resources: resources.sort((a, b) => b.bytes - a.bytes).slice(0, 200), transferBytes: Math.max(transferEarly, 0), blocked: proxy.blocked.length, timedOut },
+      view: { ...rest, lcpMs: early.lcp ? Math.round(early.lcp) : rest.lcpMs, cls: Math.round(early.cls * 1000) / 1000, longTaskMs: Math.round(early.long), device, shot: shotName, width: profile.width, height, screen: profile.height, dpr: profile.dpr, resources: resources.sort((a, b) => b.bytes - a.bytes).slice(0, 200), transferBytes: Math.max(transferEarly, 0), blocked: proxy.blocked.length, timedOut, views, texts: cleanTexts(rest.texts) },
     };
   } finally {
     await context.close();
   }
+}
+
+/** Pages come from strangers, and this list came from inside one. */
+const cleanTexts = (list: unknown): View['texts'] => (Array.isArray(list) ? list : []).slice(0, 500).flatMap((x) => {
+  const b = x?.box, ok = typeof x?.t === 'string' && b && [b.x, b.y, b.w, b.h].every((v) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) < 100_000);
+  return ok ? [{ t: x.t.slice(0, 400), box: { x: b.x, y: b.y, w: b.w, h: b.h } }] : [];
+});
+
+/** How many screens' worth of pieces Claude gets of each page. One tall picture would be shrunk until nobody can read it. */
+const PIECE = { phone: { h: 1000, most: 3 }, desktop: { h: 900, most: 1 } };
+async function pieces(page: import('playwright-core').Page, shotDir: string, shotName: string, device: 'phone' | 'desktop', height: number): Promise<View['views']> {
+  const { width, dpr } = PROFILES[device], { h, most } = PIECE[device], out: View['views'] = [];
+  for (let i = 0; i < most && i * h < height - 60; i++) {
+    const file = shotName.replace(/\.jpg$/, `-part${i + 1}.jpg`), tall = Math.min(h, height - i * h);
+    try {
+      writeFileSync(join(shotDir, file), await page.screenshot({ type: 'jpeg', quality: 70, scale: device === 'phone' ? 'device' : 'css', clip: { x: 0, y: i * h, width, height: tall }, fullPage: true, animations: 'disabled', timeout: 8000 }));
+      out.push({ file, device, from: i * h, w: width * (device === 'phone' ? dpr : 1), h: tall * (device === 'phone' ? dpr : 1) });
+    } catch { break; }
+  }
+  return out;
 }
 
 /** Same shop, or Shopify serving the shop's own files. */
