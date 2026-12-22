@@ -58,7 +58,9 @@ export function verify(raw: AuditAnswer, reading: Reading, x: Inspection, by: { 
     if (!first) return null;
     // The smallest piece of text that has the quote in it; failing that, the largest that is part of the quote.
     const flat = p.spots.map((s) => ({ ...s, f: squash(s.t) }));
-    const around = flat.filter((s) => s.f.includes(first)).sort((a, b) => a.f.length - b.f.length || a.box.w * a.box.h - b.box.w * b.box.h)[0];
+    // Said twice, as a price often is, the one higher up is meant. An element and its parent start at nearly the same height, and there the smaller box is better.
+    const have = flat.filter((s) => s.f.includes(first)), least = Math.min(...have.map((s) => s.f.length)), short = have.filter((s) => s.f.length === least), top = Math.min(...short.map((s) => s.box.y));
+    const around = short.filter((s) => s.box.y < top + 40).sort((a, b) => a.box.w * a.box.h - b.box.w * b.box.h)[0];
     const within = around ?? flat.filter((s) => s.f.length > 3 && s.f.length >= first.length * 0.3 && first.includes(s.f)).sort((a, b) => b.f.length - a.f.length)[0];
     if (!within || within.box.y > p.shot.h) return null;
     return { shot: p.shot.file, w: p.shot.w, h: p.shot.h, box: within.box, label: clip(label, 90) };

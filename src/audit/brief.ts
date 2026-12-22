@@ -22,7 +22,7 @@ What to write
 - 2 to 5 strengths, so the owner knows what to keep.
 
 Rules
-- Proof. Every quote, "before" and "near" is copied character for character from the text of a page. A program looks each one up and throws away what it cannot find. When you say something is missing, list the words you searched for; the program searches for them too. Search for the plain word ("return", "deliver"), and check the page yourself first.
+- Proof. Every quote, "before" and "near" is copied character for character from the text of a page. A program looks each one up and throws away what it cannot find. When you say something is missing, list the words you searched for; the program searches for them too. Search for the plain word ("return", "deliver"), and check the page yourself first. Where a page ends in <cut>, what you miss may be in the rest: do not call it missing or not answered.
 - Honesty. Use only facts that are in the pages. Never invent a guarantee, a number, a review, a customer, a deadline or a scarcity. Where a rewrite needs a fact you do not have, leave a gap in square brackets, such as [number of days].
 - Never promise a result. No "increases conversion by 20%". You cannot know.
 - No tricks: no fake urgency, hidden costs or guilt.
@@ -33,10 +33,12 @@ Rules
 /** So that no page can close its own tag and speak outside it. */
 const safe = (s: string) => s.replace(/</g, '‹').replace(/>/g, '›');
 const kindName: Record<string, string> = { delivery: 'delivery policy', returns: 'returns policy', questions: 'questions', sizing: 'size guide', article: 'blog article', page: 'other page' };
-const FULL = 12_000, REST = 4500;
+/** How much of a page Claude gets. The pages that answer questions are given as far as the ones with pictures. */
+const FULL = 12_000, REST = 5000, ANSWERS = new Set(['delivery', 'returns', 'questions', 'sizing']);
+const start = (p: ReadPage) => { const most = p.views.length || p.n <= 4 || ANSWERS.has(p.kind) ? FULL : REST; return safe(p.text.slice(0, most)) + (p.text.length > most ? '\n<cut>The page goes on. You were not given the rest.</cut>' : ''); };
 
 export function describeShop(reading: Reading, x: Inspection): string {
-  const page = (p: ReadPage) => `<page n="${p.n}" kind="${kindName[p.kind] ?? p.kind}" path="${safe(new URL(p.url).pathname)}">\n<title>${safe(p.title)}</title>\n${p.description ? `<search_description>${safe(p.description)}</search_description>\n` : ''}${safe(p.text.slice(0, p.views.length || p.n <= 4 ? FULL : REST))}\n</page>`;
+  const page = (p: ReadPage) => `<page n="${p.n}" kind="${kindName[p.kind] ?? p.kind}" path="${safe(new URL(p.url).pathname)}">\n<title>${safe(p.title)}</title>\n${p.description ? `<search_description>${safe(p.description)}</search_description>\n` : ''}${start(p)}\n</page>`;
   const goods = x.profile.products.slice(0, 24).map((p) => { const v = p.variants[0]; return `- ${safe(p.title)}${p.product_type ? ` (${safe(p.product_type)})` : ''}: ${v.price} ${x.profile.currency}${v.compare_at_price && Number(v.compare_at_price) > Number(v.price) ? `, was ${v.compare_at_price}` : ''}${p.variants.every((y) => y.available === false) ? ', sold out' : ''}`; });
   return `<shop address="${safe(x.host)}">
 ${reading.pages.map(page).join('\n')}

@@ -34,6 +34,8 @@ export const testShop = (host: string) => describe(`practice shop ${host}`, () =
     // The whole shop, with the pages buyers skip, and words that can be pointed at on the screenshot.
     expect(before.read!.map((p) => p.kind)).toEqual(expect.arrayContaining(['home', 'collection', 'product', 'cart', 'about']));
     expect(before.read!.length).toBeGreaterThanOrEqual(9);
+    // The one the example audit is about.
+    expect(before.reading.pages[2].url).toMatch(/\/(brick-linen-throw|gooseneck-kettle|liquorice-stripe)$/);
     expect(before.reading.pages[2].spots.some((s) => s.t === 'Add to cart')).toBe(true);
     expect(before.reading.pages[2].views.length).toBe(4);
     expect(before.isShopify).toBe(true);

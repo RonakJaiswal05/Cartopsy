@@ -6,7 +6,7 @@ import { guardedFetch, GuardError, isDemoHost, parsePublicUrl, type FetchResult 
 import { parseRobots, type RobotsRules } from '../net/robots.ts';
 import type { RawProduct } from '../liquid/objects.ts';
 import { withRendered } from './parse.ts';
-import { choosePages, sitemapUrls, type Reading, type ReadKind, type ReadPage } from './survey.ts';
+import { choosePages, sells, sitemapUrls, type Reading, type ReadKind, type ReadPage } from './survey.ts';
 import { startAnalyst } from './analyst.ts';
 import { startRenderer } from './render.ts';
 import type { Facts, Finding, PageFacts, PageKind, Tokens } from './types.ts';
@@ -121,7 +121,8 @@ async function run(input: string, opts: InspectOptions, stops: Stops): Promise<I
   const collection = await attempt('collection', new URL(collectionLink ? pathOf(collectionLink) : '/collections/all', base).href);
   const linked = [...(collection?.doc.links ?? []), ...homePage.doc.links].filter(sameHost).map(pathOf).filter((p) => /\/products\/[^/]+\/?$/.test(p)).map((p) => p.replace(/^.*(\/products\/[^/]+).*$/, '$1'));
   const known = (path: string) => { const raw = path.split('/').pop()!; let handle = raw; try { handle = decodeURIComponent(raw); } catch { /* a link with a stray % */ } return products.find((p) => p.handle === handle); };
-  const chosen = chooseProduct(linked, products);
+  const about = `${homePage.doc.title} ${base.hostname.replace(/\.[^.]+$/, '')}`;
+  const chosen = chooseProduct(linked, products, about);
   const productPage = chosen ? await attempt('product', new URL(chosen, base).href) : undefined;
   if (productPage) {
     const raw = known(new URL(productPage.url).pathname);
@@ -147,7 +148,7 @@ async function run(input: string, opts: InspectOptions, stops: Stops): Promise<I
       } catch (e) { if (!(e instanceof GuardError)) throw e; }
     }
   }
-  const { chosen: more, found } = opts.readMs === 0 ? { chosen: [], found: 0 } : choosePages(links, products, pages.map((p) => new URL(p.url).pathname));
+  const { chosen: more, found } = opts.readMs === 0 ? { chosen: [], found: 0 } : choosePages(links, products, pages.map((p) => new URL(p.url).pathname), about);
   for (const c of more) {
     if (Date.now() > readUntil) break;
     if (!robots.allows(c.path)) continue;
@@ -203,8 +204,8 @@ async function run(input: string, opts: InspectOptions, stops: Stops): Promise<I
   const reading: Reading = {
     left: Math.max(0, found - extra.length),
     pages: [
-      ...pages.map((p) => ({ kind: p.kind as ReadKind, url: p.url, title: p.doc.title, description: p.doc.description, text: (p.kind === 'home' ? p.doc.text : p.doc.mainText).slice(0, 12_000), spots: p.phone?.texts ?? [], shot: p.phone ? { file: p.phone.shot, w: p.phone.width, h: p.phone.height } : null, views: [...(p.phone?.views ?? []), ...(p.desktop?.views ?? [])] })),
-      ...extra.map((e) => ({ ...e, text: e.text.slice(0, 6000), spots: [], shot: null, views: [] })),
+      ...pages.map((p) => ({ kind: p.kind as ReadKind, url: p.url, title: p.doc.title, description: p.doc.description, text: (p.kind === 'home' ? p.doc.text : p.doc.mainText), spots: p.phone?.texts ?? [], shot: p.phone ? { file: p.phone.shot, w: p.phone.width, h: p.phone.height } : null, views: [...(p.phone?.views ?? []), ...(p.desktop?.views ?? [])] })),
+      ...extra.map((e) => ({ ...e, spots: [], shot: null, views: [] })),
     ].map((p, i): ReadPage => ({ n: i + 1, ...p })),
   };
   const currency = pages.find((p) => p.doc.currency)?.doc.currency ?? 'USD';
@@ -227,20 +228,17 @@ async function run(input: string, opts: InspectOptions, stops: Stops): Promise<I
  * pictures and a choice to make. Gift cards and add-ons follow other rules, so
  * judging a shop by one would be unfair.
  */
-export function chooseProduct(linked: string[], products: RawProduct[]): string | undefined {
+export function chooseProduct(linked: string[], products: RawProduct[], about = ''): string | undefined {
   const odd = /gift[\s_-]*card|e-?gift|voucher|gutschein|geschenk|carte[\s-]cadeau|tarjeta[\s-]regalo|donation|insurance|(shipping|package|order)[\s-]protection|warranty|digital|download|e-?book|sample|swatch|subscription/i;
   const byHandle = new Map(products.map((p) => [p.handle, p]));
   const paths = [...new Set([...linked, ...products.map((p) => `/products/${p.handle}`)])];
-  // A coffee shop also sells T-shirts. What most of its products are is what it should be judged on.
-  const count = new Map<string, number>();
-  for (const p of products) if (p.product_type) count.set(p.product_type, (count.get(p.product_type) ?? 0) + 1);
-  const main = [...count].sort((a, b) => b[1] - a[1])[0];
+  const { main, sure } = sells(products, about);
   const score = (path: string, i: number) => {
     const handle = path.split('/').pop()!, p = byHandle.get(handle);
     let s = -Math.min(i, 30) / 10 + (i < linked.length ? 2 : 0);
     // The public list is short, so a product from the shop window that is not on it is most likely fine.
     if (!p && i < linked.length) s += 5;
-    if (p && main && main[1] > 1 && p.product_type === main[0]) s += 1;
+    if (main(path)) s += sure ? 4 : 1;
     if (odd.test(`${handle} ${p?.title ?? ''} ${p?.product_type ?? ''}`)) s -= 20;
     if (p) s += (p.variants.some((v) => v.available !== false) ? 4 : 0) + (p.variants.length > 1 ? 2 : 0) + (p.images.length > 1 ? 1 : 0);
     return s;

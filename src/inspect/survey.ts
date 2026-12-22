@@ -10,7 +10,7 @@ export type ReadKind = PageKind | 'delivery' | 'returns' | 'questions' | 'contac
 /** One page as Claude gets to read it. `n` is how the audit refers to it. */
 export interface ReadPage {
   n: number; kind: ReadKind; url: string; title: string; description: string | null;
-  /** The home page with its header and footer; every other page without them, or "Delivery" in a footer would count as an answer everywhere. */
+  /** The home page with its header and footer; every other page without them, or "Delivery" in a footer would count as an answer everywhere. Claude gets the start of a very long page; claims are checked against all of this. */
   text: string;
   /** Pieces of text with their place on the phone screenshot, so that a quote can be pointed at. */
   spots: { t: string; box: Box }[];
@@ -54,11 +54,27 @@ export function kindOf(path: string, text = ''): ReadKind | null {
 
 export interface Candidate { path: string; text?: string }
 /**
+ * What a shop is really about. A coffee shop often lists more T-shirts than
+ * coffee, so a type that is in the shop's own name or title wins over the most
+ * common one. `sure` says which of the two it was: the most common type is only a hint.
+ */
+export function sells(products: RawProduct[], about: string): { sure: boolean; main: (path: string) => boolean } {
+  const count = new Map<string, number>(), byPath = new Map(products.map((p) => [`/products/${p.handle}`, p]));
+  for (const p of products) if (p.product_type) count.set(p.product_type, (count.get(p.product_type) ?? 0) + 1);
+  const ranked = [...count].sort((a, b) => b[1] - a[1]), stem = (t: string) => t.toLowerCase().trim().replace(/(?<=\w{3})s$/, '');
+  const named = ranked.find(([t]) => stem(t).length > 2 && about.toLowerCase().includes(stem(t)));
+  const main = named ?? ranked[0];
+  if (!main || (!named && main[1] < 2)) return { sure: false, main: () => false };
+  // The public list is short. What is not on it can still say what it is in its address.
+  return { sure: !!named, main: (path) => { const p = byPath.get(path); return p ? p.product_type === main[0] : !!named && path.toLowerCase().includes(stem(main[0]).replace(/\s+/g, '-')); } };
+}
+
+/**
  * Links come in the order the shop shows them, which is its own idea of what
  * matters. Products are the exception: after the first two we want the cheapest,
  * the dearest and another type, because one product page says little about a shop.
  */
-export function choosePages(links: Candidate[], products: RawProduct[], seen: Iterable<string>): { chosen: { path: string; kind: ReadKind }[]; found: number } {
+export function choosePages(links: Candidate[], products: RawProduct[], seen: Iterable<string>, about = ''): { chosen: { path: string; kind: ReadKind }[]; found: number } {
   const done = new Set([...seen].map(pathKey));
   const byKind = new Map<ReadKind, string[]>();
   for (const { path, text } of links) {
@@ -72,11 +88,10 @@ export function choosePages(links: Candidate[], products: RawProduct[], seen: It
   const shown = byKind.get('product') ?? [], known = new Map(products.map((p) => [`/products/${p.handle}`, p]));
   const price = (path: string) => Number(known.get(path)?.variants[0]?.price ?? NaN);
   const priced = [...new Set([...shown, ...known.keys()])].filter((p) => !done.has(p) || shown.includes(p)).filter((p) => price(p) > 0 && !SKIP.test(p)).sort((a, b) => price(a) - price(b));
-  // Two from the shop window, one of them what the shop mostly sells: a coffee shop also has T-shirts. Then the dearest, the cheapest and something of another type.
-  const type = (path: string) => known.get(path)?.product_type || undefined, count = new Map<string, number>();
-  for (const p of products) if (p.product_type) count.set(p.product_type, (count.get(p.product_type) ?? 0) + 1);
-  const main = [...count].sort((a, b) => b[1] - a[1])[0]?.[0], usual = (list: string[]) => [...list.filter((p) => type(p) === main), ...list.filter((p) => type(p) !== main)];
-  const window = [...new Set([usual(shown)[0], ...shown])].slice(0, 2), types = new Set(window.map(type));
+  // Three from the shop window, first what the shop is about. Then the dearest, the cheapest and something of another type.
+  const type = (path: string) => known.get(path)?.product_type || undefined, { main } = sells(products, about);
+  const usual = (list: string[]) => [...list.filter(main), ...list.filter((p) => !main(p))];
+  const window = [...new Set([...usual(shown).slice(0, 2), ...shown])].slice(0, 3), types = new Set(window.map(type));
   const other = priced.find((p) => type(p) && !types.has(type(p)));
   byKind.set('product', [...new Set([...window, priced.at(-1), priced[0], other, ...usual(shown), ...usual(priced)].filter((p): p is string => !!p))]);
   return { chosen: ROOM.flatMap(([kind, room]) => (byKind.get(kind) ?? []).slice(0, room).map((path) => ({ path, kind }))), found: [...byKind.values()].reduce((n, l) => n + l.length, 0) };

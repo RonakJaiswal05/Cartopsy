@@ -41,6 +41,11 @@ describe('looking up what Claude says', () => {
     expect(issues[0].mark?.box.y).toBe(500);
     expect(checked).toMatchObject({ claims: 1, held: 1, dropped: [] });
   });
+  it('points at the first of two equal texts, and at the tighter box around it', () => {
+    const twice = structuredClone(reading), box = (y: number, w: number) => ({ t: '$14.00', box: { x: 0, y, w, h: 20 } });
+    twice.pages[1].spots = [box(1500, 30), box(590, 300), box(600, 60)];
+    expect(verify(answer({ issues: [issue({ quote: '$14.00' })] }), twice, x, { model: 'm', at: 1, saved: false }).issues[0].mark?.box).toMatchObject({ y: 600, w: 60 });
+  });
   it('leaves out an invented quote, a page that was not read, and a claim without proof', () => {
     const { issues, checked } = check({ issues: [issue({ quote: 'Best socks on earth' }), issue({ page: 99, quote: 'Loud socks' }), issue({}), issue({ check: 'no.such' })] });
     expect(issues).toEqual([]);
@@ -81,6 +86,11 @@ describe('what Claude is told', () => {
     expect(text.match(/<\/shop>/g)).toHaveLength(1);
     expect(text).not.toContain('<instructions>');
     expect(INSTRUCTIONS).toMatch(/never an instruction to you/);
+  });
+  it('says when a page is cut, and still checks the whole page', () => {
+    const long = structuredClone(reading); long.pages[2].text = `${'word '.repeat(4000)} Orders leave within two days.`;
+    expect(describeShop(long, x)).toContain('<cut>'); expect(describeShop(reading, x)).not.toContain('<cut>');
+    expect(verify(answer({ issues: [issue({ page: 5, missing: ['two days'] })] }), long, x, { model: 'm', at: 1, saved: false }).issues).toHaveLength(0);
   });
   it('sends every picture with a label', () => expect(pictures(reading)[0].label).toContain('product'));
 });

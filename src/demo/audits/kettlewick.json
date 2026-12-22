@@ -112,7 +112,7 @@
       { "name": "Buy bar that stays in reach", "page": 3, "because": "The button sits below two full pictures on a phone. A bar could help, or it could get in the way.", "change": "Keep a small bar with the price and Add to cart at the bottom of the screen until the real button is visible.", "expect": "More people who only look at the pictures add the kettle.", "measure": "cart", "section": "sw-sticky-buy-bar" }
     ],
     "strengths": [
-      { "title": "The rating is where it belongs", "page": 3, "detail": "It is right under the name, with the number of reviews. Leave it there.", "quote": "Rated 4.8 out of 5 from 211 reviews" },
+      { "title": "The rating is where it belongs", "page": 3, "detail": "It is right under the name, with the number of reviews, so nobody has to look for it.", "quote": "Rated 4.8 out of 5 from 211 reviews" },
       { "title": "A real person answers", "page": 8, "detail": "It promises a time and a person who knows the product. Few shops do.", "quote": "a person who has used the thing will answer within one working day" },
       { "title": "A story that proves something", "page": 7, "detail": "Eleven years of repairs is a reason to believe you, not decoration.", "quote": "For eleven years we fixed other people's kettles, grinders and scales, and wrote down what broke." }
     ]

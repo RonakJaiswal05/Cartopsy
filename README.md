@@ -1,8 +1,8 @@
 # Storewright
 
-A conversion lab for Shopify stores. Paste a store address. Storewright opens it like a shopper on a phone, marks what gets in the way of buying, and helps you build the fix as a real Online Store 2.0 section that you can put in the theme.
+**Paste a link to a shop. Find out why people don't buy.** Storewright reads the whole site like a shopper on a phone. Claude says what stops people, in order, and writes the fix. A program then checks every claim Claude makes against the pages, before you see it.
 
-![An inspection report: numbered findings point at the exact spots on a phone screenshot](docs/images/report.jpg)
+![An audit: the problem marked on the shop's own screen, the fix, and the proof](docs/images/report.jpg)
 
 ## Try it
 
@@ -17,11 +17,37 @@ npm run dev
 
 Open http://localhost:5180. The first start inspects three invented practice shops, which takes about half a minute. For screenshots and speed measurements it needs Chromium: if you have none, run `npx playwright-core install chromium`. Without it the inspector still works, runs the checks that need only the page source, and lists the ones it skipped.
 
-A good first walk: open **Motley & Stripe**, press *Build the fix in the studio* on a finding, install the section, tick *Product layout*, inspect again and compare.
+Each practice shop comes with a finished audit, so everything can be tried without a Claude key. A good first walk: read the audit of **Motley & Stripe**, look at *New words* and *Ask Claude*, press *Build the fix in the studio*, install the section, audit again and compare.
+
+### Audit any shop
+
+With a key from the [Claude Console](https://platform.claude.com/):
+
+```sh
+ANTHROPIC_API_KEY=... npm run dev
+```
+
+Without a key, a new shop gets the measurements, and the Claude you already have can write the audit:
+
+```sh
+npm run brief -- yourshop.com
+```
+
+This writes a folder with the page texts, the screenshots and the instructions. Ask your Claude to read it and write `answer.json` there, then run the same command with `--save`. The answer goes through the same checks and appears in the report.
 
 ## What it does
 
-**Inspects.** 38 checks on speed, images, search, accessibility, the product page, trust, the cart and mobile use. Every finding shows its evidence: the element, its place on the screenshot or the measured number, then why it matters, how long a fix takes and what to do. The order comes from one formula, printed under each finding: impact × reach × confidence × extent. The *Checks* page lists every rule and the reason for its weight.
+**Audits.** Up to 21 pages: home, collections, products, cart, and the delivery, returns and contact pages that buyers look for. The audit has six marks out of ten, what to fix with the most costly first, new texts to paste in, the questions a buyer has and whether the shop answers them, and ideas worth testing. You can ask Claude about any of it.
+
+![New words next to the old ones](docs/images/words.jpg)
+
+**Checks itself.** Claude can be wrong, so its answer is never shown as it comes. A quote has to be on the page. If Claude says something is missing, the words are searched for on every page it read. What does not hold is left out, and listed. A rewrite with a number that is nowhere in the shop gets a warning, and a fact only the owner knows is left as a [gap].
+
+**Compares.** Two shops side by side: who is ahead on what, and what is worth learning from the other one.
+
+![Two shops next to each other](docs/images/versus.jpg)
+
+**Measures.** 38 checks on speed, images, search, accessibility, the product page, trust, the cart and mobile use. Every finding shows its evidence: the element, its place on the screenshot or the measured number, then why it matters, how long a fix takes and what to do. The order comes from one formula, printed under each finding: impact × reach × confidence × extent. The *Checks* page lists every rule and the reason for its weight.
 
 **Builds.** The studio has ten original sections: sticky buy bar, delivery estimate, size help, bundle builder, comparison table, reviews summary, questions and answers, before and after, free shipping progress and product gallery. It renders the real Liquid in the browser with the inspected shop's own products, colours and fonts. The settings panel is generated from the section's schema. Export gives you the `.liquid` file with your choices as defaults, and install steps.
 
@@ -40,13 +66,16 @@ A good first walk: open **Motley & Stripe**, press *Build the fix in the studio*
 ```mermaid
 flowchart LR
   A[Store address] --> G[Guard<br/>private addresses, size,<br/>time, redirects]
-  G --> F[Fetch four pages<br/>robots.txt, products.json]
+  G --> F[Fetch up to 21 pages<br/>robots.txt, products.json]
   G --> P[Guard proxy] --> C[Chromium<br/>phone and desktop]
   F --> X[Facts]
   C --> X
   X --> R[38 rules] --> K[Ranking]
   K --> DB[(SQLite)]
-  DB --> UI[Report, compare,<br/>client report, PDF]
+  X -->|texts and screenshots| B[Brief] --> CL[Claude<br/>answer in a fixed shape]
+  M[Daily limit] --> CL
+  CL --> VE[Look up every quote<br/>and every 'missing'] --> DB
+  DB --> UI[Audit, compare,<br/>client report, PDF]
   X -->|products, colours, fonts| S[Section studio]
   L[theme/sections/*.liquid] --> S
   S --> V[Liquid runtime] --> I[Preview frame<br/>without an origin]
@@ -59,10 +88,11 @@ flowchart LR
 | --- | --- |
 | `src/net` | The guarded fetcher, the proxy Chromium is locked behind, robots.txt |
 | `src/inspect` | Facts from HTML and from the browser, the rules, ranking, comparison |
+| `src/audit` | What Claude is told, the shape of its answer, the look-up of its claims, the daily limit |
 | `src/liquid` | Shopify's Liquid objects, filters and section schema, for server and browser alike |
 | `src/studio` | Preview, export and A/B file builder |
 | `src/stats` | Sample size, sequential test, Bayesian estimate, split check, simulator |
-| `src/demo`, `theme/demo` | The three practice shops and their planted faults |
+| `src/demo`, `theme/demo` | The three practice shops, their planted faults and their finished audits |
 | `theme/sections` | The ten sections |
 | `src/server`, `src/web` | The API and the React app |
 | `artifact` | The studio as a static page without a server |
@@ -78,6 +108,8 @@ The server fetches addresses that strangers type, so this got the most care.
 - Every page has a hard limit of 45 seconds and every inspection one of three minutes. A page whose script never ends has its browser killed.
 - Chromium's own sandbox stays on. It cannot start as root, as in many containers; then the server says so and runs without it.
 - `robots.txt` patterns are matched without regular expressions, so none can be written to hang the server.
+- A shop's text can try to give Claude orders. It is fenced off and marked as material, Claude has no tools to misuse, its answer has a fixed shape and is shown as plain text, and its claims are looked up.
+- The most a call can cost is set aside before it starts, so calls at the same time cannot pass the daily limit together. A call with an unknown cost counts in full.
 - Previews run in a frame with no origin and no network. Store text is escaped by the sections and capped when it is read.
 - The API checks host and origin, so another website cannot drive a copy running on your machine.
 
@@ -90,6 +122,8 @@ npm run build
 PUBLIC_ORIGIN=https://lab.example.com ADMIN_PASSWORD='at least 12 characters' TRUST_PROXY=1 npm start
 ```
 
+To let anyone paste a shop, add `PUBLIC_AUDITS=1` and a key. Visitors can audit, read, ask and compare. They cannot see which shops others looked at, what an audit cost, or anything in the studio, tests and client reports. Each visitor gets four shops an hour, a shop that was read in the last day is not read again, and visitors' shops are deleted after two weeks.
+
 Run it as a normal user behind a reverse proxy that handles https. Client reports, their pictures and PDFs, and the A/B collector stay open, because clients and shoppers have no password. Everything else needs the login. The practice shops can be inspected but not visited from outside.
 
 ## Measured
@@ -98,22 +132,26 @@ All from this repository, on a 4-core Linux container.
 
 | What | Result |
 | --- | --- |
-| Unit and integration tests | 270 pass, about 45 s |
-| Browser tests on the production build | 53 pass, about 80 s |
-| Accessibility, axe with WCAG 2.2 AA rules | No violations on 8 pages at 4 widths and the login, nor in any of the 10 sections |
+| Unit and integration tests | 316 pass, about 45 s |
+| Browser tests on the production build | 84 pass, about 2 min |
+| Claims in an audit of a real shop, written by Claude from the brief alone | 32 of 32 found on the pages |
+| Cost of an audit with 17 pages and 14 pictures, worked out from its size | About $0.37 to $0.53 with the default model, $0.05 to $0.07 with Claude Haiku 5.5 |
+| Accessibility, axe with WCAG 2.2 AA rules | No violations on 15 views at 4 widths and the login, nor in any of the 10 sections |
 | Shopify theme-check | No offences in the 10 sections, their exports and their A/B versions |
 | CSS and JavaScript per section, gzipped | 0.7 to 2.3 KB |
 | Motley & Stripe, before and after installing four sections and one layout repair | 11 findings, then 3 |
 | Main picture on the product page, simulated mid-range phone | Salt & Flax 5.3 to 5.6 s, Kettlewick and Motley & Stripe under 0.8 s |
 | False winners when nothing differs and you look daily for 28 days, 3 × 1,000 simulated tests | Ordinary test 27 to 29%, this method 1.0 to 1.6% |
 
-The inspector was also tried on three real public shops, with six requests of its own to each plus the page loads in Chromium. That found real mistakes in it, which the [case study](docs/CASE-STUDY.md) describes.
+The reader was also tried on real public shops, with at most 23 requests of its own to each plus the page loads in Chromium. That found real mistakes in it, which the [case study](docs/CASE-STUDY.md) describes.
 
 ## Limits
 
+- **The connection to the Claude API has only been tested against a stand-in** that answers in the same format. No key was used while building this. The audits of the practice shops were written by Claude beforehand and saved.
+- The look-up proves that a quote is there or a word is not. It cannot prove that Claude's opinion is right.
 - Lab numbers are one load on a simulated phone. They move between runs and are not what your shoppers get.
 - Impact weights are judgement, written down so you can disagree. There is no forecast of sales. The *What if* calculator only multiplies the numbers you type.
-- It reads four pages. Text rules know English best, some German, French and Spanish.
+- It reads up to 21 pages, not every product. Claude sees pictures of the main four. Text rules know English best, some German, French and Spanish.
 - A rule can be wrong. Each one states its confidence, and missing evidence lowers it.
 - The Liquid runtime covers what these sections and the demo themes use, not all of Shopify. The sections pass theme-check but **have not been run in a live Shopify store**, because that needs an account.
 - The sequential test is cautious: in return for safe peeking it needs more visitors than a fixed test to call the same effect.
@@ -131,6 +169,7 @@ The inspector was also tried on three real public shops, with six requests of it
 | `npm run e2e` | Browser tests |
 | `npm run check:theme` | Shopify theme-check on the sections |
 | `npm run build:artifact` | The studio as static files in `dist-artifact` |
+| `npm run brief -- shop.com` | An audit with your own Claude, without a key |
 | `npm run reset` | Deletes local data |
 
 | Variable | Does |
@@ -140,6 +179,11 @@ The inspector was also tried on three real public shops, with six requests of it
 | `PUBLIC_ORIGIN` | The address people use, when it is not localhost |
 | `ADMIN_PASSWORD` | Turns the login on. Required when others can reach the server |
 | `TRUST_PROXY=1` | Behind one reverse proxy: take the visitor's address from the last `X-Forwarded-For` entry. Leave it off without such a proxy, or visitors can fake it |
+| `ANTHROPIC_API_KEY` | Turns on Claude for every shop |
+| `AUDIT_MODEL`, `AUDIT_EFFORT` | Which Claude, and how hard it thinks. Default `claude-opus-5-6` |
+| `AUDIT_DAILY_USD` | The most Claude may cost a day. Default 3 |
+| `PUBLIC_AUDITS=1` | Anyone may audit a shop. Needs `ADMIN_PASSWORD` |
+| `PUBLIC_DAILY_SHOPS` | How many shops all visitors together may have read a day. Default 60 |
 | `CHROME_PATH` | A Chrome or Chromium to use |
 
-Storewright is an independent project and is not connected to Shopify. The practice shops, their products and their pictures were made for it.
+Storewright is an independent project and is not connected to Shopify or Anthropic. The practice shops, their products and their pictures were made for it.

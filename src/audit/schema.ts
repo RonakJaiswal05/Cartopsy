@@ -25,9 +25,9 @@ export const AuditAnswer = z.object({
     why: z.string().describe('What it does to somebody deciding whether to buy'),
     fix: z.string().describe('What to do, concretely enough to start today'),
     impact: level, certainty: level, effort: z.enum(['minutes', 'an hour', 'a day']),
-    quote: z.string().nullable().describe('Words copied exactly from that page that show the problem'),
+    quote: z.string().nullable().describe('One unbroken piece of text copied exactly from that page that shows the problem. Every issue needs at least one of quote, missing, seen or check'),
     missing: z.array(z.string()).describe('When the problem is that something is not said: the words you looked for and did not find. Otherwise empty'),
-    missing_from: z.enum(['page', 'shop']).describe('Whether those words are missing from this page or from every page you were given'),
+    missing_from: z.enum(['page', 'shop']).describe('Whether those words are missing from this page or from every page you were given. Without missing words: page'),
     seen: z.string().nullable().describe('When only a screenshot shows it: what you see there'),
     near: z.string().nullable().describe('Words copied exactly from the page, next to where the problem is or where the fix belongs'),
     check: z.string().nullable().describe('The id of a measured finding that this is about'),
@@ -39,13 +39,13 @@ export const AuditAnswer = z.object({
   })),
   doubts: z.array(z.object({
     question: z.string().describe('In the words of a shopper'), answer: z.enum(['answered', 'hard to find', 'not answered']),
-    page: page.nullable(), quote: z.string().nullable().describe('The answer, copied exactly from that page'),
+    page: page.nullable().describe('Where the answer is. Null when it is not answered'), quote: z.string().nullable().describe('The answer, copied exactly from that page'),
     say: z.string().describe('The line to put where the question comes up. Empty when it is already answered there'),
   })),
   tests: z.array(z.object({
     name: z.string(), page, because: z.string().describe('What you saw that makes this worth testing'), change: z.string(), expect: z.string().describe('What shoppers should do differently'),
     measure: z.enum(['cart', 'order']), section,
   })),
-  strengths: z.array(z.object({ title: z.string(), page, detail: z.string(), quote: z.string().nullable() })),
+  strengths: z.array(z.object({ title: z.string(), page, detail: z.string().describe('Why it works on a shopper'), quote: z.string().nullable() })),
 });
 export type AuditAnswer = z.infer<typeof AuditAnswer>;

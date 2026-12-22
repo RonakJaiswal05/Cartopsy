@@ -4,13 +4,25 @@
 
 A shop owner asks: "Why is my store not selling?" The usual answers are a speed score, which says nothing about selling, or an opinion, which cannot be checked. Neither ends in something you can install.
 
-I wanted one tool that goes the whole way: look at the shop, show the problem on the shop's own screen, build the fix, and check whether it worked.
+I wanted one tool that goes the whole way: paste a link, get the shop read from front to back, see each problem on the shop's own screen, take the fix with you, and check whether it worked.
 
 ## What I built
 
-An inspector with 38 rules, a studio with ten Shopify sections, A/B testing with statistics that survive impatience, and a before-and-after report for clients. It runs with `npm install` and `npm run dev`. Three invented shops with planted faults make it work without an account.
+A reader that goes through the whole shop, an audit by Claude whose claims are checked by a program, 38 measured rules, a comparison of two shops, a studio with ten Shopify sections, A/B testing with statistics that survive impatience, and a before-and-after report for clients. It runs with `npm ci` and `npm run dev`. Three invented shops with planted faults make it work without an account.
 
 ## Decisions worth talking about
+
+### An AI that has to show its proof
+
+Rules can measure that text is too pale. They cannot see that the best promise of a shop is on a page nobody opens. Claude can, but it can also quote a sentence that was never there, and one invented quote in front of a client ends the conversation.
+
+So Claude has to hand in its proof with every problem: the exact words, the words it searched for and did not find, what it saw on a screenshot, or a measured finding. A plain program looks each one up. A quote that is not on the page takes its problem with it. If Claude says "nothing about returns" and the word is on page six, that is left out too. The reader sees how many claims held and what was dropped.
+
+The same goes for rewrites. A new number that appears nowhere in the shop is flagged, and a fact only the owner has stays a visible gap.
+
+### A limit that cannot be raced
+
+Every audit costs real money, and strangers may start one. Counting the cost afterwards is too late: ten calls at once would all see an empty counter. So the most a call can cost is set aside before it starts and corrected when it ends.
 
 ### Evidence first, no revenue claims
 
@@ -47,6 +59,8 @@ Every rule had a passing and a failing fixture and the practice shops worked. Th
 
 Each became a test. One of those fixes was itself wrong: to recognise more delivery wording I let the word "arrives" count, and a throw that "arrives soft" passed as a delivery promise. The practice shop's own test caught it.
 
+Reading the whole shop taught me more. A coffee roaster lists more T-shirts than coffee, so "judge it by what it has most of" judged a coffee shop by a shirt. The name of the shop is the better hint. When I gave the old hint the same weight, a linen shop was suddenly judged by an apron, and its own test caught that. And a long delivery page was cut off without a word, so Claude would have reported an answer as missing that was further down. Now it is told where a page is cut, and the look-up searches all of it.
+
 The lesson: fixtures prove that a rule does what I meant. Only real pages show whether I meant the right thing.
 
 Two other bugs came from measuring honestly. Layout shift was always zero on the phone, because Chromium marks early shifts under touch emulation as caused by input. And writing the two-sided fixtures showed two findings that had no evidence at all.
@@ -56,15 +70,17 @@ Two other bugs came from measuring honestly. Layout shift was always zero on the
 | | |
 | --- | --- |
 | Practice shop, before and after the tool's own fixes | 11 findings, then 3 |
-| Tests | 270 unit and integration, 53 in the browser |
-| Accessibility violations found by axe | 0 on 8 pages at 4 widths, 0 in 10 sections |
+| Claims in an audit of a real shop, written by Claude from the brief alone | 32 of 32 found on the pages |
+| Tests | 316 unit and integration, 84 in the browser |
+| Accessibility violations found by axe | 0 on 15 views at 4 widths, 0 in 10 sections |
 | Size of a section's CSS and JavaScript, gzipped | 0.7 to 2.3 KB |
 
-These are results on invented shops. I have no data yet on what the sections do for a real store's sales, and the A/B part exists to find out.
+The connection to the Claude API was tested against a stand-in, not with a paid key. Apart from the one named above, these are results on invented shops. I have no data yet on what the sections do for a real store's sales, and the A/B part exists to find out.
 
 ## What I would do next
 
-1. Install the sections in a development store and try them in several free themes.
-2. Test with real shop owners whether the order of findings matches what they would do first.
-3. Load each page three times and use the middle value, to calm the lab numbers.
-4. Add accounts and move the queue out of the process before putting it online for others.
+1. Run fifty audits with a real key, and count how often two of them agree on the first three problems.
+2. Install the sections in a development store and try them in several free themes.
+3. Test with real shop owners whether the order of findings matches what they would do first.
+4. Load each page three times and use the middle value, to calm the lab numbers.
+5. Add accounts and move the queue out of the process before many people use it at once.

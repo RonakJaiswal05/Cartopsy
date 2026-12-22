@@ -12,7 +12,7 @@ const special: Partial<Record<PageRef['kind'], string>> = { ...pageName, deliver
 /** The first four pages have fixed names. The rest are known by their address, because many shops give every page the same title. */
 export function pageLabel(p: PageRef): string {
   const last = new URL(p.url).pathname.split('/').filter(Boolean).at(-1) ?? '';
-  let name = last; try { name = words(last); } catch { /* an odd address stays as it is */ }
+  let name = last; try { name = words(last.replace(/-\d$/, '')); } catch { /* an odd address stays as it is */ }
   const title = p.title.split(/ [|–—-] /)[0].trim();
   if (title.toLowerCase().replace(/\W+/g, '') === last.toLowerCase().replace(/\W+/g, '')) name = title;
   return p.n <= 4 || !['product', 'collection', 'article', 'page'].includes(p.kind) ? special[p.kind] ?? name : name;

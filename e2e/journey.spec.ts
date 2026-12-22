@@ -29,7 +29,7 @@ test('find a fault, build the fix, install it, and prove it', async ({ page, con
   await expect(page).not.toHaveURL(new RegExp(first));
   await expect(page.getByRole('heading', { level: 1, name: 'Motley & Stripe' })).toBeVisible({ timeout: 60_000 });
   await expect(page.getByRole('button', { name: /Sizes are offered with no help choosing/ })).toHaveCount(0);
-  await page.getByRole('link', { name: /Compare with/ }).click();
+  await page.getByRole('link', { name: /Compare with \d/ }).click();
   await expect(page.getByRole('heading', { name: /\d+ fixed/ })).toBeVisible();
   await expect(page.getByText('Sizes are offered with no help choosing')).toBeVisible();
 
@@ -56,7 +56,7 @@ test('read an audit: the proof, new words, doubts, a test plan and a question', 
   const problems = watch(page);
   await page.goto(`/i/${await latest(page, 'saltandflax.test')}`);
   await expect(page.getByText('out of 100')).toBeVisible();
-  await page.getByRole('button', { name: /Sixty days to return it/ }).click();
+  await page.getByRole('button', { name: /^Sixty days to return it/ }).click();
   await expect(page.getByText('Not found on this page')).toBeVisible();
   await expect(page.locator('.drawing .mark')).toBeInViewport();
   await page.getByRole('tab', { name: /What to fix/ }).press('ArrowRight');

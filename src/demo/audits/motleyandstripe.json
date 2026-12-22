@@ -111,7 +111,7 @@
       { "name": "Offer the gift box under single pairs", "page": 3, "because": "Three pairs in a box cost less than three single pairs, and single product pages never say so.", "change": "Show a line under the button: Make it three for $38, boxed.", "expect": "Some people who came for one pair leave with three.", "measure": "order", "section": "sw-bundle-builder" }
     ],
     "strengths": [
-      { "title": "You know what it is at once", "page": 1, "detail": "The picture and the headline say the same thing. Keep both.", "quote": "Life is short. Wear the loud ones." },
+      { "title": "You know what it is at once", "page": 1, "detail": "The picture and the headline say the same thing.", "quote": "Life is short. Wear the loud ones." },
       { "title": "The products have a voice", "page": 7, "detail": "Lines like this one make people smile, and a bigger shop could not write them.", "quote": "The one your grandfather would have worn, if he had been braver." },
       { "title": "Pictures that belong together", "page": 2, "detail": "Every pair is shown the same way on its own bright colour, so the whole page is easy to compare.", "quote": null }
     ]

@@ -19,8 +19,11 @@ test.beforeAll(async () => {
 });
 test.afterAll(() => { server.kill(); api.close(); });
 
+test.use({ actionTimeout: 10_000 });
 test('a visitor pastes a shop, watches it being read, and gets an audit with the untrue part left out', async ({ page, playwright }) => {
   test.setTimeout(150_000);
+  // The server reads the practice shops when it first starts.
+  await expect.poll(async () => ((await (await fetch(`${HOME}/api/stores`)).json()) as { stores: { runs: { score: number | null }[] }[] }).stores.filter((s) => s.runs[0]?.score).length, { timeout: 60_000 }).toBe(3);
   // A repaired practice shop has no saved audit, so Claude is really asked.
   const owner = await playwright.request.newContext({ baseURL: HOME, extraHTTPHeaders: { origin: HOME } });
   expect((await owner.post('/login', { form: { password: PASSWORD } })).ok()).toBe(true);
@@ -35,7 +38,7 @@ test('a visitor pastes a shop, watches it being read, and gets an audit with the
   await page.getByRole('button', { name: 'Audit it' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(/Reading kettlewick/);
   await expect(page.getByText('out of 100')).toBeVisible({ timeout: 120_000 });
-  await expect(page.getByRole('button', { name: /Half the text is too pale/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Half the text is too pale/ })).toBeVisible();
   await expect(page.getByText('A claim that is not true')).toBeHidden();
   await page.getByText('See what was left out').click();
   await expect(page.getByText('A claim that is not true')).toBeVisible();

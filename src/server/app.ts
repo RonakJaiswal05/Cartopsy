@@ -104,14 +104,14 @@ export function createApp(o: AppOptions) {
     const id = newId();
     const host = url.hostname.toLowerCase();
     db.prepare("INSERT INTO inspections (id, host, url, status, started, visitor) VALUES (?, ?, ?, 'queued', ?, ?)").run(id, host, url.href, Date.now(), visitor ? 1 : 0);
-    const store = demoStore(host), before = store && demoState(store.key), untouched = !!before && !before.repairs.length && !before.installed.length;
+    const store = demoStore(host), untouched = () => { const s = store && demoState(store.key); return !!s && !s.repairs.length && !s.installed.length; }, before = untouched();
     steps.set(id, []);
     void jobs.run(async () => {
       db.prepare("UPDATE inspections SET status = 'running' WHERE id = ?").run(id);
       try {
         const { reading, ...result } = await inspect(url.href, { shotDir: shots, id, browser: o.browser, progress: (step, detail) => steps.get(id)?.push({ step, detail, at: Date.now() }) });
         db.prepare("UPDATE inspections SET status = 'done', finished = ?, host = ?, result = ?, reading = ? WHERE id = ?").run(Date.now(), result.host, JSON.stringify(result), JSON.stringify(reading satisfies Reading), id);
-        try { audits.start(id, untouched ? store!.key : undefined); } catch (e) { console.error('[audit]', e); } // the inspection stands on its own
+        try { audits.start(id, before && untouched() ? store!.key : undefined); } catch (e) { console.error('[audit]', e); } // the inspection stands on its own
       } catch (e) {
         if (!(e instanceof GuardError)) console.error('[inspection]', e);
         db.prepare("UPDATE inspections SET status = 'failed', finished = ?, error = ? WHERE id = ?").run(Date.now(), e instanceof GuardError ? e.message : 'The inspection stopped because of an unexpected error.', id);
@@ -354,7 +354,7 @@ export function createApp(o: AppOptions) {
       await page.goto(`${o.selfUrl()}/r/${token}`, { waitUntil: 'networkidle', timeout: 20_000 });
       await page.waitForSelector('[data-report-ready]', { timeout: 10_000 });
       const pdf = await page.pdf({ format: 'A4', printBackground: true, preferCSSPageSize: true, tagged: true, outline: true });
-      return c.body(new Uint8Array(pdf), 200, { 'Content-Type': 'application/pdf', 'Content-Disposition': 'attachment; filename="shop-inspection.pdf"' });
+      return c.body(new Uint8Array(pdf), 200, { 'Content-Type': 'application/pdf', 'Content-Disposition': 'attachment; filename="shop-report.pdf"' });
     } finally {
       clearTimeout(timer);
       await browser.close();

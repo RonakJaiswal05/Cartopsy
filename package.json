@@ -2,7 +2,7 @@
   "name": "storewright",
   "version": "1.0.0",
   "private": true,
-  "description": "A conversion lab for Shopify stores: inspect the public pages, see the evidence, and build the fix as real Online Store 2.0 sections.",
+  "description": "Paste a link to a shop and find out why people don't buy: Claude audits the whole site, every claim is checked against the pages, and the fix is ready to use.",
   "type": "module",
   "license": "MIT",
   "engines": {
