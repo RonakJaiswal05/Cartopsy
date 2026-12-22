@@ -32,6 +32,8 @@ Everybody checks a running test. With an ordinary 95% test and a look every day 
 
 A server that opens any address is a way into the network behind it. The checked address is the one that gets connected, so a name cannot change its answer in between. Chromium is forced through a proxy with the same rules, because a page can request anything once it runs. Tests cover redirects to cloud metadata, mixed DNS answers, odd number formats for `127.0.0.1` and a compressed file that unpacks to 30 MB.
 
+Then the finished build was attacked on purpose, and several attacks worked. One request to `/%` ended the server. A shop could freeze it with a `robots.txt` full of stars, hold a browser for ever with an endless script, or block every user with HTML that is slow to parse. The address checks had held; the weak spots were time and errors. The fixes follow one idea: assume something will be missed, and make sure it can only hurt the inspection it belongs to. Parsing moved to a separate thread with a limit, every page and inspection got a deadline, and each attack is now a test.
+
 ## What real shops taught me
 
 Every rule had a passing and a failing fixture and the practice shops worked. Then I tried three real shops, and the inspector was wrong in ways I had not imagined:
@@ -54,7 +56,7 @@ Two other bugs came from measuring honestly. Layout shift was always zero on the
 | | |
 | --- | --- |
 | Practice shop, before and after the tool's own fixes | 11 findings, then 3 |
-| Tests | 250 unit and integration, 47 in the browser |
+| Tests | 270 unit and integration, 49 in the browser |
 | Accessibility violations found by axe | 0 on 7 pages at 4 widths, 0 in 10 sections |
 | Size of a section's CSS and JavaScript, gzipped | 0.7 to 2.3 KB |
 

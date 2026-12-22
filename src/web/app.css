@@ -29,6 +29,7 @@ img { max-width: 100%; }
 .mark { font-stretch: 82%; }
 .bar .mark { display: flex; align-items: center; gap: 10px; font-size: 21px; font-weight: 720; color: inherit; text-decoration: none; min-height: 44px; }
 .bar nav { display: flex; gap: 4px 24px; flex-wrap: wrap; } .bar nav a { color: inherit; text-decoration: none; padding: 18px 0 15px; border-bottom: 3px solid transparent; } .bar nav a:hover { border-color: var(--rule); } .bar nav a[aria-current] { border-color: var(--ink); font-weight: 620; }
+.bar__out { margin-left: auto; background: none; border: 0; padding: 0 2px; min-height: 44px; font: inherit; color: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .page { max-width: 1120px; margin: 0 auto; padding: clamp(28px, 5vw, 60px) clamp(16px, 3vw, 36px) 90px; } .wide { padding: 28px clamp(16px, 3vw, 36px) 90px; max-width: 1560px; margin: 0 auto; }
 main > section, main > .twocol { margin-top: 46px; } h1 + .lead { margin-top: 14px; } .scroll + .note, table + .note, .row + .note, [aria-live] + .note { margin-top: 12px; } .btn + [aria-live] table { margin-top: 14px; } .whatif + .row { margin-top: 18px; } .page > .start { margin-top: 0; }
 

@@ -6,7 +6,7 @@
  */
 import http from 'node:http';
 import type { AddressInfo, Socket } from 'node:net';
-import { openSocket, resolveTarget } from './guard.ts';
+import { openSocket, resolveTarget, type Target } from './guard.ts';
 
 export interface GuardProxy {
   url: string;
@@ -14,7 +14,7 @@ export interface GuardProxy {
   close(): Promise<void>;
 }
 
-export async function startGuardProxy(maxBytes = 80_000_000): Promise<GuardProxy> {
+export async function startGuardProxy(maxBytes = 80_000_000, requestMs = 40_000): Promise<GuardProxy> {
   const blocked: string[] = [];
   const sockets = new Set<Socket>();
   let bytes = 0;
@@ -24,30 +24,59 @@ export async function startGuardProxy(maxBytes = 80_000_000): Promise<GuardProxy
   };
 
   const server = http.createServer(async (req, res) => {
+    const giveUp = (status: number) => { try { res.headersSent ? res.destroy() : res.writeHead(status).end(); } catch { res.destroy(); } };
+    let out: http.ClientRequest | undefined;
+    const timer = setTimeout(() => { out?.destroy(); giveUp(504); }, requestMs);
+    res.on('error', () => {});
+    req.on('error', () => out?.destroy());
+    res.on('close', () => { clearTimeout(timer); out?.destroy(); });
+    let socket: Socket;
+    let target: Target;
     try {
-      const target = await resolveTarget(req.url ?? '');
-      const socket = await openSocket(target);
+      target = await resolveTarget(req.url ?? '');
+      socket = await openSocket(target);
+    } catch {
+      blocked.push(String(req.url).slice(0, 300));
+      return giveUp(403);
+    }
+    // What follows runs on a stranger's answer. Anything it breaks ends this one request.
+    try {
+      sockets.add(socket);
+      socket.on('close', () => sockets.delete(socket));
+      if (res.destroyed || res.writableEnded) return void socket.destroy();
       const headers: http.OutgoingHttpHeaders = { ...req.headers, host: target.url.host, connection: 'close' };
       delete headers['proxy-connection'];
-      const out = http.request({ method: req.method, path: target.url.pathname + target.url.search, headers, createConnection: () => socket }, (upstream) => {
-        upstream.on('data', meter);
-        res.writeHead(upstream.statusCode ?? 502, upstream.headers);
-        upstream.pipe(res);
+      delete headers.upgrade;
+      out = http.request({ method: req.method, path: target.url.pathname + target.url.search, headers, createConnection: () => socket }, (upstream) => {
+        try {
+          const status = upstream.statusCode ?? 0;
+          upstream.on('error', () => res.destroy());
+          if (status < 200 || status > 599) { upstream.destroy(); return giveUp(502); }
+          upstream.on('data', meter);
+          res.writeHead(status, upstream.headers);
+          upstream.pipe(res);
+        } catch { upstream.destroy(); giveUp(502); }
       });
-      out.on('error', () => res.destroy());
+      out.on('error', () => giveUp(502));
+      // An answer that switches protocol has no place in a plain request.
+      out.on('upgrade', (_, s) => { s.destroy(); giveUp(502); });
       req.pipe(out);
     } catch {
-      blocked.push(String(req.url));
-      res.writeHead(403).end();
+      socket.destroy();
+      giveUp(502);
     }
   });
+  server.on('upgrade', (_, s: Socket) => s.destroy());
+  server.on('clientError', (_, s) => s.destroy());
 
   server.on('connect', async (req, client: Socket, head: Buffer) => {
     client.on('error', () => client.destroy());
     try {
       const target = await resolveTarget(`https://${req.url}`);
       const socket = await openSocket(target);
+      if (client.destroyed) return void socket.destroy();
       sockets.add(socket);
+      socket.setTimeout(60_000, () => socket.destroy());
       socket.on('close', () => (sockets.delete(socket), client.destroy()));
       socket.on('error', () => client.destroy());
       client.on('close', () => socket.destroy());
@@ -57,7 +86,7 @@ export async function startGuardProxy(maxBytes = 80_000_000): Promise<GuardProxy
       socket.pipe(client);
       client.pipe(socket);
     } catch {
-      blocked.push(String(req.url));
+      blocked.push(String(req.url).slice(0, 300));
       client.end('HTTP/1.1 403 Forbidden\r\n\r\n');
     }
   });

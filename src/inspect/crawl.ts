@@ -5,9 +5,9 @@
 import { guardedFetch, GuardError, isDemoHost, parsePublicUrl, type FetchResult } from '../net/guard.ts';
 import { parseRobots, type RobotsRules } from '../net/robots.ts';
 import type { RawProduct } from '../liquid/objects.ts';
-import { parsePage, withRendered } from './parse.ts';
+import { withRendered } from './parse.ts';
+import { startAnalyst } from './analyst.ts';
 import { startRenderer } from './render.ts';
-import { runRules } from './rank.ts';
 import type { Facts, Finding, PageFacts, PageKind, Tokens } from './types.ts';
 
 export interface StoreProfile { name: string; currency: string; moneyFormat: string; products: RawProduct[]; tokens: Tokens }
@@ -23,9 +23,32 @@ export type Progress = (step: string, detail?: string) => void;
 
 const DEFAULT_TOKENS: Tokens = { background: '#ffffff', text: '#1f1f1f', button: '#1f1f1f', buttonText: '#ffffff', accent: '#1f1f1f', headingFont: 'sans-serif', bodyFont: 'sans-serif', radius: 4 };
 const MONEY: Record<string, string> = { GBP: '£{{amount}}', EUR: '€{{amount_with_comma_separator}}', USD: '${{amount}}', CAD: '${{amount}}', AUD: '${{amount}}', NZD: '${{amount}}', INR: '₹{{amount}}', JPY: '¥{{amount_no_decimals}}', SEK: '{{amount_with_space_separator}} kr', DKK: '{{amount_with_comma_separator}} kr', NOK: '{{amount_with_space_separator}} kr', CHF: 'CHF {{amount}}', PLN: '{{amount_with_space_separator}} zł' };
+/** These were read inside the shop's own page, which can answer whatever it likes. */
+const cleanTokens = (t: Tokens): Tokens => Object.fromEntries(Object.entries(DEFAULT_TOKENS).map(([k, or]) => { const v = t?.[k as keyof Tokens]; return [k, typeof or === 'number' ? (typeof v === 'number' && v >= 0 && v < 200 ? v : or) : typeof v === 'string' && /^[\w #(),.%'"/-]{1,120}$/.test(v) ? v : or]; })) as unknown as Tokens;
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-export async function inspect(input: string, opts: { shotDir: string; id: string; progress?: Progress; browser?: boolean }): Promise<Inspection> {
+export interface InspectOptions { shotDir: string; id: string; progress?: Progress; browser?: boolean; limitMs?: number }
+interface Stops { over: boolean; list: (() => unknown)[]; endsAt: number }
+
+/** Whatever a shop does, an inspection ends: its browser and its worker are stopped when the time is up. */
+export async function inspect(input: string, opts: InspectOptions): Promise<Inspection> {
+  const limitMs = opts.limitMs ?? 180_000;
+  const stops: Stops = { over: false, list: [], endsAt: Date.now() + limitMs };
+  let timer: NodeJS.Timeout | undefined;
+  const work = run(input, opts, stops);
+  work.catch(() => {});
+  try {
+    return await Promise.race([work, new Promise<never>((_, no) => { timer = setTimeout(() => no(new GuardError('timeout', 'The inspection took too long, so we stopped it.')), limitMs); })]);
+  } finally {
+    clearTimeout(timer);
+    stops.over = true;
+    for (const stop of stops.list) void stop();
+  }
+}
+
+async function run(input: string, opts: InspectOptions, stops: Stops): Promise<Inspection> {
+  const analyst = startAnalyst();
+  stops.list.push(analyst.stop);
   const say = opts.progress ?? (() => {});
   const start = parsePublicUrl(/^https?:\/\//i.test(input) ? input : `${/\.test(\/|$)/.test(input) ? 'http' : 'https'}://${input}`);
   const demo = isDemoHost(start.hostname);
@@ -36,6 +59,7 @@ export async function inspect(input: string, opts: { shotDir: string; id: string
   const get = async (url: string, maxBytes = 5_000_000): Promise<FetchResult> => {
     const wait = (demo ? 0 : Math.max(400, robots.crawlDelayMs)) - (Date.now() - last);
     if (wait > 0) await pause(wait);
+    if (stops.over) throw new Error('The inspection is over');
     requests++;
     try {
       return await guardedFetch(url, { maxBytes, allow: (u) => robots.allows(u.pathname + u.search) });
@@ -60,18 +84,18 @@ export async function inspect(input: string, opts: { shotDir: string; id: string
   if (!/html/i.test(home.headers['content-type'] ?? 'html')) throw new GuardError('network', 'That address is not a web page.');
   const base = new URL(home.url);
   const pages: PageFacts[] = [];
-  const addPage = (kind: PageKind, r: FetchResult) => {
-    const p: PageFacts = { kind, url: r.url, status: r.status, ttfbMs: Math.round(r.ttfbMs), doc: parsePage(r.body.toString('utf8'), r.url) };
+  const addPage = async (kind: PageKind, r: FetchResult) => {
+    const p: PageFacts = { kind, url: r.url, status: r.status, ttfbMs: Math.round(r.ttfbMs), doc: await analyst.parse(r.body.toString('utf8'), r.url) };
     pages.push(p);
     return p;
   };
-  const homePage = addPage('home', home);
+  const homePage = await addPage('home', home);
   const attempt = async (kind: PageKind, url: string) => {
     if (!robots.allows(new URL(url).pathname)) return void robotsBlocked.push(kind);
     say('pages', `Fetching the ${kind} page`);
     try {
       const r = await get(url);
-      if (r.status === 200) return addPage(kind, r);
+      if (r.status === 200) return await addPage(kind, r);
     } catch (e) {
       if (!(e instanceof GuardError)) throw e;
     }
@@ -82,7 +106,7 @@ export async function inspect(input: string, opts: { shotDir: string; id: string
   if (robots.allows('/products.json')) {
     try {
       const r = await get(new URL('/products.json?limit=30', base).href, 8_000_000);
-      if (r.status === 200) products = cleanProducts(JSON.parse(r.body.toString('utf8')).products);
+      if (r.status === 200) products = await analyst.products(r.body.toString('utf8'));
     } catch { /* not every shop exposes it */ }
   } else robotsBlocked.push('products.json');
 
@@ -91,7 +115,7 @@ export async function inspect(input: string, opts: { shotDir: string; id: string
   const collectionLink = homePage.doc.links.filter(sameHost).find((l) => /\/collections\/[^/]+\/?$/.test(pathOf(l)));
   const collection = await attempt('collection', new URL(collectionLink ? pathOf(collectionLink) : '/collections/all', base).href);
   const linked = [...(collection?.doc.links ?? []), ...homePage.doc.links].filter(sameHost).map(pathOf).filter((p) => /\/products\/[^/]+\/?$/.test(p)).map((p) => p.replace(/^.*(\/products\/[^/]+).*$/, '$1'));
-  const known = (handle: string) => products.find((p) => p.handle === decodeURIComponent(handle.split('/').pop()!));
+  const known = (path: string) => { const raw = path.split('/').pop()!; let handle = raw; try { handle = decodeURIComponent(raw); } catch { /* a link with a stray % */ } return products.find((p) => p.handle === handle); };
   const chosen = chooseProduct(linked, products);
   const productPage = chosen ? await attempt('product', new URL(chosen, base).href) : undefined;
   if (productPage) {
@@ -106,14 +130,18 @@ export async function inspect(input: string, opts: { shotDir: string; id: string
     const renderer = await startRenderer(opts.shotDir);
     if (renderer) {
       usedBrowser = true;
+      stops.list.push(renderer.close);
       try {
         const measure = async (p: PageFacts, device: 'phone' | 'desktop') => {
+          // Leave time to judge what we have. A page that hangs costs its own measurements, not the report.
+          const left = stops.endsAt - Date.now() - 15_000;
+          if (left < 5000 || renderer.hung > 1) return;
           say('browser', `Measuring the ${p.kind} page on a ${device}`);
           try {
-            const r = await renderer.render(p.url, device, `${opts.id}-${p.kind}-${device}.jpg`);
+            const r = await renderer.render(p.url, device, `${opts.id}-${p.kind}-${device}.jpg`, Math.min(45_000, left));
             p[device] = r.view;
-            if (device === 'phone') p.doc = withRendered(p.doc, parsePage(r.html, p.url), r.widgetText);
-            if (device === 'phone' && (p.kind === 'product' || !tokens)) tokens = r.tokens;
+            if (device === 'phone') p.doc = withRendered(p.doc, await analyst.parse(r.html, p.url), r.widgetText);
+            if (device === 'phone' && (p.kind === 'product' || !tokens)) tokens = cleanTokens(r.tokens);
           } catch (e) {
             say('browser', `The ${p.kind} page could not be measured on a ${device}`);
             if (process.env.DEBUG) console.error(e);
@@ -135,7 +163,7 @@ export async function inspect(input: string, opts: { shotDir: string; id: string
     host: base.hostname, url: base.href, isShopify: signals.length >= 2, signals, theme: theme ? { name: theme.themeName!, version: theme.themeVersion } : null, pages, productsJson: products.length > 0, robotsBlocked,
     browser: usedBrowser && pages.some((p) => p.phone), reviewsKnown: products.some((p) => p.rating && productPage?.url.endsWith(`/${p.handle}`)),
   };
-  const { findings, passed, skipped } = runRules(facts);
+  const { findings, passed, skipped } = await analyst.judge(facts);
   const currency = pages.find((p) => p.doc.currency)?.doc.currency ?? 'USD';
   const shot = (v?: { shot: string; width: number; height: number }): Shot | null => (v ? { file: v.shot, w: v.width, h: v.height } : null);
   const sum = (p: PageFacts, type: string) => p.phone!.resources.filter((r) => r.type === type).reduce((n, r) => n + r.bytes, 0);
@@ -176,17 +204,4 @@ const shopName = (title: string, host: string) => {
   return parts.find((p) => squash(p) && (root.includes(squash(p)) || squash(p).includes(root))) ?? root.charAt(0).toUpperCase() + root.slice(1);
 };
 
-/** products.json comes from a stranger: keep known fields, cap lengths, drop anything that is not the expected type. */
-export function cleanProducts(input: unknown): RawProduct[] {
-  if (!Array.isArray(input)) return [];
-  const s = (v: unknown, n: number) => (typeof v === 'string' ? v.slice(0, n) : '');
-  const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
-  const price = (v: unknown) => (/^\d{1,9}(\.\d{1,3})?$/.test(String(v ?? '')) ? String(v) : null);
-  const img = (i: any) => { const src = s(i?.src, 600); return /^https?:\/\//.test(src) ? { id: num(i.id), src, width: num(i.width) || 1200, height: num(i.height) || 1200, alt: typeof i.alt === 'string' ? i.alt.slice(0, 300) : null, position: num(i.position) || 1, variant_ids: Array.isArray(i.variant_ids) ? i.variant_ids.filter((x: unknown) => typeof x === 'number') : [] } : null; };
-  return input.slice(0, 30).flatMap((p: any): RawProduct[] => {
-    if (!p || typeof p !== 'object' || !/^[\p{L}\p{N}_%.-]{1,255}$/u.test(String(p.handle))) return [];
-    const variants = (Array.isArray(p.variants) ? p.variants : []).slice(0, 60).flatMap((v: any) => (price(v?.price) ? [{ id: num(v.id), title: s(v.title, 200), price: price(v.price)!, compare_at_price: price(v.compare_at_price), available: v.available !== false, sku: s(v.sku, 100), option1: v.option1 == null ? null : s(v.option1, 120), option2: v.option2 == null ? null : s(v.option2, 120), option3: v.option3 == null ? null : s(v.option3, 120), grams: num(v.grams) }] : []));
-    if (!variants.length) return [];
-    return [{ id: num(p.id), title: s(p.title, 300), handle: String(p.handle), body_html: `<p>${s(p.body_html, 20_000).replace(/<[^>]*>/g, ' ').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 600)}</p>`, vendor: s(p.vendor, 200), product_type: s(p.product_type, 200), tags: [], variants, images: (Array.isArray(p.images) ? p.images : []).slice(0, 10).map(img).filter((i: unknown): i is NonNullable<ReturnType<typeof img>> => !!i), options: (Array.isArray(p.options) ? p.options : []).slice(0, 3).map((o: any) => ({ name: s(o?.name, 100), values: (Array.isArray(o?.values) ? o.values : []).slice(0, 100).map((v: unknown) => s(v, 120)) })) }];
-  });
-}
+export { cleanProducts } from './products.ts';

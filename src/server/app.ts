@@ -14,9 +14,10 @@ import { splitSection } from '../liquid/schema.ts';
 import { GuardError, isDemoHost, parsePublicUrl } from '../net/guard.ts';
 import { readOut, sampleSize, sequential, simulateDays } from '../stats/index.ts';
 import { newId, saveSetting, setting, type Db } from './db.ts';
+import { addAuth } from './auth.ts';
 import { bucket, queue } from './limits.ts';
 
-export interface AppOptions { db: Db; dataDir: string; origins: () => string[]; demoPorts: () => Record<string, number>; clientIp?: (c: Context) => string; browser?: boolean; selfUrl: () => string }
+export interface AppOptions { db: Db; dataDir: string; origins: () => string[]; demoPorts: () => Record<string, number>; clientIp?: (c: Context) => string; browser?: boolean; selfUrl: () => string; password?: string; secureCookie?: boolean; hosted?: boolean }
 export interface Agency { name: string; email: string; accent: string; logo: string | null }
 const DEFAULT_AGENCY: Agency = { name: 'Your studio', email: '', accent: '#1d4f91', logo: null };
 
@@ -29,7 +30,7 @@ export function createApp(o: AppOptions) {
   const app = new Hono();
   const shots = join(o.dataDir, 'shots');
   mkdirSync(shots, { recursive: true });
-  const jobs = queue(2, 6);
+  const jobs = queue(2, 6), pdfs = queue(1, 4);
   const inspectLimit = bucket(12, 4), collectLimit = bucket(240, 240), pdfLimit = bucket(6, 6), writeLimit = bucket(120, 120);
   const ip = o.clientIp ?? (() => 'local');
   let secret = setting<string>(db, 'secret', '');
@@ -49,7 +50,7 @@ export function createApp(o: AppOptions) {
     const host = c.req.header('host') ?? '';
     const path = c.req.path;
     if (path !== '/collect' && !o.origins().some((x) => new URL(x).host === host)) return c.text('Unknown host', 403);
-    if (c.req.method !== 'GET' && c.req.method !== 'HEAD' && path !== '/collect') {
+    if (c.req.method !== 'GET' && c.req.method !== 'HEAD' && path !== '/collect' && path !== '/login') {
       const origin = c.req.header('origin');
       if (!origin || !o.origins().includes(origin)) return c.json({ error: 'This request came from another site.' }, 403);
       if (!/^application\/json/.test(c.req.header('content-type') ?? '')) return c.json({ error: 'Send JSON.' }, 400);
@@ -59,6 +60,15 @@ export function createApp(o: AppOptions) {
     c.header('X-Content-Type-Options', 'nosniff');
     c.header('Referrer-Policy', 'same-origin');
     if (path.startsWith('/api/')) c.header('Cache-Control', 'no-store');
+  });
+  // Open to everyone: what shoppers send, what clients are sent, and the bundled pictures. All else is for the owner.
+  const reported = db.prepare('SELECT 1 FROM reports WHERE inspection_id = ? OR before_id = ?');
+  addAuth(app, {
+    password: o.password, ip, origins: o.origins, secure: !!o.secureCookie,
+    isOpen: (c) => {
+      const shot = c.req.path.match(/^\/shots\/([\w-]+)-(home|collection|product|cart)-(phone|desktop)\.jpg$/);
+      return c.req.path === '/collect' || c.req.path.startsWith('/demo-cdn/') || (c.req.method === 'GET' && (/^\/r\/[\w-]+\/report\.pdf$|^\/api\/reports\/[\w-]+$/.test(c.req.path) || (!!shot && !!reported.get(shot[1], shot[1]))));
+    },
   });
   app.use('/api/*', bodyLimit({ maxSize: 700_000, onError: (c) => c.json({ error: 'That is too large.' }, 413) }));
   app.use('/collect', bodyLimit({ maxSize: 2_000, onError: (c) => c.body(null, 413) }));
@@ -146,7 +156,7 @@ export function createApp(o: AppOptions) {
   /* ---------- sections and demo stores ---------- */
   app.get('/api/sections', (c) => c.json({ sections: sectionNames().map((name) => ({ name, source: sectionSource(name) })) }));
   const demoState = (key: string) => setting<DemoState>(db, `demo:${key}`, { repairs: [], installed: [] });
-  const demoView = (key: string) => { const s = demoState(key); return { key, host: demoStore(key)!.host, name: demoStore(key)!.shop.name, brief: demoStore(key)!.brief, tagline: demoStore(key)!.tagline, port: o.demoPorts()[key], hero: `/demo-cdn/${key}/files/${demoStore(key)!.hero}.jpg?width=800`, repairs: s.repairs, installed: s.installed.map((i) => ({ section: i.section, slot: i.slot })) }; };
+  const demoView = (key: string) => { const s = demoState(key); return { key, host: demoStore(key)!.host, name: demoStore(key)!.shop.name, brief: demoStore(key)!.brief, tagline: demoStore(key)!.tagline, visit: o.hosted ? null : `http://localhost:${o.demoPorts()[key]}`, hero: `/demo-cdn/${key}/files/${demoStore(key)!.hero}.jpg?width=800`, repairs: s.repairs, installed: s.installed.map((i) => ({ section: i.section, slot: i.slot })) }; };
   app.get('/api/demo', (c) => c.json({ stores: demoStores.map((s) => demoView(s.key)), repairs: Object.entries(repairs).map(([id, r]) => ({ id, label: r.label, detail: r.detail })) }));
   const SLOT: Record<string, Slot> = { 'sw-product-gallery': 'gallery', 'sw-delivery-estimate': 'product_form', 'sw-size-help': 'product_form', 'sw-free-shipping-progress': 'cart' };
   app.post('/api/demo/:key/install', async (c) => {
@@ -297,18 +307,28 @@ export function createApp(o: AppOptions) {
     const token = c.req.param('token');
     need(db.prepare('SELECT 1 FROM reports WHERE token = ?').get(token), 'This report does not exist or has been removed.', 404);
     need(pdfLimit(ip(c)), 'Too many PDFs at once. Wait a moment.', 429);
+    need(!pdfs.full, 'Several PDFs are being made. Try again in a minute.', 429);
+    return pdfs.run(() => makePdf(c, token));
+  });
+  const makePdf = async (c: Context, token: string) => {
     const browser = await launchBrowser();
     if (!browser) return c.text('A PDF needs Chrome or Chromium on this computer. Open the report and use Print > Save as PDF instead.', 503);
+    const timer = setTimeout(() => void browser.close().catch(() => {}), 45_000);
     try {
-      const page = await browser.newPage();
+      const context = await browser.newContext({ serviceWorkers: 'block' });
+      // This browser has no guard proxy, so it may open our own pages and nothing else.
+      const self = new URL(o.selfUrl()).origin;
+      await context.route('**/*', (r) => (new URL(r.request().url()).origin === self ? r.continue() : r.abort()));
+      const page = await context.newPage();
       await page.goto(`${o.selfUrl()}/r/${token}`, { waitUntil: 'networkidle', timeout: 20_000 });
       await page.waitForSelector('[data-report-ready]', { timeout: 10_000 });
       const pdf = await page.pdf({ format: 'A4', printBackground: true, preferCSSPageSize: true, tagged: true, outline: true });
       return c.body(new Uint8Array(pdf), 200, { 'Content-Type': 'application/pdf', 'Content-Disposition': 'attachment; filename="shop-inspection.pdf"' });
     } finally {
+      clearTimeout(timer);
       await browser.close();
     }
-  });
+  };
   app.all('/api/*', (c) => c.json({ error: 'Not found' }, 404));
   return { app, startInspection, demoState };
 }

@@ -91,3 +91,12 @@ describe('data from strangers', () => {
     expect(fromHtml(toHtml(t))).toBe(t);
   });
 });
+
+describe('Liquid that is meant to hurt', () => {
+  it('stops at a limit instead of filling memory or running on', () => {
+    const start = performance.now();
+    expect(() => run('{% for i in (1..100000000) %}{{ i }}{% endfor %}')).toThrow(/limit/i);
+    expect(() => run('{% assign s = "xxxxxxxxxx" %}{% for i in (1..40) %}{% assign s = s | append: s %}{% endfor %}{{ s | size }}')).toThrow(/limit/i);
+    expect(performance.now() - start).toBeLessThan(6000);
+  });
+});

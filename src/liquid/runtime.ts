@@ -126,7 +126,7 @@ export interface RenderedSection { html: string; css: string; js: string }
 
 export function createRuntime(options: RuntimeOptions) {
   const { shop, products, imageUrl = cdnImageUrl, messages = {} } = options;
-  const engine = new Liquid({ cache: true, templates: options.templates ?? {}, ownPropertyOnly: true, strictFilters: true, lenientIf: true });
+  const engine = new Liquid({ cache: true, templates: options.templates ?? {}, ownPropertyOnly: true, strictFilters: true, lenientIf: true, parseLimit: 2_000_000, renderLimit: 5000, memoryLimit: 50_000_000 });
   engine.registerTag('form', FormTag as never);
   engine.registerTag('style', StyleTag as never);
 

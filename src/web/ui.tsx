@@ -1,3 +1,4 @@
+import { post, useApi } from './api.ts';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'wouter';
 
@@ -25,6 +26,7 @@ export function Scroll({ children }: { children: ReactNode }) {
 
 export function Shell({ children, wide }: { children: ReactNode; wide?: boolean }) {
   const [path] = useLocation();
+  const { data: session } = useApi<{ needed: boolean }>('/api/session');
   const item = (href: string, text: string, match: RegExp) => <Link href={href} aria-current={match.test(path) ? 'page' : undefined}>{text}</Link>;
   return (
     <>
@@ -32,6 +34,7 @@ export function Shell({ children, wide }: { children: ReactNode; wide?: boolean 
       <header className="bar">
         <Link href="/" className="mark"><svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true"><rect width="32" height="32" rx="4" fill="#ffc917" /><path d="M4 32V18M10 32V23M16 32V14M22 32V23M28 32V18" stroke="#17191a" strokeWidth="2.4" /></svg>Storewright</Link>
         <nav aria-label="Main">{item('/', 'Inspect', /^\/($|i\/|compare)/)}{item('/studio', 'Section studio', /^\/studio/)}{item('/tests', 'A/B tests', /^\/tests/)}{item('/checks', 'Checks', /^\/checks/)}</nav>
+        {session?.needed && <button className="bar__out" onClick={() => void post('/api/logout').then(() => location.assign('/login'))}>Log out</button>}
       </header>
       <main id="main" className={wide ? 'wide' : 'page'} tabIndex={-1}>{children}</main>
     </>

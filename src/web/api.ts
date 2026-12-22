@@ -10,6 +10,7 @@ export async function api<T>(path: string, options: { method?: string; body?: un
     throw new ApiError(0, 'The Storewright server is not answering. Check that it is still running.');
   }
   const body = await res.json().catch(() => ({ error: 'The server sent something unexpected.' }));
+  if (res.status === 401) location.assign('/login');
   if (!res.ok) throw new ApiError(res.status, body.error ?? 'Something went wrong.');
   return body as T;
 }

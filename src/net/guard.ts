@@ -20,7 +20,7 @@ import { isBlockedAddress } from './address.ts';
 
 export const USER_AGENT = 'Mozilla/5.0 (compatible; StorewrightInspector/1.0; one-off page check)';
 
-export type GuardCode = 'bad_url' | 'blocked_address' | 'dns' | 'timeout' | 'too_large' | 'too_many_redirects' | 'network';
+export type GuardCode = 'bad_url' | 'blocked_address' | 'dns' | 'timeout' | 'too_large' | 'too_many_redirects' | 'network' | 'unreadable';
 export class GuardError extends Error {
   code: GuardCode;
   constructor(code: GuardCode, message: string) {
@@ -81,7 +81,7 @@ export async function resolveTarget(input: string | URL): Promise<Target> {
   }
   let addresses: string[];
   try {
-    addresses = await resolver(host);
+    addresses = await Promise.race([resolver(host), new Promise<never>((_, no) => setTimeout(() => no(new Error('slow DNS')), 8000).unref())]);
   } catch {
     throw new GuardError('dns', `No site was found at ${host}. Check the spelling.`);
   }
@@ -107,6 +107,8 @@ export function openSocket(target: Target, timeoutMs = 10_000): Promise<net.Sock
     const socket = viaProxy
       ? net.connect(Number(upstream.port) || 80, upstream.hostname)
       : net.connect({ host: target.address, port: target.port, family: net.isIP(target.address) });
+    // Stays for the life of the socket: an error between two owners must never be an uncaught one.
+    socket.on('error', () => {});
     const fail = (e: Error) => {
       socket.destroy();
       reject(e instanceof GuardError ? e : new GuardError('network', `Could not connect to ${target.host}.`));

@@ -72,10 +72,23 @@ The server fetches addresses that strangers type, so this got the most care.
 - Every address is checked after DNS, and the connection goes to exactly the address that was checked. Redirects are followed by hand and checked the same way. Private, local and reserved ranges are refused in IPv4, IPv6 and the mixed forms.
 - Chromium reaches the network only through a local proxy that applies the same rules.
 - Size, time, redirects and concurrency are limited, also for compressed answers.
+- Strangers' HTML is parsed, and the rules run, in a separate thread with a time and memory limit. A page built to be slow costs its own result and nothing else.
+- Every page has a hard limit of 45 seconds and every inspection one of three minutes. A page whose script never ends has its browser killed.
+- Chromium's own sandbox stays on. It cannot start as root, as in many containers; then the server says so and runs without it.
+- `robots.txt` patterns are matched without regular expressions, so none can be written to hang the server.
 - Previews run in a frame with no origin and no network. Store text is escaped by the sections and capped when it is read.
 - The API checks host and origin, so another website cannot drive a copy running on your machine.
 
-It is made to run on your own computer. If you put it online, read *Limits* first.
+### Putting it online
+
+By default the server listens only to your own computer and has no login. If `HOST` or `PUBLIC_ORIGIN` opens it to others, it refuses to start without a password:
+
+```sh
+npm run build
+PUBLIC_ORIGIN=https://lab.example.com ADMIN_PASSWORD='at least 12 characters' TRUST_PROXY=1 npm start
+```
+
+Run it as a normal user behind a reverse proxy that handles https. Client reports, their pictures and PDFs, and the A/B collector stay open, because clients and shoppers have no password. Everything else needs the login. The practice shops can be inspected but not visited from outside.
 
 ## Measured
 
@@ -83,9 +96,9 @@ All from this repository, on a 4-core Linux container.
 
 | What | Result |
 | --- | --- |
-| Unit and integration tests | 250 pass, about 45 s |
-| Browser tests on the production build | 47 pass, about 70 s |
-| Accessibility, axe with WCAG 2.2 AA rules | No violations on 7 pages at 4 widths, nor in any of the 10 sections |
+| Unit and integration tests | 270 pass, about 45 s |
+| Browser tests on the production build | 49 pass, about 80 s |
+| Accessibility, axe with WCAG 2.2 AA rules | No violations on 7 pages at 4 widths and the login, nor in any of the 10 sections |
 | Shopify theme-check | No offences in the 10 sections, their exports and their A/B versions |
 | CSS and JavaScript per section, gzipped | 0.7 to 2.3 KB |
 | Motley & Stripe, before and after installing four sections and one layout repair | 11 findings, then 3 |
@@ -103,8 +116,8 @@ The inspector was also tried on three real public shops, with six requests of it
 - The Liquid runtime covers what these sections and the demo themes use, not all of Shopify. The sections pass theme-check but **have not been run in a live Shopify store**, because that needs an account.
 - The sequential test is cautious: in return for safe peeking it needs more visitors than a fixed test to call the same effect.
 - A live shop can only send test results to a collector on a public https address. Purchases are counted by a customer events pixel, which has not been tried in a real checkout.
-- There are no user accounts. Anyone who can reach the server can use it, and a report link works for anyone who has it.
-- When outbound traffic must pass a company proxy, that proxy looks names up again, so its own rules are the last check.
+- There is one password and no user accounts. A report link works for anyone who has it. Restarting the server logs you out.
+- When `HTTPS_PROXY` is set, that proxy looks names up again, so the address check here is no longer binding and the proxy's own rules are the last check. Do not set it on a public server unless that proxy refuses private addresses.
 
 ## Commands
 
@@ -118,6 +131,13 @@ The inspector was also tried on three real public shops, with six requests of it
 | `npm run build:artifact` | The studio as static files in `dist-artifact` |
 | `npm run reset` | Deletes local data |
 
-`PORT`, `HOST`, `DATA_DIR` and `PUBLIC_ORIGIN` change where it runs and what address it accepts.
+| Variable | Does |
+| --- | --- |
+| `PORT`, `HOST` | Where it listens. Default 5180 on 127.0.0.1 |
+| `DATA_DIR` | Where the database and screenshots go. Default `data` |
+| `PUBLIC_ORIGIN` | The address people use, when it is not localhost |
+| `ADMIN_PASSWORD` | Turns the login on. Required when others can reach the server |
+| `TRUST_PROXY=1` | Behind one reverse proxy: take the visitor's address from the last `X-Forwarded-For` entry. Leave it off without such a proxy, or visitors can fake it |
+| `CHROME_PATH` | A Chrome or Chromium to use |
 
 Storewright is an independent project and is not connected to Shopify. The practice shops, their products and their pictures were made for it.

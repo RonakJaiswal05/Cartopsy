@@ -241,7 +241,7 @@ function DemoPanel({ host }: { host: string }) {
       <p className="under">Sections from the studio can be installed here. These switches do the theme work a section cannot. Then inspect again and compare.</p>
       <ul className="switches" role="list">{demo.data.repairs.map((r) => <li key={r.id}><label><input type="checkbox" checked={chosen.includes(r.id)} onChange={(e) => void toggle(r.id, e.target.checked)} /><span><b>{r.label}</b>{r.detail}</span></label></li>)}</ul>
       <p>{d.installed.length ? `Installed sections: ${d.installed.map((i) => i.section).join(', ')}.` : 'No sections installed yet.'}</p>
-      <div className="row"><button className="btn" disabled={busy} onClick={() => void start(`http://${host}`)}>Inspect again</button><button className="btn quiet" onClick={() => post(`/api/demo/${d.key}/reset`).then(demo.reload, (e) => setFailed(e.message))}>Put all the faults back</button><a className="btn quiet" href={`http://localhost:${d.port}`} target="_blank" rel="noreferrer">Visit the shop</a></div>
+      <div className="row"><button className="btn" disabled={busy} onClick={() => void start(`http://${host}`)}>Inspect again</button><button className="btn quiet" onClick={() => post(`/api/demo/${d.key}/reset`).then(demo.reload, (e) => setFailed(e.message))}>Put all the faults back</button>{d.visit && <a className="btn quiet" href={`${d.visit}`} target="_blank" rel="noreferrer">Visit the shop</a>}</div>
       {(error || failed) && <p className="field-error" role="alert">{error || failed}</p>}
     </section>
   );

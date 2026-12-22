@@ -5,7 +5,7 @@ import { post, useApi } from './api.ts';
 import { fmtMs, fmtTime, Problem, Shell, Ticks, useTitle, Scroll } from './ui.tsx';
 
 export interface StoreRow { host: string; name: string; demo: boolean; shot: Shot | null; runs: { id: string; started: number; findings: number; top: number; lcpMs: number | null }[] }
-export interface DemoRow { key: string; host: string; name: string; brief: string; tagline: string; port: number; hero: string; repairs: string[]; installed: { section: string; slot: string }[] }
+export interface DemoRow { key: string; host: string; name: string; brief: string; tagline: string; visit: string | null; hero: string; repairs: string[]; installed: { section: string; slot: string }[] }
 
 export function useInspect() {
   const [, go] = useLocation();
@@ -75,7 +75,7 @@ export default function Home() {
                   <div className="row">
                     {last && <Link className="btn" href={`/i/${last.id}`}>Read the inspection</Link>}
                     <button className="btn quiet" disabled={busy} onClick={() => void start(`http://${d.host}`)}>{last ? 'Inspect again' : 'Inspect'}</button>
-                    <a className="btn quiet" href={`http://localhost:${d.port}`} target="_blank" rel="noreferrer">Visit the shop</a>
+                    {d.visit && <a className="btn quiet" href={d.visit} target="_blank" rel="noreferrer">Visit the shop</a>}
                   </div>
                 </div>
               </li>
