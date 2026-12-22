@@ -99,7 +99,7 @@
   const lab = window.__storewright || {}, lcp = lab.early || lab.lcp;
   return {
     lcpMs: lcp ? Math.round(lcp.time) : null, lcp: lcp && lcp.el && lcp.el.isConnected ? { ...spot(lcp.el), url: lcp.url || '', lazy: lcp.el.loading === 'lazy' } : null,
-    cls: Math.round((lab.cls || 0) * 1000) / 1000, shifted: [...new Set(lab.shifted || [])].filter((e) => e.isConnected && e.nodeType === 1).slice(0, 4).map(spot), longTaskMs: Math.round(lab.long || 0),
+    cls: Math.round((lab.cls || 0) * 1000) / 1000, shifted: [...new Set((lab.shifted || []).sort((a, b) => b.size - a.size).map((s) => s.el))].filter((e) => e.isConnected && e.nodeType === 1).slice(0, 4).map(spot), longTaskMs: Math.round(lab.long || 0),
     fcpMs: Math.round(performance.getEntriesByName('first-contentful-paint')[0]?.startTime || 0) || null, loadMs: Math.round(performance.getEntriesByType('navigation')[0]?.loadEventEnd || 0) || null,
     images, lowContrast: lowContrast.slice(0, 12).map(({ el, ...rest }) => ({ ...spot(el), ...rest })), smallTargets: targets.slice(0, 12).map(spot), smallText: smallText.slice(0, 8).map(spot), overflow: Math.max(0, wide), overflowBy: spot(overflowEl),
     buy: spot(buy), price: spot(priceEl), h1: spot([...document.querySelectorAll('main h1')].find(visible) || [...document.querySelectorAll('h1')].find(visible)), footer: spot(document.querySelector('footer, [class*="footer"]')), addForm: spot(document.querySelector('form[action*="/cart/add"]')), cartMain: spot(document.querySelector('main')),

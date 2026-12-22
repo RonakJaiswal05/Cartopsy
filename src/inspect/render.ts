@@ -36,7 +36,7 @@ const OBSERVE = `(() => {
   const lab = (window.__storewright = { cls: 0, shifted: [], long: 0, lcp: null });
   try {
     new PerformanceObserver((l) => { for (const e of l.getEntries()) lab.lcp = { time: e.startTime, el: e.element, url: e.url }; }).observe({ type: 'largest-contentful-paint', buffered: true });
-    new PerformanceObserver((l) => { for (const e of l.getEntries()) { lab.cls += e.value; for (const s of e.sources || []) if (s.node && lab.shifted.length < 20) lab.shifted.push(s.node.nodeType === 1 ? s.node : s.node.parentElement); } }).observe({ type: 'layout-shift', buffered: true });
+    new PerformanceObserver((l) => { for (const e of l.getEntries()) { lab.cls += e.value; for (const s of e.sources || []) if (s.node && lab.shifted.length < 40) lab.shifted.push({ el: s.node.nodeType === 1 ? s.node : s.node.parentElement, size: e.value * s.currentRect.width * s.currentRect.height }); } }).observe({ type: 'layout-shift', buffered: true });
     new PerformanceObserver((l) => { for (const e of l.getEntries()) lab.long += e.duration; }).observe({ type: 'longtask', buffered: true });
   } catch {}
 })();`;

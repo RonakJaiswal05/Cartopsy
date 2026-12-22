@@ -5,7 +5,7 @@ export const fmtBytes = (n: number) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).
 export const fmtMs = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(1)} s` : `${Math.round(n)} ms`);
 export const fmtDate = (t: number) => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
 export const fmtTime = (t: number) => new Date(t).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-export const pct = (n: number, d = 1) => `${(n * 100).toFixed(d)}%`;
+export const pct = (n: number, d = 1) => `${(n * 100).toFixed(d)}%`.replace('-', '−');
 export const num = (n: number) => Math.round(n).toLocaleString('en-GB');
 export const pageName = { home: 'Home page', collection: 'Collection page', product: 'Product page', cart: 'Cart' } as const;
 

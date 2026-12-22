@@ -27,8 +27,7 @@ export function DifferenceChart({ days, planned }: { days: Day[]; planned: numbe
         {ticksFor(-most, most).map((t) => <g key={t}><line x1={L} x2={W - R} y1={y(t)} y2={y(t)} className="grid" /><text x={L - 8} y={y(t) + 4} textAnchor="end">{t === 0 ? '0' : pts(t)}</text></g>)}
         <g clipPath="url(#plot)"><polygon className="band" points={[...line('high'), ...line('low').reverse()].join(' ')} /><polyline className="diff" points={line('diff').join(' ')} /></g>
         <line x1={L} x2={W - R} y1={y(0)} y2={y(0)} className="zero" />
-        {seen.filter((_, i) => i % Math.max(1, Math.ceil(seen.length / 8)) === 0).map((d) => <text key={d.day} x={x(d.day)} y={H - 12} textAnchor="middle">{d.day}</text>)}
-        <text x={W - R} y={H - 12} textAnchor="end" className="axis">day</text>
+        {seen.filter((_, i) => i % Math.max(1, Math.ceil(seen.length / 8)) === 0).map((d) => <text key={d.day} x={x(d.day)} y={H - 12} textAnchor="middle">{d.day === seen[0].day ? `Day ${d.day}` : d.day}</text>)}
         {h && <g><line x1={x(h.day)} x2={x(h.day)} y1={T} y2={H - B} className="cross" /><circle cx={x(h.day)} cy={y(h.diff)} r="4.5" className="dot" /></g>}
       </svg>
       {h && <div className="tip" style={{ left: `${(x(h.day) / W) * 100}%` }} data-flip={x(h.day) > W * 0.6}><b>Day {h.day}</b><span>Difference {pts(h.diff)} points</span><span>Could be {pts(h.low)} to {pts(h.high)}</span><span>{(h.an + h.bn).toLocaleString('en-GB')} visitors so far</span></div>}
