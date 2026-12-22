@@ -56,8 +56,8 @@ Two other bugs came from measuring honestly. Layout shift was always zero on the
 | | |
 | --- | --- |
 | Practice shop, before and after the tool's own fixes | 11 findings, then 3 |
-| Tests | 270 unit and integration, 49 in the browser |
-| Accessibility violations found by axe | 0 on 7 pages at 4 widths, 0 in 10 sections |
+| Tests | 270 unit and integration, 53 in the browser |
+| Accessibility violations found by axe | 0 on 8 pages at 4 widths, 0 in 10 sections |
 | Size of a section's CSS and JavaScript, gzipped | 0.7 to 2.3 KB |
 
 These are results on invented shops. I have no data yet on what the sections do for a real store's sales, and the A/B part exists to find out.

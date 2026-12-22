@@ -99,8 +99,8 @@ All from this repository, on a 4-core Linux container.
 | What | Result |
 | --- | --- |
 | Unit and integration tests | 270 pass, about 45 s |
-| Browser tests on the production build | 49 pass, about 80 s |
-| Accessibility, axe with WCAG 2.2 AA rules | No violations on 7 pages at 4 widths and the login, nor in any of the 10 sections |
+| Browser tests on the production build | 53 pass, about 80 s |
+| Accessibility, axe with WCAG 2.2 AA rules | No violations on 8 pages at 4 widths and the login, nor in any of the 10 sections |
 | Shopify theme-check | No offences in the 10 sections, their exports and their A/B versions |
 | CSS and JavaScript per section, gzipped | 0.7 to 2.3 KB |
 | Motley & Stripe, before and after installing four sections and one layout repair | 11 findings, then 3 |

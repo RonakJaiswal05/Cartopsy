@@ -73,8 +73,12 @@ function Input({ s, value, values, shop, onChange }: { s: Setting; value: unknow
   const str = value == null ? '' : String(value);
   switch (s.type) {
     case 'checkbox': return <div className="set set--checkbox"><label><input type="checkbox" {...common} checked={value === true} onChange={(e) => onChange(e.target.checked)} /> {s.label}</label>{info}</div>;
-    case 'range': return row(<span className="rng"><input type="range" {...common} min={s.min} max={s.max} step={s.step} value={Number(value ?? s.min)} onChange={(e) => onChange(Number(e.target.value))} /><output htmlFor={id}>{str}{s.unit ? ` ${s.unit}` : ''}</output></span>);
-    case 'select': case 'radio': case 'text_alignment': return row(<select {...common} value={str} onChange={(e) => onChange(e.target.value)}>{(s.options ?? ['left', 'center', 'right'].map((v) => ({ value: v, label: v }))).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select>);
+    case 'range': return row(<span className="rng"><input type="range" style={{ '--p': `${((Number(value ?? s.min) - Number(s.min)) / (Number(s.max) - Number(s.min) || 1)) * 100}%` } as React.CSSProperties} {...common} min={s.min} max={s.max} step={s.step} value={Number(value ?? s.min)} onChange={(e) => onChange(Number(e.target.value))} /><output htmlFor={id}>{str}{s.unit ? ` ${s.unit}` : ''}</output></span>);
+    case 'select': case 'radio': case 'text_alignment': {
+      const few = s.options ?? ['left', 'center', 'right'].map((v) => ({ value: v, label: v[0].toUpperCase() + v.slice(1) }));
+      if (few.length <= 3 && few.every((o) => o.label.length <= 14)) return <fieldset className="set" aria-describedby={common['aria-describedby']}><legend>{s.label}</legend><div className="seg">{few.map((o) => <label key={o.value}><input type="radio" name={id} checked={str === o.value} onChange={() => onChange(o.value)} />{o.label}</label>)}</div>{info}</fieldset>;
+      return row(<select {...common} value={str} onChange={(e) => onChange(e.target.value)}>{few.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select>);
+    }
     case 'color': {
       const pair = s.id && PAIRS[s.id] && parseColor(values[PAIRS[s.id]]), own = parseColor(value);
       const ratio = pair && own ? contrast(own, pair) : null;

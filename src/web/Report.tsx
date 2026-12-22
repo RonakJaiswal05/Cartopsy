@@ -6,7 +6,7 @@ import { post, useApi } from './api.ts';
 import type { DemoRow, StoreRow } from './Home.tsx';
 import { useInspect } from './Home.tsx';
 import ShareDialog from './Share.tsx';
-import { CopyButton, fmtBytes, fmtMs, fmtTime, NumberBox, num, pageName, pct, Problem, Prose, Shell, Ticks, useTitle, Waiting, Scroll } from './ui.tsx';
+import { CopyButton, DownTicks, fmtBytes, fmtMs, fmtTime, NumberBox, num, pageName, pct, Problem, Prose, Shell, Ticks, useTitle, Waiting, Scroll } from './ui.tsx';
 
 export interface Job { id: string; host: string; url: string; status: 'queued' | 'running' | 'done' | 'failed'; error: string | null; started: number; finished: number | null; steps: { step: string; detail?: string; at: number }[]; result?: Inspection }
 
@@ -17,9 +17,9 @@ export default function Report({ id }: { id: string }) {
   useTitle(job.data?.result?.profile.name ?? job.data?.host ?? 'Inspection');
   if (job.error) return <Shell><Problem retry={job.reload}>{job.error}</Problem></Shell>;
   if (!job.data) return <Shell><Waiting /></Shell>;
-  if (job.data.status === 'failed') return <Shell><h1>{job.data.host} could not be inspected</h1><Problem>{job.data.error}</Problem><p><Link href="/">Try another address</Link></p></Shell>;
-  if (!job.data.result) return <Shell><Progress job={job.data} /></Shell>;
-  return <Shell wide><Findings job={job.data} x={job.data.result} /></Shell>;
+  if (job.data.status === 'failed') return <Shell band={<h1>{job.data.host} could not be inspected</h1>}><Problem>{job.data.error}</Problem><p><Link href="/" className="btn">Try another address</Link></p></Shell>;
+  if (!job.data.result) return <Shell band={<Progress job={job.data} />} />;
+  return <Findings job={job.data} x={job.data.result} />;
 }
 
 function Progress({ job }: { job: Job }) {
@@ -29,7 +29,7 @@ function Progress({ job }: { job: Job }) {
     <section className="measuring">
       <h1>Measuring {job.host}</h1>
       <p className="lead">{job.status === 'queued' ? 'Waiting for its turn.' : 'This takes 10 to 40 seconds. Pages are opened one at a time.'}</p>
-      <div className="measuring__track"><div className="measuring__tape" style={{ width: `${share * 100}%` }}><Ticks length={2400} height={34} /></div></div>
+      <div className="measuring__track"><div className="measuring__tape" style={{ width: `${share * 100}%` }}><Ticks length={2400} height={46} /></div></div>
       <ol className="steps" aria-live="polite">{job.steps.map((s, i) => <li key={i}>{s.step}{s.detail && <small>{s.detail}</small>}</li>)}</ol>
     </section>
   );
@@ -61,7 +61,8 @@ function Findings({ job, x }: { job: Job; x: Inspection }) {
     if (scroll) requestAnimationFrame(() => document.getElementById(`f-${f.id}`)?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }));
   };
 
-  return (
+  const count = (l: 'high' | 'mid' | 'low') => x.findings.filter((f) => severity(f.score) === l).length;
+  const top = (
     <>
       <header className="report-head">
         <div>
@@ -74,11 +75,19 @@ function Findings({ job, x }: { job: Job; x: Inspection }) {
           <button className="btn" onClick={() => setShare(true)}>Make a client report</button>
         </div>
       </header>
+      <div className="tally">
+        <p className="verdict">{summary(x)}</p>
+        {x.findings.length > 0 && <div><div className="levels__bar" aria-hidden="true">{(['high', 'mid', 'low'] as const).map((l) => count(l) > 0 && <i key={l} className={`l-${l}`} style={{ flex: count(l) }} />)}</div><dl className="levels">
+          {(['high', 'mid', 'low'] as const).map((l) => <div key={l}><dt><i className={`l-${l}`} />{severityWord[l]}</dt><dd>{count(l)}</dd></div>)}
+        </dl></div>}
+      </div>
+    </>
+  );
+  return (
+    <Shell wide band={top}>
       {!x.browser && <div className="problem">Chrome or Chromium was not found on this computer, so speed, contrast and layout were not measured. {x.skipped.length} checks were skipped.</div>}
-      <p className="verdict">{summary(x)}</p>
-
       <div className="inspect">
-        <section className="sheet" aria-label="Screenshots with the findings marked">
+        <section className="sheet mat" aria-label="Screenshots with the findings marked">
           <div className="sheet__tools">
             <div className="tabs" role="group" aria-label="Page">{kinds.map((k) => <button key={k} aria-pressed={k === page} onClick={() => setPage(k)}>{{ home: 'Home', collection: 'Collection', product: 'Product', cart: 'Cart' }[k]}</button>)}</div>
             <div className="tabs" role="group" aria-label="Device"><button aria-pressed={device === 'phone'} onClick={() => setDevice('phone')}>Phone</button><button aria-pressed={device === 'desktop'} onClick={() => setDevice('desktop')}>Desktop</button></div>
@@ -95,7 +104,7 @@ function Findings({ job, x }: { job: Job; x: Inspection }) {
                 <h3><button aria-expanded={open === f.id} onClick={() => show(f)}>
                   <span className="balloon" aria-hidden="true">{i + 1}</span>
                   <span className="f__title">{f.title}<small>{pageName[f.page]}. {f.effort === 'minutes' ? 'Takes minutes' : `Takes about ${f.effort}`}</small></span>
-                  <span className="f__level">{severityWord[severity(f.score)]}</span>
+                  <span className="f__level"><span className={`pill pill--${severity(f.score)}`}>{severityWord[severity(f.score)]}</span><span className="f__score" aria-hidden="true"><i style={{ width: `${f.score}%` }} /></span></span>
                 </button></h3>
                 {open === f.id && <FindingBody f={f} host={x.host} />}
               </li>
@@ -108,6 +117,7 @@ function Findings({ job, x }: { job: Job; x: Inspection }) {
       <section className="numbers" aria-labelledby="num-h">
         <h2 id="num-h">Lab measurements</h2>
         <p className="under">One load per page on a simulated mid-range phone: a 4× slower processor and a fast 4G connection. Real shoppers vary, and these move a little every time.</p>
+        {x.metrics.some((m) => m.lcpMs != null) && <ul className="speeds" role="list">{x.metrics.map((m) => <li key={m.page}>{pageName[m.page]}<b>{m.lcpMs == null ? 'Not seen' : fmtMs(m.lcpMs)}</b><div className="zone" aria-hidden="true"><i /><i /><i />{m.lcpMs != null && <em style={{ left: `${Math.min(99, (m.lcpMs / 6000) * 100)}%` }} />}</div><small>{m.lcpMs == null ? 'The main picture did not appear' : `until the main picture. ${m.lcpMs <= 2500 ? 'Good' : m.lcpMs > 4000 ? 'Poor' : 'So-so'}`}</small></li>)}</ul>}
         <Scroll><table className="list"><thead><tr><th>Page</th><th className="n">Main picture shown</th><th className="n">Layout movement</th><th className="n">Page frozen</th><th className="n">Downloaded</th><th className="n">Scripts</th><th className="n">Pictures</th><th className="n">Requests</th></tr></thead>
           <tbody>{x.metrics.map((m) => <tr key={m.page}><td>{pageName[m.page]}</td><Grade v={m.lcpMs} good={2500} poor={4000} f={fmtMs} /><Grade v={m.cls} good={0.1} poor={0.25} f={(n) => n.toFixed(2)} /><Grade v={m.longTaskMs} good={300} poor={900} f={fmtMs} /><td className="n">{fmtBytes(m.transferBytes)}</td><td className="n">{fmtBytes(m.scriptBytes)}</td><td className="n">{fmtBytes(m.imageBytes)}</td><td className="n">{m.requests}</td></tr>)}</tbody></table></Scroll>
         <p className="note">Main picture shown is Largest Contentful Paint: good is under 2.5 s, poor is over 4 s. Layout movement is Cumulative Layout Shift: good is under 0.1, poor is over 0.25. Page frozen is time in long tasks. Our own marks there are 300 and 900 ms.</p>
@@ -116,7 +126,7 @@ function Findings({ job, x }: { job: Job; x: Inspection }) {
 
       <div className="twocol">
         <WhatIf currency={x.profile.currency} />
-        <section>
+        <section className="sheet-card">
           <h2>{x.passed.length} checks passed</h2>
           <ul className="passed">{x.passed.map((p) => <li key={p.id}>{p.title}</li>)}</ul>
           {x.skipped.length > 0 && <details><summary>{x.skipped.length} not checked</summary><p>{x.skipped.join('. ')}. A page these need was missing, or no browser was available.</p></details>}
@@ -126,7 +136,7 @@ function Findings({ job, x }: { job: Job; x: Inspection }) {
       <DemoPanel host={x.host} />
       {history && history.runs.length > 1 && <section><h2>Every inspection of this shop</h2><Scroll><table className="list"><thead><tr><th>When</th><th className="n">Findings</th><th className="n">Main picture, product page</th><th>Compare</th></tr></thead><tbody>{history.runs.map((r, i) => <tr key={r.id} aria-current={r.id === job.id ? 'true' : undefined}><td><Link href={`/i/${r.id}`}>{fmtTime(r.started)}</Link>{r.id === job.id && <small>You are here</small>}</td><td className="n">{r.findings}</td><td className="n">{r.lcpMs ? fmtMs(r.lcpMs) : 'Not measured'}</td><td>{history.runs[i + 1] ? <Link href={`/compare/${history.runs[i + 1].id}/${r.id}`}>With the one before</Link> : 'The first one'}</td></tr>)}</tbody></table></Scroll></section>}
       {share && <ShareDialog inspection={job.id} before={before?.id} name={x.profile.name} onClose={() => setShare(false)} />}
-    </>
+    </Shell>
   );
 }
 
@@ -138,6 +148,8 @@ function summary(x: Inspection) {
 }
 const Grade = ({ v, good, poor, f }: { v: number | null; good: number; poor: number; f: (n: number) => string }) => <td className={`n ${v == null ? '' : v <= good ? 'good' : v > poor ? 'poor' : 'mid'}`}>{v == null ? 'Not seen' : <>{f(v)} <small>{v <= good ? 'good' : v > poor ? 'poor' : 'so-so'}</small></>}</td>;
 
+/** The height of the screens the inspector opens pages on. */
+const FOLD = { phone: 844, desktop: 900 };
 /** A screenshot treated like a technical drawing: numbered balloons, leader lines and a dimension for the marked part. */
 export function Drawing({ file, w, h, device, regions, active, onPick, alt }: { file: string; w: number; h: number; device: 'phone' | 'desktop'; regions: Region[]; active: string | null; onPick?: (id: string) => void; alt: string }) {
   const scroller = useRef<HTMLDivElement>(null);
@@ -154,9 +166,11 @@ export function Drawing({ file, w, h, device, regions, active, onPick, alt }: { 
   const placed = [...regions].sort((a, b) => a.box.y - b.box.y).map((r) => { const y = Math.max(r.box.y + Math.min(r.box.h / 2, 60), last + gap); last = y; return { ...r, by: y }; });
   const p = (v: number, total: number) => `${(v / total) * 100}%`;
   return (
-    <div className={`drawing drawing--${device}`} ref={scroller} tabIndex={0} role="group" aria-label={alt}>
+    <div className={`drawing mat drawing--${device}`} ref={scroller} tabIndex={0} role="group" aria-label={alt}>
       <div className="drawing__page">
+        <div className="vtape"><DownTicks length={h} unit={device === 'phone' ? 1 : 1280 / 390} /></div>
         <img src={`/shots/${file}`} width={w} height={h} alt={alt} />
+        {h > FOLD[device] + 60 && <div className="drawing__fold" style={{ top: p(FOLD[device], h) }}><span>First screen ends</span></div>}
         {current && <div className="mark" style={{ left: p(current.box.x, w), top: p(current.box.y, h), width: p(Math.max(current.box.w, 12), w), height: p(Math.max(current.box.h, 12), h) }}><span className="mark__label">{current.label}</span></div>}
         {placed.map((r) => (
           <button key={r.id} className={`balloon ${r.id === active ? 'on' : ''}`} style={{ top: p(r.by, h) }} onClick={() => onPick?.(r.id)} aria-label={`Finding ${r.n}: ${r.label}`}>{r.n}</button>
@@ -205,7 +219,7 @@ function WhatIf({ currency }: { currency: string }) {
   const show = ok ? money : (n: number) => `${num(n)} ${currency}`;
   const now = v.visits * (v.rate / 100), then = now * (1 + v.lift / 100);
   return (
-    <section>
+    <section className="sheet-card">
       <h2>What if it worked?</h2>
       <p className="under">Your numbers in, simple arithmetic out. We cannot know what a fix will earn, so replace these examples with your own.</p>
       <div className="whatif">
@@ -214,7 +228,7 @@ function WhatIf({ currency }: { currency: string }) {
         <label>Average order <NumberBox value={v.order} min={0} unit={currency} onChange={(order) => set({ ...v, order })} /></label>
         <label>If that share rose by <NumberBox value={v.lift} min={0} max={500} unit="%" onChange={(lift) => set({ ...v, lift })} /></label>
       </div>
-      <p className="whatif__out">{num(now)} orders would become {num(then)}: <strong>{show((then - now) * v.order)} more a month</strong>.</p>
+      <p className="whatif__out"><strong>{show((then - now) * v.order)} more a month</strong> {num(now)} orders would become {num(then)}.</p>
       <p className="note">An estimate made only from the four numbers above. To find out whether a change really works, <Link href="/tests">test it</Link>.</p>
     </section>
   );
@@ -236,7 +250,7 @@ function DemoPanel({ host }: { host: string }) {
     setWanted(null);
   };
   return (
-    <section className="bench-panel" aria-labelledby="bench-h">
+    <section className="bench-panel mat" aria-labelledby="bench-h">
       <h2 id="bench-h">Repair this practice shop</h2>
       <p className="under">Sections from the studio can be installed here. These switches do the theme work a section cannot. Then inspect again and compare.</p>
       <ul className="switches" role="list">{demo.data.repairs.map((r) => <li key={r.id}><label><input type="checkbox" checked={chosen.includes(r.id)} onChange={(e) => void toggle(r.id, e.target.checked)} /><span><b>{r.label}</b>{r.detail}</span></label></li>)}</ul>

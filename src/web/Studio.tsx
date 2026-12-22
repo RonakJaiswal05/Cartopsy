@@ -7,6 +7,7 @@ import { lintSchema, splitSection, type SectionInstance } from '../liquid/schema
 import { customise, installSteps, readme } from '../studio/export.ts';
 import { buildExperiment, pixelCode } from '../studio/experiment.ts';
 import { dress, openShop, slotOf, type Frame, type StudioShop } from '../studio/preview.ts';
+import { Glyph } from './glyphs.tsx';
 import SchemaForm from './SchemaForm.tsx';
 import { CopyButton, Dialog, Tape } from './ui.tsx';
 
@@ -81,17 +82,17 @@ function Bench({ sections, shops, file, current: shop, onSection, onShop, frame,
       <aside className="shelf-list" aria-label="Sections">
         <label className="field"><span>Shop</span><select value={shop.host} onChange={(e) => onShop(e.target.value)}>{shops.map((s) => <option key={s.host} value={s.host}>{s.name}</option>)}</select></label>
         <label className="field only-narrow"><span>Section</span><select value={file.name} onChange={(e) => pickSection(e.target.value)}>{sections.map((s) => <option key={s.name} value={s.name}>{splitSection(s.source).schema.name}</option>)}</select></label>
-        <ul role="list">{sections.map((s) => <li key={s.name}><button aria-current={s.name === file.name ? 'true' : undefined} onClick={() => pickSection(s.name)}>{splitSection(s.source).schema.name}<small>{blurb[s.name]}</small></button></li>)}</ul>
+        <ul role="list">{sections.map((s) => <li key={s.name}><button aria-current={s.name === file.name ? 'true' : undefined} onClick={() => pickSection(s.name)}><Glyph name={s.name} /><span>{splitSection(s.source).schema.name}<small>{blurb[s.name]}</small></span></button></li>)}</ul>
       </aside>
 
-      <section className="stage" aria-label="Preview">
+      <section className="stage mat" aria-label="Preview">
         <div className="stage__tools">
           <div className="tabs" role="group" aria-label="View"><button aria-pressed={view === 'preview'} onClick={() => setView('preview')}>Preview</button><button aria-pressed={view === 'code'} onClick={() => setView('code')}>Code</button></div>
           {view === 'preview' && <>
             <div className="tabs" role="group" aria-label="Screen size"><button aria-pressed={width === 390} onClick={() => setWidth(390)}>Phone</button><button aria-pressed={width === 1280} onClick={() => setWidth(1280)}>Desktop</button></div>
             {slot === 'cart' ? <label className="inline">Cart <select value={cart} onChange={(e) => setCart(Number(e.target.value))}><option value={0}>empty</option><option value={1}>one item</option><option value={2}>two items</option><option value={4}>four items</option></select></label>
-              : <label className="inline">Product <select value={product} onChange={(e) => setProduct(e.target.value)}>{shop.products.map((x) => <option key={x.handle} value={x.handle}>{x.title}</option>)}</select></label>}
-            {locales.length > 1 && <label className="inline">Language <select value={locale} onChange={(e) => setLocale(e.target.value)}>{locales.map((l) => <option key={l} value={l}>{l.toUpperCase()}</option>)}</select></label>}
+              : <label className="inline"><span className="sr">Product</span> <select value={product} onChange={(e) => setProduct(e.target.value)}>{shop.products.map((x) => <option key={x.handle} value={x.handle}>{x.title}</option>)}</select></label>}
+            {locales.length > 1 && <label className="inline"><span className="sr">Language</span> <select value={locale} onChange={(e) => setLocale(e.target.value)}>{locales.map((l) => <option key={l} value={l}>{l.toUpperCase()}</option>)}</select></label>}
             <label className="inline"><input type="checkbox" checked={alone} onChange={(e) => setAlone(e.target.checked)} /> Section only</label>
           </>}
         </div>
@@ -101,7 +102,7 @@ function Bench({ sections, shops, file, current: shop, onSection, onShop, frame,
       </section>
 
       <aside className="panel" aria-label="Settings">
-        <header><h2>{schema.name}</h2><p>{blurb[file.name]}</p></header>
+        <header><h2>{schema.name}</h2><button className="link" onClick={() => { save(key(shop.host, file.name), null); setTouched(false); setDraft(fresh()); setVariant('a'); setNotice('Back to the start.'); }}>Start over</button><p>{blurb[file.name]}</p></header>
         {testing && (
           <div className="ab">
             <div className="tabs" role="group" aria-label="Variant"><button aria-pressed={variant === 'a'} onClick={() => setVariant('a')}>Variant A</button><button aria-pressed={variant === 'b'} onClick={() => setVariant('b')}>Variant B</button></div>
@@ -115,7 +116,6 @@ function Bench({ sections, shops, file, current: shop, onSection, onShop, frame,
           <button className="btn" disabled={!!parsed.problems.length || !!rendered.error} onClick={() => setDialog('export')}>{testing ? 'Get the test' : 'Get the section'}</button>
           {!testing && <button className="btn quiet" onClick={() => { change({ b: structuredClone(draft.a) }); setVariant('b'); }}>Test a change</button>}
           {install && shop.key && !testing && <button className="btn quiet" disabled={draft.source != null} title={draft.source != null ? 'Only unedited sections can be installed in a practice shop' : undefined} onClick={() => void install(shop, file.name, draft.a).then(setNotice, (e) => setNotice(e.message))}>Install in {shop.name}</button>}
-          <button className="btn quiet" onClick={() => { save(key(shop.host, file.name), null); setTouched(false); setDraft(fresh()); setVariant('a'); setNotice('Back to the start.'); }}>Start over</button>
           <p role="status">{notice}</p>
         </footer>
       </aside>
@@ -149,11 +149,11 @@ function Preview({ frame, data, width, setWidth, onBlock }: { frame: Props['fram
     shown.current = width;
     iframe.current?.contentWindow?.postMessage({ sw: 'render', ...data, focus }, '*');
   }, [ready, data, width]);
-  const scale = Math.min(1, Math.max(200, room.w - 100) / width), height = Math.max(320, room.h - 40);
+  const scale = Math.min(1, Math.max(200, room.w - 130) / width), height = Math.max(320, room.h - 84);
   return (
     <div className="preview" ref={box}>
       <Tape width={width} scale={scale} min={320} max={1440} onChange={setWidth} />
-      <div className="preview__frame" style={{ width: width * scale, height }}>
+      <div className={`preview__frame ${width < 600 ? 'is-phone' : ''}`} style={{ width: width * scale, height }}>
         <iframe ref={iframe} title="Section preview" {...(frame.src ? { src: frame.src } : { srcDoc: frame.srcDoc })} sandbox="allow-scripts allow-forms" style={{ width, height: height / scale, transform: `scale(${scale})` }} />
       </div>
     </div>

@@ -1,6 +1,7 @@
 import type { Comparison } from '../inspect/compare.ts';
 import type { Inspection } from '../inspect/crawl.ts';
 import type { Evidence } from '../inspect/types.ts';
+import { contrast, parseColor } from '../liquid/color.ts';
 import type { Agency } from '../server/app.ts';
 import { useApi } from './api.ts';
 import { Changes } from './Compare.tsx';
@@ -18,7 +19,7 @@ export default function ClientReport({ token }: { token: string }) {
   const product = x.metrics.find((m) => m.page === 'product');
   const quick = main.filter((f) => f.effort === 'minutes');
   return (
-    <main className="client" data-report-ready style={{ '--agency': agency.accent } as React.CSSProperties}>
+    <main className="client" data-report-ready style={colours(agency.accent)}>
       <header className="client__head">
         <div className="client__by">{agency.logo ? <img src={agency.logo} alt={agency.name} /> : <b>{agency.name}</b>}<a className="btn quiet noprint" href={`/r/${token}/report.pdf`} download>Download PDF</a></div>
         <h1>Shop inspection for {data.client}</h1>
@@ -39,6 +40,11 @@ export default function ClientReport({ token }: { token: string }) {
       <footer className="client__foot"><p>Measured with one visit to each page on a simulated phone. The order is a judgement about what helps shoppers most. It is not a forecast of sales.</p><p>{[agency.name, agency.email].filter(Boolean).join(', ')}</p></footer>
     </main>
   );
+}
+/** The studio's colour can be anything, so the text on it is whichever of black and white reads better. */
+function colours(accent: string) {
+  const own = parseColor(accent), on = (c: string) => (own ? contrast(own, parseColor(c)!) : 1);
+  return { '--agency': accent, '--on-agency': on('#ffffff') >= on('#10201b') ? '#fff' : '#10201b', '--agency-text': on('#ffffff') >= 4.5 ? accent : '#10201b' } as React.CSSProperties;
 }
 /** The part of the screenshot around the marked region. */
 function Crop({ e }: { e: Extract<Evidence, { type: 'region' }> }) {

@@ -37,7 +37,7 @@ export default function StudioPage({ section }: { section?: string }) {
   const name = files.data.sections.some((s) => s.name === section) ? section! : 'sw-delivery-estimate';
   const to = (s: string, h: string) => go(`/studio/${s}?shop=${encodeURIComponent(h)}`);
   return (
-    <Shell wide>
+    <Shell bare>
       <Studio sections={files.data.sections} shops={shops} section={name} shop={host} onSection={(s) => to(s, host)} onShop={(h) => to(name, h)}
         frame={{ src: '/preview-frame' }} collector={`${location.origin}/collect`}
         install={async (shop, s, instance: SectionInstance) => { await post(`/api/demo/${shop.key}/install`, { section: s, instance }); const last = stores.data!.stores.find((x) => x.host === shop.host)?.runs[0]; return <>Installed. {last ? <Link href={`/i/${last.id}`}>Go back to the inspection</Link> : <Link href="/">Go to the start</Link>} and inspect again.</>; }}

@@ -7,7 +7,7 @@ test('find a fault, build the fix, install it, and prove it', async ({ page, con
   test.setTimeout(110_000);
   const problems = watch(page);
   await page.goto('/');
-  await page.locator('.bench li, .bench article, .bench > *').filter({ hasText: 'Motley' }).first().getByRole('link', { name: 'Read the inspection' }).click();
+  await page.getByRole('listitem').filter({ hasText: 'Motley' }).first().getByRole('link', { name: 'Read the inspection' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Motley & Stripe' })).toBeVisible();
   const first = page.url().split('/').pop()!;
   await page.getByRole('button', { name: /Sizes are offered with no help choosing/ }).click();

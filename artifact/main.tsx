@@ -37,7 +37,7 @@ function Page() {
   return (
     <>
       <header className="top"><b>Section studio</b><p>Ten Shopify sections written for this project. The Liquid you see is the Liquid you get. The shops are invented.</p></header>
-      <main id="main" className="wide">{files ? <Studio sections={sections} shops={shops} {...at} onSection={(section) => go({ ...at, section })} onShop={(shop) => go({ ...at, shop })} frame={{ srcDoc: FRAME_DOC, files }} canDownload={false} collector="https://your-storewright.example/collect" /> : <p>Fetching the pictures…</p>}</main>
+      <main id="main">{files ? <Studio sections={sections} shops={shops} {...at} onSection={(section) => go({ ...at, section })} onShop={(shop) => go({ ...at, shop })} frame={{ srcDoc: FRAME_DOC, files }} canDownload={false} collector="https://your-storewright.example/collect" /> : <p>Fetching the pictures…</p>}</main>
     </>
   );
 }
