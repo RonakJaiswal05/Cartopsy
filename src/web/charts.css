@@ -1,0 +1,23 @@
+/*
+ * Charts drawn by charts.tsx, on the design system's chart classes (.chart, .s1, .f2, .f3, .band, .axis, .rule, .legend).
+ * .plot is the paper a chart lies on. Tokens only. The few resets undo what legacy.css still says about .chart for the pages not yet redone.
+ */
+.plot { position: relative; min-width: 0; padding: var(--s4) var(--s3) var(--s2); background: var(--sheet); border: var(--line) solid var(--ink); border-radius: var(--r-1); }
+.plot .legend { margin: 0 0 var(--s3); padding-right: var(--s2); }
+.plot svg.chart { display: block; width: 100%; height: auto; margin: 0; padding: 0; background: none; border-radius: 0; box-shadow: none; touch-action: pan-y; }
+.plot .chart text { font: 500 11px var(--mono); fill: var(--ink-2); }
+.plot .chart .rule { stroke: var(--faint); stroke-width: 1; }
+.plot .chart .dot { stroke: var(--sheet); stroke-width: 2; }
+.plot .chart .band { fill: var(--c2); opacity: .16; stroke: none; }
+.plot__zeroline { stroke-dasharray: 6 4; }
+.plot__cross { stroke: var(--hair); stroke-width: 1; }
+.plot .legend .plot__band { height: 10px; background: var(--c2); opacity: .3; }
+.plot .legend .plot__zero { background: repeating-linear-gradient(90deg, var(--ink) 0 6px, transparent 6px 10px); height: 2px; }
+/* What the pointer is over. */
+.plot__tip { position: absolute; z-index: 2; top: var(--s7); margin-left: 12px; display: grid; gap: 1px; padding: 8px 11px; background: var(--ink); color: var(--paper); border-radius: var(--r-1); font: 500 var(--t-micro)/1.45 var(--mono); pointer-events: none; white-space: nowrap; }
+.plot__tip b { font: 800 1.125rem/1.1 var(--display); letter-spacing: .03em; text-transform: uppercase; }
+.plot__tip[data-flip='true'] { translate: calc(-100% - 24px) 0; }
+/* A label stuck on the chart itself, not in a footnote. */
+.plot__flag { --tilt: 4deg; position: absolute; z-index: 1; right: var(--s3); bottom: calc(var(--s7) + var(--s2)); pointer-events: none; }
+.plot__flag b { font-size: 1.25rem; }
+@media print { .plot__tip { display: none; } }

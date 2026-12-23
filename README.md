@@ -9,8 +9,8 @@
 You need Node 22.13 or newer. No accounts, no keys.
 
 ```sh
-git clone https://github.com/RonakJaiswal05/StoreWright.git
-cd StoreWright
+git clone https://github.com/RonakJaiswal05/Cartopsy.git
+cd Cartopsy
 npm ci
 npm run dev
 ```
@@ -183,6 +183,7 @@ The reader was also tried on real public shops, with at most 23 requests of its 
 | `npm test` | Unit and integration tests |
 | `npm run e2e` | Browser tests |
 | `npm run check:theme` | Shopify theme-check on the sections |
+| `npm run build:pages` | A read-only demo as static files in `dist-pages`: the three practice shops, without a server. `.github/workflows/pages.yml` publishes it at https://ronakjaiswal05.github.io/Cartopsy/ |
 | `npm run build:artifact` | The studio as static files in `dist-artifact` |
 | `npm run brief -- shop.com` | An audit with your own Claude, without a key |
 | `npm run reset` | Deletes local data |

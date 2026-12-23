@@ -184,6 +184,10 @@ test.describe('a report', () => {
     await expect(held.getByRole('button')).toHaveCount(0);
     await expect(held.getByRole('link')).toHaveCount(1);
     await expect(page.getByRole('button', { name: 'Make a client report' })).toHaveCount(0);
+    // The parts that take a credit are in the row with a padlock, and show an example that says it is one.
+    await page.getByRole('tab', { name: 'Doubts (takes a credit)' }).click();
+    await expect(page.getByText('Example', { exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Open this shop' })).toBeVisible();
     await page.getByRole('link', { name: 'See the plans' }).click();
     await expect(page).toHaveURL(/\/plans$/);
   });
@@ -205,7 +209,7 @@ test.describe('a report', () => {
     await expect(page.getByText(/Claude is reading/)).toBeVisible();
     await expect(page.getByRole('link', { name: '3 credits left' })).toBeVisible();
     await expect(page.getByText(/more, locked/)).toHaveCount(0);
-    await page.getByRole('button', { name: new RegExp(shop.title(3)) }).click();
+    await page.locator('summary', { hasText: shop.title(3) }).click();
     await expect(page.getByRole('heading', { name: 'What to do' })).toBeVisible();
   });
   test('a refused unlock is explained and spends nothing', async ({ page }) => {
@@ -225,6 +229,14 @@ test.describe('a report', () => {
     await page.goto(`/i/${ID}`);
     await expect(page.getByRole('alert')).toContainText('Your credit is back. The fixes below stay open.');
     await expect(page.getByText(/more, locked/)).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Use 1 credit (4 left)' })).toBeVisible();
+  });
+  test('a failed audit that is locked again says the credit is back, and promises no open fixes', async ({ page }) => {
+    await world(page, { wallet });
+    const shop = await report(page, () => ({ audit: { status: 'failed', error: 'Claude is busy.', mine: true }, locked: true }));
+    await page.goto(`/i/${ID}`);
+    await expect(page.getByRole('alert')).toHaveText(/Claude is busy. Your credit is back.$/);
+    await expect(page.getByRole('region', { name: `${shop.count - 3} more, locked` })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Use 1 credit (4 left)' })).toBeVisible();
   });
   test('an audit that fails while somebody waits is explained, also when the shop is locked again', async ({ page }) => {
@@ -358,6 +370,8 @@ const looks: Record<string, { path: string; o: World; shop?: Parameters<typeof r
   'plans with a code': { path: '/plans', o: { wallet }, before: async (p) => { await p.getByRole('button', { name: 'Show my code' }).click(); await p.getByRole('button', { name: 'Copy the code' }).waitFor(); } },
   paid: { path: '/plans/done?order=a', o: { wallet, order: () => [{ status: 'paid', pack: 'starter', credits: 5 }] } }, 'waiting for payment': { path: '/plans/done?order=a', o: { order: () => [{ status: 'open', pack: 'starter', credits: 5 }] } },
   'locked report': { path: `/i/${ID}`, o: {}, shop: locked }, 'locked report with credits': { path: `/i/${ID}`, o: { wallet }, shop: locked, before: async (p) => { await p.getByRole('button', { name: /^Use 1 credit/ }).click(); } },
+  'locked words': { path: `/i/${ID}#words`, o: {}, shop: locked }, 'locked doubts': { path: `/i/${ID}#doubts`, o: {}, shop: locked }, 'locked tests': { path: `/i/${ID}#tests`, o: {}, shop: locked }, 'locked ask': { path: `/i/${ID}#ask`, o: {}, shop: locked },
+  'audit being written': { path: `/i/${ID}`, o: { wallet }, shop: () => ({ audit: { status: 'running', mine: true }, locked: false }) },
   'failed report': { path: `/i/${ID}`, o: { wallet }, shop: () => ({ audit: { status: 'failed', error: 'Claude is busy.', mine: true }, locked: false }) },
   questions: { path: `/i/${ID}#ask`, o: { wallet }, shop: () => ({ audit: { status: 'done', mine: true, questionsLeft: 0 }, locked: false }) },
   'compare gate': { path: '/versus', o: {} }, 'compare by checks': { path: '/versus/shop-one/shop-two', o: { wallet }, shop: locked }, sales: { path: '/sales', o: { inside: true } },

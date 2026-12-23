@@ -1,0 +1,97 @@
+/*
+ * A/B tests: the list with its planner (Tests.tsx) and one test (TestDetail.tsx).
+ * A is series 2, B is series 3, everywhere. The charts have their own file, charts.css. Tokens only.
+ */
+
+/* ---------- The list ---------- */
+.trow .rows__item { position: relative; gap: var(--s4) var(--s6); padding-block: var(--s5); }
+.trow .rows__title a { color: inherit; text-decoration: none; }
+.trow .rows__title a::after { content: ''; position: absolute; inset: 0; }
+.trow .rows__title a:focus-visible { outline: none; }
+.trow .rows__item:has(a:focus-visible) { outline: 3px solid var(--focus); outline-offset: 3px; }
+.trow .rows__item { transition: padding var(--base) var(--out), box-shadow var(--base) var(--out); }
+.trow .rows__item:hover { background: var(--sheet); box-shadow: inset 8px 0 0 var(--sun); padding-left: var(--s5); }
+.trow .rows__meta { margin: var(--s3) 0 0; gap: var(--s3) var(--s4); max-width: none; }
+.trow .rows__meta > span:last-child { flex: 1 1 240px; }
+.trow__verdict { flex: none; } .trow__verdict b { font-size: 1.375rem; }
+.trow:nth-child(even) .trow__verdict { --tilt: 1.5deg; }
+.trow__n { display: grid; justify-items: end; gap: 6px; width: 190px; margin: 0; }
+.trow__n .progress { width: 100%; }
+.trow__n .micro { color: var(--ink-2); }
+@media (max-width: 719px) {
+  .trow .rows__item { grid-template-columns: minmax(0, 1fr); }
+  .trow__n { width: 100%; grid-template-columns: auto minmax(0, 1fr); justify-items: start; align-items: baseline; gap: 6px var(--s3); }
+  .trow__n .progress, .trow__n .micro:last-child { grid-column: 1 / -1; }
+}
+.empty .btn { margin-top: var(--s2); }
+
+/* ---------- Plan one ---------- */
+.tplan { margin-top: var(--s8); align-items: start; }
+.tplan .panel { padding: clamp(18px, 2.6vw, 32px); gap: var(--s5); }
+.tplan .panel h2 { font-size: var(--t-2); }
+.tfields { display: grid; gap: var(--s4); }
+.tfields .field { align-content: end; }
+@media (min-width: 560px) { .tfields { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); } }
+.numbox i { font-style: normal; font-family: var(--mono); color: var(--ink-2); }
+.tplan__out { padding: var(--s4) 0; border-block: 2px dashed var(--hair); }
+.tplan__out p { margin: 0 0 var(--s2); } .tplan__out p:last-child { margin: 0; }
+.tplan__days { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px var(--s4); }
+.tplan__days strong { font: 900 clamp(3rem, 7vw, 5rem)/.85 var(--display); text-transform: uppercase; }
+.tplan__save { display: grid; gap: var(--s4); justify-items: start; scroll-margin-top: 100px; }
+.tplan__save > .field, .tplan__two { width: 100%; }
+.tplan__save h3 { font-size: var(--t-3); }
+.tplan__save .check { padding-block: 0; min-height: 0; align-items: center; }
+.tplan__save .field-error { margin: 0; }
+/* The experiment about experiments, on the dark side of the paper. */
+.peek { padding: clamp(18px, 2.6vw, 32px); border-radius: var(--r-1); }
+.peek h2 { margin-bottom: var(--s4); }
+.peek > :last-child { margin-bottom: 0; }
+.peek__risk { display: grid; gap: var(--s4); margin: var(--s5) 0 var(--s3); }
+.peek__risk > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px var(--s3); align-items: end; }
+.peek__risk dt { font-size: var(--t-small); } .peek__risk dd { margin: 0; font: 900 3rem/.8 var(--display); }
+.peek__risk i { grid-column: 1 / -1; height: 18px; min-width: 3px; background: var(--mint); }
+.peek__risk .is-bad i { background: var(--hot); }
+
+/* ---------- One test ---------- */
+.thead { padding-bottom: var(--s5); }
+.thead__row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s3) var(--s5); }
+.thead h1 { font-size: clamp(2.5rem, 6.4vw, 5rem); max-width: 18ch; }
+.thead__stamp { font-size: clamp(1.75rem, 4vw, 3rem); border-width: 5px; }
+.thead__meta { margin: var(--s4) 0 0; color: var(--ink-2); overflow-wrap: anywhere; }
+.tread { display: grid; gap: var(--s6) var(--s7); align-items: center; }
+.tread__verdict { margin: 0 0 var(--s4); }
+.tread__verdict b { font-size: clamp(2.5rem, 6vw, 4.75rem); line-height: .86; }
+.tread .lead { margin-bottom: var(--s5); }
+.tread .progress { max-width: 560px; }
+.tread .note { margin: var(--s2) 0 0; }
+@media (min-width: 900px) { .tread:has(.range) { grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); } }
+/* Where the difference could be, against zero. */
+.range { padding: var(--s4) var(--s4) var(--s3); background: var(--sheet); border: var(--line) solid var(--ink); border-radius: var(--r-1); }
+.range__h { margin: 0; color: var(--ink-2); max-width: none; }
+.range__plot { position: relative; height: 132px; }
+.range__line { position: absolute; inset: 66px 0 auto; border-top: var(--line) solid var(--ink); }
+.range__bar { position: absolute; top: 52px; height: 30px; min-width: 4px; background: var(--sky); border: var(--line) solid var(--on-tag); }
+.range__zero { position: absolute; left: 50%; top: 47px; height: 55px; border-left: 2px dashed var(--ink); }
+.range__zero span { position: absolute; top: 59px; translate: -50% 0; white-space: nowrap; font: 500 var(--t-micro)/1.3 var(--mono); }
+.range__dot { position: absolute; top: 44px; width: 6px; height: 46px; margin-left: -3px; background: var(--ink); }
+.range__plot b { position: absolute; top: 18px; font: 900 1.625rem/1 var(--display); white-space: nowrap; }
+.range__plot b.lo { translate: -100% 0; }
+.madeup { margin: var(--s6) 0 0; max-width: none; }
+.madeup + section { margin-top: var(--s7); }
+.counts { margin-bottom: var(--s4); }
+.counts .counts__of { margin-top: 8px; font: 400 var(--t-small)/1.4 var(--text); color: var(--ink-2); }
+.counts__a { box-shadow: inset 0 8px 0 var(--c2); } .counts__b { box-shadow: inset 0 8px 0 var(--c3); }
+.counts > div { padding-top: var(--s5); }
+.tcharts { margin-top: var(--s8); gap: var(--s7) var(--s6); }
+@media (max-width: 999px) { .tcharts { grid-template-columns: minmax(0, 1fr); } }
+.tcharts h2 { margin-bottom: var(--s3); }
+.tcharts > section > p { font-size: var(--t-small); }
+.tnumbers { margin-top: var(--s3); }
+.tnumbers summary { display: inline-flex; align-items: center; min-height: 44px; color: var(--stamp); font-weight: 600; text-decoration: underline; text-underline-offset: .18em; cursor: pointer; }
+.tnumbers .scroll { border: 1px solid var(--faint); background: var(--sheet); }
+.tnumbers .table :is(th, td) { padding: 8px 12px; }
+.tsim { margin-top: var(--s8); padding: clamp(18px, 2.6vw, 32px); gap: var(--s5); }
+.tsim h2 { font-size: var(--t-2); margin-bottom: var(--s2); }
+.tsim p { margin: 0; }
+.tsim__go { margin-top: var(--s5); }
+.tsim .field-error { margin-top: var(--s4); }

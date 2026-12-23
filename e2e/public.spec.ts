@@ -30,6 +30,7 @@ test('a visitor checks a shop for free without reaching Claude, and the audit of
   expect((await owner.post('/api/demo/kettlewick/repair', { data: { repairs: ['seo'] } })).status()).toBe(200);
 
   const problems = watch(page);
+  await page.emulateMedia({ reducedMotion: 'reduce' }); // so the contrast check does not catch a sticker half faded in
   await page.goto(HOME);
   await expect(page.getByRole('link', { name: 'Studio' })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Log in' })).toBeVisible();
@@ -50,7 +51,7 @@ test('a visitor checks a shop for free without reaching Claude, and the audit of
   expect((await owner.post(`/api/inspections/${id}/audit`, { data: {} })).status()).toBe(200);
   await expect.poll(async () => ((await (await owner.get(`/api/inspections/${id}`)).json()) as { audit: { status: string } }).audit.status, { timeout: 30_000 }).toBe('done');
   await page.reload();
-  await expect(page.getByRole('button', { name: /^Half the text is too pale/ })).toBeVisible();
+  await expect(page.locator('summary', { hasText: /Half the text is too pale/ })).toBeVisible();
   await expect(page.getByText('A claim that is not true')).toBeHidden();
   await page.getByText('See what was left out').click();
   await expect(page.getByText('A claim that is not true')).toBeVisible();

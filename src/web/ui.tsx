@@ -1,6 +1,7 @@
 import { BRAND } from '../brand.ts';
 import type { Feature } from '../plans/types.ts';
 import { post, useApi } from './api.ts';
+import { STATIC } from './static.ts';
 import { credits, useWallet } from './wallet.ts';
 import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link, useLocation } from 'wouter';
@@ -54,6 +55,9 @@ const FOOT: [title: string, links: [href: string, text: string][]][] = [
   ['Small print', [['/privacy', 'Privacy'], ['/terms', 'Terms'], ['/refunds', 'Refunds']]],
 ];
 
+/** Only in the demo without a server (static.ts). */
+const DemoNote = () => <aside className="frame" aria-label="About this demo"><p className="note" style={{ margin: 'var(--s3) 0 0' }}><b>Read-only demo.</b> Three practice shops, saved as files on GitHub. Checking your own shop needs the full version.</p></aside>;
+
 /**
  * Every page: the bar, main#main and the footer.
  * `band` is the opening of a page: it becomes header.opener inside the frame. Children go into a frame under it.
@@ -79,13 +83,14 @@ export function Shell({ children, band, bandClass = '', wide, bare, cta = true }
         <Link href="/" className="brand"><Logo />{BRAND.name}</Link>
         <nav id="bar-nav" aria-label="Main" onClick={(e) => { if ((e.target as Element).closest('a')) setOpen(false); }}>
           {item('/', 'Audit', /^\/($|i\/|compare)/)}{item('/versus', 'Compare', /^\/versus/)}{(!visitor || can('studio')) && item('/studio', 'Studio', /^\/studio/)}{(!visitor || can('tests')) && item('/tests', 'A/B tests', /^\/tests/)}{can('clients') && item('/clients', 'Clients', /^\/clients/)}{(inside || !!wallet?.watches) && item('/watching', 'Watching', /^\/watching/)}{item('/checks', 'Checks', /^\/checks/)}{(session?.plans || inside) && item('/plans', 'Plans', /^\/plans/)}{inside && item('/sales', 'Sales', /^\/sales/)}
-          {visitor && <a className="bar__out" href="/login">{session.plans ? 'Owner log in' : 'Log in'}</a>}{session?.needed && session.inside && <button className="bar__out" onClick={() => void post('/api/logout').then(() => location.assign(session.public ? '/' : '/login'))}>Log out</button>}
+          {visitor && !STATIC && <a className="bar__out" href="/login">{session.plans ? 'Owner log in' : 'Log in'}</a>}{session?.needed && session.inside && <button className="bar__out" onClick={() => void post('/api/logout').then(() => location.assign(session.public ? '/' : '/login'))}>Log out</button>}
         </nav>
         <div className="bar__side">
           {!!wallet?.granted && <Link className="bar__credits" href="/plans"><b>{wallet.credits}</b> <span className="bar__word">{wallet.credits === 1 ? 'credit' : 'credits'}</span><span className="sr"> left</span></Link>}
           <button ref={menu} type="button" className="bar__menu" aria-expanded={open} aria-controls="bar-nav" onClick={() => setOpen(!open)}><i aria-hidden="true" /><span>Menu</span></button>
         </div>
       </header>
+      {STATIC && <DemoNote />}
       <main id="main" tabIndex={-1}>
         {band && <div className={frame}><header className={`opener ${bandClass}`.trim()}>{band}</header></div>}
         {bare ? children : children && <div className={`${frame} inner`}>{children}</div>}

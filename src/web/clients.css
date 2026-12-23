@@ -1,50 +1,106 @@
-/* Clients and the client's portal. Layout only: the look comes from app.css and its variables. */
-.clients-board__head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-bottom: 18px; }
-.clients-board__head h2 { margin: 0; } .clients-board__head .note { margin: 0 auto 0 0; }
-.clients-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 16px; align-items: start; }
-.clients-column { min-width: 0; background: var(--wash); border: 1px solid var(--faint); border-radius: var(--r-2); padding: 14px; }
-.clients-column h3 { margin-bottom: 10px; } .clients-column__count { color: var(--ink-2); font-weight: 500; }
-.clients-cards { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-.clients-card { background: var(--sheet); border: 1px solid var(--faint); border-radius: var(--r-1); padding: 10px 12px; overflow-wrap: anywhere; }
-.clients-card__name { font-weight: 700; display: inline-block; padding: 6px 0; } .clients-card p { margin: 0; }
-.clients-empty, .clients-denied, .clients-missing { max-width: 60ch; }
-.clients-form .row { margin-top: 6px; }
-.btn.clients-danger { background: var(--hot-ink); border-color: var(--hot-ink); }
+/*
+ * Clients: a board of four columns (leads, active, paused, done) and the page of one client.
+ * The page a client is handed is in agency.css.
+ */
+.opener--slim { padding-block: clamp(20px, 3vw, 36px) clamp(16px, 2.4vw, 28px); }
+.opener--slim h1 { font-size: var(--t-2); }
+.clients-denied { display: grid; justify-items: start; gap: var(--s4); max-width: 760px; }
+.clients-denied > * { margin: 0; }
+.clients-loading { display: grid; gap: var(--s5); }
+.clients-missing h2 { font-size: var(--t-3); }
+.clients-empty { text-align: left; } .clients-empty > * { margin-inline: 0; } .clients-empty .h3 { color: var(--ink); margin-bottom: var(--s3); } .clients-empty p:last-child { margin-bottom: 0; }
 
-.client-detail > section { margin-top: 40px; } .client-detail h3 { margin-bottom: 10px; }
-.client-detail__back { display: inline-block; padding: 8px 0; }
-.client-detail__head { display: flex; flex-wrap: wrap; align-items: end; gap: 12px 24px; } .client-detail__head h2 { margin: 0 auto 0 0; overflow-wrap: anywhere; min-width: 0; } .client-detail__head h2:focus { outline: none; }
-.client-detail__status { display: grid; gap: 4px; font-weight: 640; } .client-detail__status select { width: auto; }
-.client-detail__facts { margin: 18px 0 0; display: grid; gap: 8px; } .client-detail__facts dt { font-weight: 640; } .client-detail__facts dd { margin: 0; overflow-wrap: anywhere; max-width: 68ch; } .client-detail__note { white-space: pre-line; }
-.client-shops__table th[scope=row] { font-weight: 640; } .client-shops__table th small { display: block; font-weight: 400; } .client-shops__table td small { display: block; }
-.client-change { font-weight: 660; white-space: nowrap; } .client-change[data-change=up] { color: var(--mint-ink); } .client-change[data-change=down] { color: var(--hot-ink); }
-.client-add { display: flex; flex-wrap: wrap; align-items: end; gap: 10px 14px; margin-top: 16px; } .client-add .field { margin: 0; flex: 1 1 200px; } .client-add .field:has([type=date]) { flex: 0 1 170px; } .client-add:has(small) { align-items: center; }
-.client-portal__who { background: color-mix(in srgb, var(--sun) 30%, var(--sheet)); border-radius: var(--r-1); padding: 12px 16px; max-width: 76ch; }
-.client-portal .linkbox code { overflow-wrap: anywhere; min-width: 0; }
-.client-log__list, .client-reports__list, .portal-shop__reports { list-style: none; margin: 16px 0 0; padding: 0; }
-.client-log__list li { display: grid; grid-template-columns: 150px minmax(0, 1fr) auto auto; gap: 4px 16px; align-items: center; padding: 10px 0; border-top: 1px solid var(--faint); } .client-log__list p { margin: 0; overflow-wrap: anywhere; } .client-log__list time { color: var(--ink-2); }
-.client-reports__list li, .portal-shop__reports li { padding: 10px 0; border-top: 1px solid var(--faint); overflow-wrap: anywhere; }
-/* On a phone each shop is a small card instead of a row, so nothing scrolls sideways. The cells keep their table roles. */
-@media (max-width: 700px) {
-  .client-shops__table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .client-shops__table, .client-shops__table tbody { display: block; } .client-shops__table tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 12px 14px; border-bottom: 1px solid var(--faint); }
-  .client-shops__table tr > * { display: block; padding: 0; border: 0; text-align: left; overflow-wrap: anywhere; } .client-shops__table th[scope=row] { grid-column: 1 / -1; }
-  .client-shops__table td[data-label] { grid-column: 1 / -1; } .client-shops__table td[data-label]::before { content: attr(data-label) ': '; color: var(--ink-2); } .client-shops__table td:last-child { grid-column: 1 / -1; margin-top: 6px; }
-  .client-change { white-space: normal; } .client-shops__table tr > .num-col { text-align: left; }
+/* ---------- The board ---------- */
+.clients-board__head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3) var(--s4); margin-bottom: var(--s5); }
+.clients-board__head h2 { margin: 0; }
+.clients-board__head .micro { margin: 0 auto 0 0; padding: 4px 9px; border: 1.5px dashed var(--ink); background: var(--sheet); }
+.board { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s6) var(--s4); align-items: start; }
+@media (min-width: 620px) { .board { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1040px) { .board { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.board__col { min-width: 0; border-top: var(--thick) solid var(--ink); padding-top: var(--s3); }
+.board__col h3 { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); margin: 0 0 var(--s3); font-size: clamp(1.75rem, 2.6vw, 2.25rem); }
+.board__count { --tilt: 4deg; }
+.board__none { margin: 0; padding: var(--s4); border: 2px dashed var(--hair); border-radius: var(--r-1); color: var(--ink-2); font-size: var(--t-small); }
+.board__cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s3); }
+.board__card { position: relative; display: grid; gap: var(--s2); padding: var(--s3) var(--s4) var(--s4); background: var(--sheet); border: var(--line) solid var(--ink); border-radius: var(--r-1); overflow-wrap: anywhere; transition: translate var(--base) var(--out), box-shadow var(--base) var(--out); }
+.board__card:hover, .board__card:focus-within { translate: -3px -3px; box-shadow: 6px 6px 0 var(--ink); }
+.board__card p { margin: 0; }
+.board__name { color: var(--ink); text-decoration: none; font: 800 1.625rem/.95 var(--display); letter-spacing: .012em; text-transform: uppercase; padding-block: 4px; }
+.board__name::after { content: ''; position: absolute; inset: 0; }
+.board__name:focus-visible { outline: none; }
+.board__card:has(.board__name:focus-visible) { outline: 3px solid var(--focus); outline-offset: 3px; }
+.board__facts { font-size: var(--t-small); color: var(--ink-2); }
+.board__marks { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 2px; }
+.clients-mark { --tilt: -3deg; min-width: 30px; height: 26px; font-size: 1.1875rem; }
+.clients-mark:nth-child(even) { --tilt: 3deg; }
+.board__last { color: var(--ink-2); padding-top: var(--s2); border-top: 2px dashed var(--hair); }
+[data-status='done'] .board__card { background: var(--wash); }
+
+/* ---------- One client ---------- */
+.client-detail { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s6); }
+.client-detail > * { min-width: 0; }
+.client-head { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s4) var(--s7); align-items: end; }
+.client-head__back { margin: 0; font: 500 var(--t-micro)/1.3 var(--mono); letter-spacing: .08em; text-transform: uppercase; }
+.client-head__back a { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; color: var(--ink); }
+.client-head__back a::before { content: ''; width: 16px; height: 10px; background: currentColor; clip-path: polygon(100% 38%, 32% 38%, 32% 0, 0 50%, 32% 100%, 32% 62%, 100% 62%); }
+.client-head h2 { margin: 0; font-size: clamp(2.75rem, 9vw, 7rem); line-height: .84; overflow-wrap: anywhere; }
+.client-head h2:focus { outline: none; }
+.client-head h2:focus-visible { outline: 3px solid var(--focus); outline-offset: 6px; }
+.client-head__facts { margin: 0; display: grid; gap: var(--s2); }
+.client-head__facts > div { display: grid; grid-template-columns: 9ch minmax(0, 1fr); gap: var(--s3); align-items: baseline; }
+.client-head__facts dt { font: 600 var(--t-micro)/1.3 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); }
+.client-head__facts dd { margin: 0; overflow-wrap: anywhere; max-width: 60ch; }
+.client-detail__note { white-space: pre-line; }
+.client-head__tools { display: flex; flex-wrap: wrap; align-items: end; gap: var(--s3); }
+.client-detail__status select { width: auto; min-width: 9rem; min-height: 40px; padding-block: 6px; }
+@media (min-width: 900px) { .client-head { grid-template-columns: minmax(0, 1fr) auto; } .client-head__back, .client-head h2 { grid-column: 1 / -1; } .client-head__tools { justify-content: flex-end; } }
+
+.client-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s7) clamp(24px, 4vw, 56px); align-items: start; }
+.client-body__main, .client-body__side { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s7); min-width: 0; }
+@media (min-width: 1040px) { .client-body { grid-template-columns: minmax(0, 1fr) minmax(320px, 400px); } }
+.client-body section { min-width: 0; }
+.client-body section:not(.panel) { border-top: var(--thick) solid var(--ink); padding-top: var(--s3); }
+.client-body h3 { margin: 0 0 var(--s4); }
+.client-body .empty { margin: 0; padding: var(--s5) var(--s4); text-align: left; max-width: none; }
+
+.client-shops__table :is(th, td) { vertical-align: middle; }
+.client-shops__table thead th { white-space: normal; }
+.client-shops__name, .client-shops__since { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.client-shops__name small, .client-shops__since small { font: 400 var(--t-small)/1.3 var(--text); color: var(--ink-2); }
+.client-shops__since .delta { font-size: var(--t-body); }
+.client-shops__act { text-align: right; }
+@media (max-width: 639px) {
+  .client-shops__table tbody th { font: 800 1.5rem/1 var(--display); text-transform: uppercase; text-align: left; justify-content: flex-start; padding-bottom: var(--s2); }
+  .client-shops__table tbody th small { text-transform: none; }
+  .client-shops__table td { align-items: center; }
+  .client-shops__since { justify-items: end; text-align: right; }
+  .client-shops__act { justify-content: flex-end; padding-top: var(--s2); }
 }
-@media (max-width: 640px) { .client-log__list li { grid-template-columns: minmax(0, 1fr) auto; } .client-log__list time, .client-log__list p { grid-column: 1 / -1; } }
+.client-add { display: flex; flex-wrap: wrap; align-items: end; gap: var(--s3); margin-top: var(--s4); }
+.client-add .field { flex: 1 1 200px; margin: 0; }
+.client-add .field:has([type='date']) { flex: 0 1 180px; }
+.client-add:has(.field small) { align-items: center; }
+.client-log__form { margin: 0 0 var(--s5); padding: var(--s4); background: var(--wash); }
 
-:root:has(.portal) { background: #fff; }
-.portal { max-width: 920px; margin: 0 auto; padding: 0 24px 80px; }
-.portal__head { background: var(--agency, #1d4f91); color: var(--on-agency, #fff); padding: 24px; margin: 0 -24px; } .portal__head h1 { overflow-wrap: anywhere; } .portal__head p { margin: 12px 0 0; }
-.portal__by { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 40px; } .portal__by b { font-size: 20px; } .portal__by img { max-height: 56px; max-width: 220px; background: #fff; padding: 6px 10px; border-radius: 8px; box-sizing: content-box; }
-.portal-shop { margin-top: 44px; break-inside: avoid; } .portal-shop h2 { margin-bottom: 4px; overflow-wrap: anywhere; } .portal-shop h3 { margin-top: 24px; }
-.portal-shop__score { margin: 14px 0 4px; } .portal-shop__score b { font-size: 56px; line-height: 1; font-weight: 800; color: var(--agency-text, var(--ink)); margin-right: 6px; }
-.portal-shop__history { margin-top: 12px; max-width: 460px; border: 1px solid var(--faint); } .portal-shop__history caption { text-align: left; font-weight: 640; padding: 8px 0; }
-.portal-chart { margin: 16px 0 0; position: relative; } .portal-chart svg { display: block; width: 100%; height: auto; max-width: 640px; touch-action: pan-y; } .portal-chart text { font-size: 12px; fill: var(--ink-2); }
-.portal-chart__grid { stroke: var(--faint); } .portal-chart__cross { stroke: var(--hair); } .portal-chart__line { fill: none; stroke: var(--agency-text, var(--ink)); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
-.portal-chart__dot { fill: var(--agency-text, var(--ink)); stroke: #fff; stroke-width: 2; } .portal-chart text.portal-chart__last { font-size: 14px; font-weight: 700; fill: var(--ink); }
-.portal-chart__tip { position: absolute; top: 0; left: 40px; background: var(--ink); color: #fff; font-size: 14px; padding: 4px 10px; border-radius: 8px; pointer-events: none; }
-.portal__foot { margin-top: 48px; border-top: 1px solid var(--faint); padding-top: 16px; font-size: 14px; color: var(--ink-2); }
-@media (max-width: 600px) { .portal-chart text { font-size: 20px; } .portal-chart text.portal-chart__last { font-size: 22px; } }
-@media print { .portal { padding: 0; max-width: none; } .portal__head { margin: 0; border-radius: 10px; } .portal__by { margin-bottom: 16px; } .portal-chart__tip { display: none; } }
+.client-log__list { border-top: var(--line) solid var(--ink); }
+.client-log__list li { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px var(--s4); align-items: center; padding: var(--s3) 0; border-bottom: 2px dashed var(--hair); }
+.client-log__list time { font: 500 var(--t-micro)/1.3 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); }
+.client-log__list p { margin: 0; max-width: none; overflow-wrap: anywhere; font-weight: 600; }
+.client-log__acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3); font-size: var(--t-small); }
+@media (min-width: 700px) { .client-log__list li { grid-template-columns: 11rem minmax(0, 1fr) auto; } .client-log__acts { justify-content: flex-end; } }
+
+.client-portal { gap: var(--s3); box-shadow: 6px 6px 0 var(--sun); }
+.client-portal > * { margin: 0; }
+.client-portal__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2) var(--s3); }
+.client-body .client-portal__head h3 { margin: 0; font-size: 1.75rem; }
+.client-portal__who { font-size: var(--t-small); padding: var(--s3) var(--s4); max-width: none; }
+.client-portal .btn { justify-self: start; }
+.client-portal__link pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.client-reports__list { border-top: var(--line) solid var(--ink); }
+.client-reports__list li { display: grid; gap: 2px; padding: var(--s3) 0; border-bottom: 2px dashed var(--hair); overflow-wrap: anywhere; }
+.client-reports__list a { font-weight: 700; }
+.client-reports__list .micro { color: var(--ink-2); }
+
+.clients-form { display: grid; gap: var(--s4); }
+.clients-form__foot { display: flex; flex-wrap: wrap; gap: var(--s3); justify-content: flex-end; margin-top: var(--s2); }

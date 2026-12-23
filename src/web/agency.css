@@ -1,0 +1,60 @@
+/*
+ * What a client is handed: the portal (/c/:token) and the client report (/r/:token).
+ * Always white paper (.paper-doc, design/screens.css), the agency's name and its one colour. No bar, no footer of ours.
+ * The colour comes from agency.ts as --agency, --on-agency and --agency-text, which are safe to read whatever the agency chose.
+ * It goes on buttons and rules only: stickers and scores keep the colours of their meaning.
+ */
+:root:has(.paper-doc) body { background: var(--sheet); }
+.paper-doc { --accent: var(--agency, var(--ink)); min-height: 100svh; padding-bottom: var(--s8); }
+.btn--agency { --bg: var(--agency, var(--ink)); --fg: var(--on-agency, var(--paper)); }
+.paper-doc .agency { min-width: 0; font: 900 clamp(1.375rem, 3vw, 1.75rem)/1 var(--display); letter-spacing: .02em; text-transform: uppercase; overflow-wrap: anywhere; }
+.paper-doc .agency img { max-height: 48px; max-width: min(220px, 50vw); object-fit: contain; }
+.paper-doc .legend span { display: inline-flex; align-items: center; gap: 7px; }
+.paper-doc svg.chart { margin: 0; padding: 0; background: none; border-radius: 0; box-shadow: none; }
+
+/* ---------- The portal ---------- */
+.portal .cover { min-height: 0; gap: var(--s7); padding-block: var(--s5) var(--s6); }
+.portal .cover h1 { font-size: clamp(2.75rem, 9vw, 7rem); line-height: .84; overflow-wrap: anywhere; }
+.portal .cover .lead { margin: var(--s4) 0 0; }
+.portal__by { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s3) var(--s4); }
+.portal__meta { display: flex; flex-wrap: wrap; gap: 4px var(--s4); margin: var(--s4) 0 0; color: var(--ink-2); }
+.portal__none { margin-top: var(--s6); }
+.portal--gone > .frame { display: grid; justify-items: start; gap: var(--s4); padding-block: var(--s8); }
+.portal--gone .problem { justify-self: stretch; }
+.portal > .frame > .waiting { margin-top: var(--s7); }
+
+.portal-shop { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s5) var(--s7); padding-block: var(--s6); border-bottom: var(--thick) solid var(--ink); break-inside: avoid; }
+.portal-shop > * { min-width: 0; margin: 0; }
+.portal-shop__head h2 { margin: 0; font-size: clamp(2rem, 5vw, 3.5rem); overflow-wrap: anywhere; }
+.portal-shop__head .micro { margin: var(--s2) 0 0; color: var(--ink-2); overflow-wrap: anywhere; }
+.portal-shop__body { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s5) var(--s7); }
+.portal-shop__body > * { min-width: 0; }
+.portal-shop__score { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3); margin: 0; }
+.portal-shop__score .score { --size: clamp(120px, 30vw, 168px); }
+.portal-shop__change { margin: var(--s4) 0 0; max-width: 34ch; }
+.portal-shop__change .delta { display: block; font: 900 2rem/1 var(--display); text-transform: uppercase; letter-spacing: .02em; }
+.portal-shop__change .delta::before { font-size: .6em; vertical-align: .15em; }
+.portal-shop__history .table caption { padding-top: var(--s4); }
+.portal-shop__reports h3 { font: 600 var(--t-micro)/1.3 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); margin: 0 0 var(--s3); }
+.portal-shop__reports ul { display: flex; flex-wrap: wrap; gap: var(--s3); }
+.portal-shop__reports .note { margin: 0; }
+@media (min-width: 860px) {
+  .portal-shop__body { grid-template-columns: minmax(200px, 4fr) minmax(0, 8fr); align-items: start; }
+}
+.portal-chart { position: relative; margin: 0; }
+.portal-chart .legend { color: var(--ink-2); margin-bottom: var(--s2); }
+.portal-chart .chart { touch-action: pan-y; }
+.portal-chart .chart text { font-size: 12px; }
+.portal-chart .chart text.portal-chart__last { font: 900 20px/1 var(--display); fill: var(--ink); }
+.portal-chart__cross { stroke: var(--ink); stroke-width: 1.5; stroke-dasharray: 3 3; }
+.portal-chart__tip { position: absolute; top: 0; right: 0; margin: 0; padding: 4px 10px; background: var(--ink); color: var(--sheet); border-radius: var(--r-1); font-size: var(--t-small); pointer-events: none; }
+@media (max-width: 600px) { .portal-chart .chart text { font-size: 20px; } .portal-chart .chart text.portal-chart__last { font-size: 28px; } }
+.portal__foot { padding-top: var(--s5); font-size: var(--t-small); color: var(--ink-2); }
+.portal__foot .micro { color: var(--ink); margin: 0; }
+@media print {
+  .paper-doc { padding-bottom: 0; min-height: 0; }
+  .paper-doc .frame { width: 100%; }
+  .portal .cover { min-height: 0; break-after: auto; padding-top: 0; }
+  .portal-chart__tip { display: none; }
+  .btn--agency { -webkit-print-color-adjust: exact; print-color-adjust: exact; box-shadow: none; }
+}

@@ -1,12 +1,13 @@
 import { StrictMode, lazy, Suspense, Component, type CSSProperties, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Link, Route, Switch } from 'wouter';
+import { Link, Route, Router, Switch } from 'wouter';
 import './design/index.css';
 import './legacy.css';
 import './shell.css';
 import './pages.css';
 import { startFx } from './design/fx.js';
-import { Shell, Waiting } from './ui.tsx';
+import { Problem, Shell, Waiting } from './ui.tsx';
+import { answerFromFiles, DEMO_PAGE, ROUTER_BASE, STATIC } from './static.ts';
 import Home from './Home.tsx';
 import { Need } from './Gate.tsx';
 
@@ -37,7 +38,7 @@ class Boundary extends Component<{ children: ReactNode }, { error?: Error }> {
         <span className="sticker sticker--hot" style={{ '--tilt': '-4deg' } as CSSProperties}><b>We dropped something</b></span>
         <h1>This page broke</h1>
         <div className="code"><header><span>What it said</span></header><pre><code>{this.state.error.message}</code></pre></div>
-        <p className="row"><a className="btn" href={location.pathname}>Load it again</a><a className="btn btn--quiet" href="/">Go to the start</a></p>
+        <p className="row"><a className="btn" href={location.pathname}>Load it again</a><a className="btn btn--quiet" href={`${ROUTER_BASE}/`}>Go to the start</a></p>
       </div></Shell>
     );
   }
@@ -56,10 +57,11 @@ function Missing() {
   );
 }
 
+if (STATIC) answerFromFiles();
 startFx();
 createRoot(document.getElementById('root')!).render(
   <StrictMode><Boundary><Suspense fallback={<Shell><Waiting /></Shell>}>
-    <Switch>
+    <Router base={ROUTER_BASE}><Switch>
       <Route path="/"><Home /></Route>
       <Route path="/i/:id">{(p) => <Report key={p.id} id={p.id} />}</Route>
       <Route path="/compare/:a/:b">{(p) => <Compare key={p.a + p.b} a={p.a} b={p.b} />}</Route>
@@ -82,7 +84,8 @@ createRoot(document.getElementById('root')!).render(
       <Route path="/terms"><Text slug="terms" /></Route>
       <Route path="/refunds"><Text slug="refunds" /></Route>
       <Route path="/contact"><Text slug="contact" /></Route>
+      {STATIC && <Route path="/login"><Shell band={<h1>Log in</h1>}><Problem>{DEMO_PAGE}</Problem></Shell></Route>}
       <Route><Missing /></Route>
-    </Switch>
+    </Switch></Router>
   </Suspense></Boundary></StrictMode>,
 );

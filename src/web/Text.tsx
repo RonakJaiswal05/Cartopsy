@@ -9,6 +9,7 @@ import { Fragment, useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'wouter';
 import { BRAND } from '../brand.ts';
 import { contents, pieces, plain, type Block, type Page } from '../server/site/content.ts';
+import { pageUrl, ROUTER_BASE } from './static.ts';
 import { Problem, Shell, Waiting } from './ui.tsx';
 import './text.css';
 
@@ -32,7 +33,7 @@ export function usePage(slug: TextSlug) {
 }
 
 /** Our own pages change without a reload. A place on a page, a file or a letter is an ordinary link. */
-const Anchor = ({ href, children }: { href: string; children: ReactNode }) => (/^\/[\w/-]*$/.test(href) ? <Link href={href}>{children}</Link> : /^(\/(?!\/)|#|mailto:)/.test(href) ? <a href={href}>{children}</a> : <>{children}</>);
+const Anchor = ({ href, children }: { href: string; children: ReactNode }) => (/^\/[\w/-]*$/.test(href) ? <Link href={href}>{children}</Link> : /^(\/(?!\/)|#|mailto:)/.test(href) ? <a href={href.startsWith('/') ? ROUTER_BASE + href : href}>{children}</a> : <>{children}</>);
 export const Inline = ({ text }: { text: string }) => <>{pieces(text).map((p, i) => (typeof p === 'string' ? <Fragment key={i}>{p}</Fragment> : 'a' in p ? <Anchor key={i} href={p.a}>{p.text}</Anchor> : 'b' in p ? <strong key={i}>{p.b}</strong> : 'code' in p ? <code key={i}>{p.code}</code> : <mark key={i} className="gap">[{p.gap}]</mark>))}</>;
 
 export function Blocks({ blocks }: { blocks: Block[] }) {
@@ -73,7 +74,7 @@ function useHead(page?: Page) {
     if (!page) return;
     document.title = `${page.title} | ${BRAND.name}`;
     document.querySelector('meta[name="description"]')?.setAttribute('content', page.description);
-    document.querySelector('link[rel="canonical"]')?.setAttribute('href', location.origin + page.path);
+    document.querySelector('link[rel="canonical"]')?.setAttribute('href', pageUrl(page.path));
     // A link to one question opens it and lands on it.
     const land = () => { const at = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1))); if (!at) return; if (at instanceof HTMLDetailsElement) at.open = true; at.scrollIntoView(); };
     land();

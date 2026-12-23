@@ -9,8 +9,8 @@ import { buildExperiment, pixelCode } from '../studio/experiment.ts';
 import { dress, openShop, slotOf, type Frame, type StudioShop } from '../studio/preview.ts';
 import { Glyph } from './glyphs.tsx';
 import SchemaForm from './SchemaForm.tsx';
-import { Tape } from './legacy.tsx';
 import { CopyButton, Dialog } from './ui.tsx';
+import './studio.css';
 
 export interface SectionFile { name: string; source: string }
 export interface TestSetup { key: string; name: string; control: 'variant' | 'nothing'; shareB: number }
@@ -78,46 +78,48 @@ function Bench({ sections, shops, file, current: shop, onSection, onShop, frame,
   const slot = slotOf(file.name);
 
   return (
-    <div className="oldstudio">
-      <h1 className="sr">Section studio</h1>
-      <aside className="shelf-list ink-band" aria-label="Sections">
+    <div className="studio bench">
+      <aside className="bench__shelf" aria-label="Sections">
+        <header className="bench__title"><h1>Section studio</h1><p className="micro">{sections.length} sections, ready to paste into a theme</p></header>
         <label className="field"><span>Shop</span><select value={shop.host} onChange={(e) => onShop(e.target.value)}>{shops.map((s) => <option key={s.host} value={s.host}>{s.name}</option>)}</select></label>
-        <label className="field shelf-pick"><span>Section</span><select value={file.name} onChange={(e) => pickSection(e.target.value)}>{sections.map((s) => <option key={s.name} value={s.name}>{splitSection(s.source).schema.name}</option>)}</select></label>
-        <ul role="list">{sections.map((s) => <li key={s.name}><button aria-current={s.name === file.name ? 'true' : undefined} onClick={() => pickSection(s.name)}><Glyph name={s.name} /><span>{splitSection(s.source).schema.name}<small>{blurb[s.name]}</small></span></button></li>)}</ul>
+        <label className="field bench__pick"><span>Section</span><select value={file.name} onChange={(e) => pickSection(e.target.value)}>{sections.map((s) => <option key={s.name} value={s.name}>{splitSection(s.source).schema.name}</option>)}</select></label>
+        <ul className="stock" role="list">{sections.map((s) => <li key={s.name}><button aria-current={s.name === file.name ? 'true' : undefined} onClick={() => pickSection(s.name)}><Glyph name={s.name} /><span className="stock__name">{splitSection(s.source).schema.name}<small>{blurb[s.name]}</small></span></button></li>)}</ul>
       </aside>
 
-      <section className="oldstage ink-band" aria-label="Preview">
-        <div className="stage__tools">
+      <section className="stage" aria-label="Preview">
+        <div className="stage__tools ink-band">
           <div className="seg" role="group" aria-label="View"><button aria-pressed={view === 'preview'} onClick={() => setView('preview')}>Preview</button><button aria-pressed={view === 'code'} onClick={() => setView('code')}>Code</button></div>
           {view === 'preview' && <>
             <div className="seg" role="group" aria-label="Screen size"><button aria-pressed={width === 390} onClick={() => setWidth(390)}>Phone</button><button aria-pressed={width === 1280} onClick={() => setWidth(1280)}>Desktop</button></div>
-            {slot === 'cart' ? <label className="inline">Cart <select value={cart} onChange={(e) => setCart(Number(e.target.value))}><option value={0}>empty</option><option value={1}>one item</option><option value={2}>two items</option><option value={4}>four items</option></select></label>
-              : <label className="inline"><span className="sr">Product</span> <select value={product} onChange={(e) => setProduct(e.target.value)}>{shop.products.map((x) => <option key={x.handle} value={x.handle}>{x.title}</option>)}</select></label>}
-            {locales.length > 1 && <label className="inline"><span className="sr">Language</span> <select value={locale} onChange={(e) => setLocale(e.target.value)}>{locales.map((l) => <option key={l} value={l}>{l.toUpperCase()}</option>)}</select></label>}
-            <label className="inline"><input type="checkbox" checked={alone} onChange={(e) => setAlone(e.target.checked)} /> Section only</label>
+            <span className="stage__width"><input type="range" aria-label="Preview width in pixels" min={320} max={1440} step={10} value={width} aria-valuenow={width} onChange={(e) => setWidth(Number(e.target.value))} /><output aria-hidden="true">{width} px</output></span>
+            {slot === 'cart' ? <label className="tool"><span>Cart</span><select value={cart} onChange={(e) => setCart(Number(e.target.value))}><option value={0}>empty</option><option value={1}>one item</option><option value={2}>two items</option><option value={4}>four items</option></select></label>
+              : <label className="tool"><span>Product</span><select value={product} onChange={(e) => setProduct(e.target.value)}>{shop.products.map((x) => <option key={x.handle} value={x.handle}>{x.title}</option>)}</select></label>}
+            {locales.length > 1 && <label className="tool"><span>Language</span><select value={locale} onChange={(e) => setLocale(e.target.value)}>{locales.map((l) => <option key={l} value={l}>{l.toUpperCase()}</option>)}</select></label>}
+            <label className="tool tool--switch"><input type="checkbox" className="switch" checked={alone} onChange={(e) => setAlone(e.target.checked)} /> Section only</label>
           </>}
         </div>
         {problem && <p className="problem" role="alert">{view === 'preview' ? 'Showing the last version that worked. ' : ''}{problem}</p>}
-        <div className="stage__view" hidden={view !== 'preview'}><Preview frame={frame} data={rendered.frame} width={width} setWidth={setWidth} onBlock={(id) => { setOpenBlock(id); requestAnimationFrame(() => document.querySelector(`[data-block="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'nearest' })); }} /></div>
-        {view === 'code' && <CodeEditor value={source} changed={draft.source != null} onChange={(v) => change({ source: v === file.source ? null : v })} onReset={() => change({ source: null })} />}
+        <div className="stage__view" hidden={view !== 'preview'}><Preview frame={frame} data={rendered.frame} width={width} onBlock={(id) => { setOpenBlock(id); requestAnimationFrame(() => document.querySelector(`[data-block="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'nearest' })); }} /></div>
+        {view === 'code' && <CodeEditor name={`${file.name}.liquid`} value={source} changed={draft.source != null} onChange={(v) => change({ source: v === file.source ? null : v })} onReset={() => change({ source: null })} />}
       </section>
 
-      <aside className="oldpanel" aria-label="Settings">
-        <header><h2>{schema.name}</h2><button className="link" onClick={() => { save(key(shop.host, file.name), null); setTouched(false); setDraft(fresh()); setVariant('a'); setNotice('Back to the start.'); }}>Start over</button><p>{blurb[file.name]}</p></header>
+      <aside className="panel bench__panel" aria-label="Settings">
+        <header className="bench__head"><p className="micro">Settings</p><h2>{schema.name}</h2><p className="note">{blurb[file.name]}</p><button className="link" onClick={() => { save(key(shop.host, file.name), null); setTouched(false); setDraft(fresh()); setVariant('a'); setNotice('Back to the start.'); }}>Start over</button></header>
         {testing && (
-          <div className="ab">
+          <div className="ab on-tag">
+            <p className="micro">A/B test</p>
             <div className="seg" role="group" aria-label="Variant"><button aria-pressed={variant === 'a'} onClick={() => setVariant('a')}>Variant A</button><button aria-pressed={variant === 'b'} onClick={() => setVariant('b')}>Variant B</button></div>
             {variant === 'a' && <label className="check"><input type="checkbox" checked={draft.control === 'nothing'} onChange={(e) => change({ control: e.target.checked ? 'nothing' : 'variant' })} /> A is the page without this section</label>}
             <p className="note">{variant === 'b' ? 'Change what you want to test. Both variants share the same blocks.' : 'What shoppers get today.'}</p>
-            <button className="btn quiet small" onClick={() => { setVariant('a'); change({ b: null }); }}>Stop testing, keep A</button>
+            <button className="btn btn--quiet btn--small" onClick={() => { setVariant('a'); change({ b: null }); }}>Stop testing, keep A</button>
           </div>
         )}
-        <div className="panel__scroll">{nothing ? <p className="note pad">Nothing to set. Half the visitors see the page as it is now.</p> : <SchemaForm key={variant} schema={schema} instance={instance} shop={shop} onChange={setInstance} openBlock={openBlock} setOpenBlock={setOpenBlock} noBlocks={variant === 'b'} />}</div>
-        <footer>
-          <button className="btn" disabled={!!parsed.problems.length || !!rendered.error} onClick={() => setDialog('export')}>{testing ? 'Get the test' : 'Get the section'}</button>
-          {!testing && <button className="btn quiet" onClick={() => { change({ b: structuredClone(draft.a) }); setVariant('b'); }}>Test a change</button>}
-          {install && shop.key && !testing && <button className="btn quiet" disabled={draft.source != null} title={draft.source != null ? 'Only unedited sections can be installed in a practice shop' : undefined} onClick={() => void install(shop, file.name, draft.a).then(setNotice, (e) => setNotice(e.message))}>Install in {shop.name}</button>}
-          <p role="status">{notice}</p>
+        <div className="bench__form">{nothing ? <p className="note">Nothing to set. Half the visitors see the page as it is now.</p> : <SchemaForm key={variant} schema={schema} instance={instance} shop={shop} onChange={setInstance} openBlock={openBlock} setOpenBlock={setOpenBlock} noBlocks={variant === 'b'} />}</div>
+        <footer className="bench__foot">
+          <button className="btn btn--hot" disabled={!!parsed.problems.length || !!rendered.error} onClick={() => setDialog('export')}>{testing ? 'Get the test' : 'Get the section'}</button>
+          {!testing && <button className="btn btn--quiet" onClick={() => { change({ b: structuredClone(draft.a) }); setVariant('b'); }}>Test a change</button>}
+          {install && shop.key && !testing && <button className="btn btn--quiet" disabled={draft.source != null} title={draft.source != null ? 'Only unedited sections can be installed in a practice shop' : undefined} onClick={() => void install(shop, file.name, draft.a).then(setNotice, (e) => setNotice(e.message))}>Install in {shop.name}</button>}
+          <p className="note" role="status">{notice}</p>
         </footer>
       </aside>
       {dialog && <ExportDialog {...{ file, source, draft, canDownload, collector, shop, createTest }} onClose={() => setDialog(null)} />}
@@ -125,7 +127,7 @@ function Bench({ sections, shops, file, current: shop, onSection, onShop, frame,
   );
 }
 
-function Preview({ frame, data, width, setWidth, onBlock }: { frame: Props['frame']; data: Frame | null; width: number; setWidth: (w: number) => void; onBlock: (id: string) => void }) {
+function Preview({ frame, data, width, onBlock }: { frame: Props['frame']; data: Frame | null; width: number; onBlock: (id: string) => void }) {
   const box = useRef<HTMLDivElement>(null), iframe = useRef<HTMLIFrameElement>(null);
   const [room, setRoom] = useState({ w: 700, h: 600 });
   const [ready, setReady] = useState(0);
@@ -150,25 +152,26 @@ function Preview({ frame, data, width, setWidth, onBlock }: { frame: Props['fram
     shown.current = width;
     iframe.current?.contentWindow?.postMessage({ sw: 'render', ...data, focus }, '*');
   }, [ready, data, width]);
-  const scale = Math.min(1, Math.max(200, room.w - 130) / width), height = Math.max(320, room.h - 84);
+  const scale = Math.min(1, Math.max(200, room.w - 20) / width), height = Math.max(320, room.h - 62);
   return (
     <div className="preview" ref={box}>
-      <Tape width={width} scale={scale} min={320} max={1440} onChange={setWidth} />
-      <div className={`preview__frame ${width < 600 ? 'is-phone' : ''}`} style={{ width: width * scale, height }}>
+      <div className="preview__frame" style={{ width: width * scale, height }}>
         <iframe ref={iframe} title="Section preview" {...(frame.src ? { src: frame.src } : { srcDoc: frame.srcDoc })} sandbox="allow-scripts allow-forms" style={{ width, height: height / scale, transform: `scale(${scale})` }} />
       </div>
+      <p className="preview__foot"><span>{width} px wide</span><span>{scale < 1 ? `Shown at ${Math.round(scale * 100)}%` : 'Actual size'}</span></p>
     </div>
   );
 }
 
-const paint = (code: string) => code.split(/(\{%-?\s*(?:end)?(?:comment|doc)\s*-?%\}|\{%[\s\S]*?%\}|\{\{[\s\S]*?\}\}|<!--[\s\S]*?-->|<\/?[a-z][\w-]*)/g).map((t, i) => (i % 2 ? <span key={i} className={t.startsWith('{') ? 'c-l' : t.startsWith('<!') ? 'c-c' : 'c-t'}>{t}</span> : t));
-function CodeEditor({ value, changed, onChange, onReset }: { value: string; changed: boolean; onChange: (v: string) => void; onReset: () => void }) {
+const paint = (code: string) => code.split(/(\{%-?\s*(?:end)?(?:comment|doc)\s*-?%\}|\{%[\s\S]*?%\}|\{\{[\s\S]*?\}\}|<!--[\s\S]*?-->|<\/?[a-z][\w-]*)/g).map((t, i) => (i % 2 ? <span key={i} className={t.startsWith('{') ? 'k' : t.startsWith('<!') ? 'c' : 'v'}>{t}</span> : t));
+function CodeEditor({ name, value, changed, onChange, onReset }: { name: string; value: string; changed: boolean; onChange: (v: string) => void; onReset: () => void }) {
   const lines = value.split('\n').length;
   const view = useDeferredValue(value);
   const painted = useMemo(() => paint(view), [view]);
   return (
-    <div className="editor">
-      <p className="editor__top"><label htmlFor="code">{lines} lines, {(new Blob([value]).size / 1024).toFixed(1)} KB. Edit it and the preview follows.</label>{changed && <button className="btn quiet small" onClick={onReset}>Undo my edits</button>}<CopyButton text={value} className="btn quiet small">Copy</CopyButton></p>
+    <div className="code editor">
+      <header><span>{name}</span><span className="editor__acts">{changed && <button className="btn btn--quiet btn--small" onClick={onReset}>Undo my edits</button>}<CopyButton text={value} className="btn btn--small">Copy</CopyButton></span></header>
+      <p className="editor__top"><label htmlFor="code">{lines} lines, {(new Blob([value]).size / 1024).toFixed(1)} KB. Edit it and the preview follows.</label></p>
       <div className="editor__scroll"><div className="editor__size"><pre aria-hidden="true">{painted}{'\n'}</pre><textarea id="code" value={value} onChange={(e) => onChange(e.target.value)} spellCheck={false} autoCapitalize="none" autoCorrect="off" wrap="off" /></div></div>
     </div>
   );
@@ -192,23 +195,26 @@ function ExportDialog({ file, source, draft, canDownload, collector, shop, creat
   if (isTest && createTest && !test) {
     return (
       <Dialog title="Set up the test" onClose={onClose}>
-        <form onSubmit={(e) => { e.preventDefault(); createTest({ section: file.name, host: shop.host, name, control: draft.control }).then(setTest, (x) => setError(x.message)); }}>
+        <form className="stack" onSubmit={(e) => { e.preventDefault(); createTest({ section: file.name, host: shop.host, name, control: draft.control }).then(setTest, (x) => setError(x.message)); }}>
           <label className="field"><span>Name of the test</span><input value={name} onChange={(e) => setName(e.target.value)} maxLength={80} /></label>
           <label className="field"><span>Collector address</span><input value={address} onChange={(e) => setAddress(e.target.value)} type="url" /><small>Where shoppers' browsers send anonymous counts. A live shop cannot reach localhost: put this server online first and use its https address.</small></label>
           {error && <p className="field-error" role="alert">{error}</p>}
-          <button className="btn">Create the test</button>
+          <button className="btn btn--hot">Create the test</button>
         </form>
       </Dialog>
     );
   }
   return (
     <Dialog title={isTest ? 'Your test is ready' : `${schema.name} is ready`} onClose={onClose}>
-      {canDownload && <div className="row"><button className="btn" onClick={() => void zip()}>Download zip</button><button className="btn quiet" onClick={() => download(new Blob([built.source], { type: 'text/plain' }), `${built.name}.liquid`)}>Only the .liquid file</button><CopyButton text={built.source}>Copy the code</CopyButton></div>}
-      {!canDownload && <div className="row"><CopyButton text={built.source} className="btn">Copy the section</CopyButton><CopyButton text={readme(built.name, schema, isTest)}>Copy the instructions</CopyButton></div>}
-      <p className="note">{(new Blob([built.source]).size / 1024).toFixed(1)} KB, no libraries. Your settings are saved as the section's defaults.</p>
-      <h3>How to install it</h3>
-      <ol className="steps-list">{steps.map((s) => <li key={s}>{s}</li>)}</ol>
-      {isTest && <><h3>pixel.js, for counting orders</h3><div className="code oldcode"><pre>{pixelCode(address)}</pre><CopyButton text={pixelCode(address)} /></div>{test && <p><a href={`/tests/${test.key}`}>Plan the size of the test and see results</a></p>}</>}
+      <div className="export">
+        {canDownload && <div className="row"><button className="btn btn--hot" onClick={() => void zip()}>Download zip</button><button className="btn btn--quiet" onClick={() => download(new Blob([built.source], { type: 'text/plain' }), `${built.name}.liquid`)}>Only the .liquid file</button></div>}
+        {!canDownload && <div className="row"><CopyButton text={built.source} className="btn btn--hot">Copy the section</CopyButton><CopyButton text={readme(built.name, schema, isTest)}>Copy the instructions</CopyButton></div>}
+        <div className="code export__code"><header><span>sections/{built.name}.liquid</span>{canDownload && <CopyButton text={built.source} className="btn btn--small">Copy the code</CopyButton>}</header><pre tabIndex={0} role="group" aria-label={`The code of ${built.name}.liquid`}><code>{built.source}</code></pre></div>
+        <p className="note">{(new Blob([built.source]).size / 1024).toFixed(1)} KB, no libraries. Your settings are saved as the section's defaults.</p>
+        <h3>How to install it</h3>
+        <ol className="steps">{steps.map((s) => <li key={s}><p>{s}</p></li>)}</ol>
+        {isTest && <><h3>pixel.js, for counting orders</h3><div className="code"><header><span>pixel.js</span><CopyButton text={pixelCode(address)} className="btn btn--small" /></header><pre tabIndex={0} role="group" aria-label="The code of pixel.js"><code>{pixelCode(address)}</code></pre></div>{test && <p><a href={`/tests/${test.key}`}>Plan the size of the test and see results</a></p>}</>}
+      </div>
     </Dialog>
   );
 }

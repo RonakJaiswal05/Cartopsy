@@ -18,6 +18,7 @@
     "brief": "tsx scripts/brief.ts",
     "check:theme": "tsx scripts/theme-check.ts",
     "build:images": "tsx scripts/build-demo-images.ts",
+    "build:pages": "tsx scripts/build-pages.ts",
     "build:artifact": "vite build --config vite.artifact.config.ts",
     "reset": "node -e \"require('node:fs').rmSync('data',{recursive:true,force:true})\""
   },

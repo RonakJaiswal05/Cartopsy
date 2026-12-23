@@ -36,19 +36,19 @@ export default function SchemaForm({ schema, instance, shop, onChange, openBlock
             {blocks.map((b, i) => {
               const def = schema.blocks!.find((x) => x.type === b.type), open = openBlock === b.id;
               return (
-                <li key={b.id} data-block={b.id} className={open ? 'open' : ''}>
+                <li key={b.id} data-block={b.id} className={open ? 'is-open' : undefined}>
                   <div className="blk">
-                    <button type="button" className="blk__open" aria-expanded={open} onClick={() => setOpenBlock(open ? null : b.id)}>{titleOf(b)}</button>
-                    <button type="button" className="icon blk__up" aria-label={`Move ${titleOf(b)} up`} disabled={i === 0} onClick={() => move(i, -1)}><Arrow up /></button>
-                    <button type="button" className="icon blk__down" aria-label={`Move ${titleOf(b)} down`} disabled={i === blocks.length - 1} onClick={() => move(i, 1)}><Arrow /></button>
-                    <button type="button" className="icon" aria-label={`Remove ${titleOf(b)}`} onClick={() => { setBlocks(blocks.filter((x) => x.id !== b.id)); say(`${titleOf(b)} removed`); }}><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" stroke="currentColor" strokeWidth="1.8" /></svg></button>
+                    <button type="button" className="blk__open" aria-expanded={open} onClick={() => setOpenBlock(open ? null : b.id)}><span className="n n--plain" aria-hidden="true">{i + 1}</span><span className="blk__name">{titleOf(b)}</span></button>
+                    <button type="button" className="blk__act blk__up" aria-label={`Move ${titleOf(b)} up`} disabled={i === 0} onClick={() => move(i, -1)}><i className="cut cut--up" aria-hidden="true" /></button>
+                    <button type="button" className="blk__act blk__down" aria-label={`Move ${titleOf(b)} down`} disabled={i === blocks.length - 1} onClick={() => move(i, 1)}><i className="cut cut--down" aria-hidden="true" /></button>
+                    <button type="button" className="blk__act" aria-label={`Remove ${titleOf(b)}`} onClick={() => { setBlocks(blocks.filter((x) => x.id !== b.id)); say(`${titleOf(b)} removed`); }}><i className="cut cut--x" aria-hidden="true" /></button>
                   </div>
                   {open && def && <Settings settings={def.settings} values={b.settings} section={instance.settings} block={b.settings} shop={shop} onChange={(id, v) => setBlocks(blocks.map((x) => (x.id === b.id ? { ...x, settings: { ...x.settings, [id]: v } } : x)))} />}
                 </li>
               );
             })}
           </ol>
-          <div className="row">{schema.blocks.map((def) => { const n = blocks.filter((b) => b.type === def.type).length, full = blocks.length >= max || (def.limit != null && n >= def.limit); return <button type="button" key={def.type} className="btn quiet small" disabled={full} onClick={() => { const b = newBlock(schema, def.type); setBlocks([...blocks, b]); setOpenBlock(b.id); }}>{full ? `${def.name}: limit reached` : `Add ${def.name?.toLowerCase()}`}</button>; })}</div>
+          <div className="row">{schema.blocks.map((def) => { const n = blocks.filter((b) => b.type === def.type).length, full = blocks.length >= max || (def.limit != null && n >= def.limit); return <button type="button" key={def.type} className="btn btn--quiet btn--small" disabled={full} onClick={() => { const b = newBlock(schema, def.type); setBlocks([...blocks, b]); setOpenBlock(b.id); }}>{full ? `${def.name}: limit reached` : `Add ${def.name?.toLowerCase()}`}</button>; })}</div>
           <p className="sr" role="status">{said}</p>
         </section>
       )}
@@ -56,7 +56,6 @@ export default function SchemaForm({ schema, instance, shop, onChange, openBlock
     </div>
   );
 }
-const Arrow = ({ up }: { up?: boolean }) => <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d={up ? 'M3 10l5-5 5 5' : 'M3 6l5 5 5-5'} fill="none" stroke="currentColor" strokeWidth="1.8" /></svg>;
 
 function Settings({ settings = [], values, section, block, shop, onChange }: { settings?: Setting[]; values: Values; section: Values; block?: Values; shop: StudioShop; onChange: (id: string, v: unknown) => void }) {
   return <div className="settings">{settings.map((s, i) => (isVisible(s, section, block) ? <Input key={s.id ?? `${s.type}${i}`} s={s} value={s.id ? values[s.id] : undefined} values={values} shop={shop} onChange={(v) => s.id && onChange(s.id, v)} /> : null))}</div>;
@@ -65,14 +64,14 @@ function Settings({ settings = [], values, section, block, shop, onChange }: { s
 const PAIRS: Record<string, string> = { text: 'background', button_text: 'button', accent_text: 'accent' };
 function Input({ s, value, values, shop, onChange }: { s: Setting; value: unknown; values: Values; shop: StudioShop; onChange: (v: unknown) => void }) {
   const id = useId();
-  if (s.type === 'header') return <h3>{s.content}</h3>;
+  if (s.type === 'header') return <h3 className="set__head">{s.content}</h3>;
   if (s.type === 'paragraph') return <p className="note">{s.content}</p>;
   const info = s.info ? <small id={`${id}i`}>{s.info.replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')}</small> : null;
   const common = { id, 'aria-describedby': s.info ? `${id}i` : undefined };
   const row = (control: ReactNode, extra?: ReactNode) => <div className={`set set--${s.type}`}><label htmlFor={id}>{s.label}</label>{control}{extra}{info}</div>;
   const str = value == null ? '' : String(value);
   switch (s.type) {
-    case 'checkbox': return <div className="set set--checkbox"><label><input type="checkbox" {...common} checked={value === true} onChange={(e) => onChange(e.target.checked)} /> {s.label}</label>{info}</div>;
+    case 'checkbox': return <div className="set set--checkbox"><label><input type="checkbox" className="switch" {...common} checked={value === true} onChange={(e) => onChange(e.target.checked)} /> {s.label}</label>{info}</div>;
     case 'range': return row(<span className="rng"><input type="range" style={{ '--p': `${((Number(value ?? s.min) - Number(s.min)) / (Number(s.max) - Number(s.min) || 1)) * 100}%` } as React.CSSProperties} {...common} min={s.min} max={s.max} step={s.step} value={Number(value ?? s.min)} onChange={(e) => onChange(Number(e.target.value))} /><output htmlFor={id}>{str}{s.unit ? ` ${s.unit}` : ''}</output></span>);
     case 'select': case 'radio': case 'text_alignment': {
       const few = s.options ?? ['left', 'center', 'right'].map((v) => ({ value: v, label: v[0].toUpperCase() + v.slice(1) }));

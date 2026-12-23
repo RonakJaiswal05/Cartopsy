@@ -11,7 +11,7 @@ test('find a fault, build the fix, install it, and prove it', async ({ page, con
   await expect(page.getByRole('heading', { level: 1, name: 'Motley & Stripe' })).toBeVisible();
   const first = page.url().split('/').pop()!;
   await page.getByRole('tab', { name: /Measured/ }).click();
-  await page.getByRole('button', { name: /Sizes are offered with no help choosing/ }).click();
+  await page.locator('summary', { hasText: 'Sizes are offered with no help choosing' }).click();
   await page.getByRole('link', { name: 'Build the fix in the studio' }).click();
   await expect(page).toHaveURL(/studio\/sw-size-help\?shop=motleyandstripe\.test/);
 
@@ -28,7 +28,7 @@ test('find a fault, build the fix, install it, and prove it', async ({ page, con
   await page.getByRole('button', { name: 'Inspect again' }).last().click();
   await expect(page).not.toHaveURL(new RegExp(first));
   await expect(page.getByRole('heading', { level: 1, name: 'Motley & Stripe' })).toBeVisible({ timeout: 60_000 });
-  await expect(page.getByRole('button', { name: /Sizes are offered with no help choosing/ })).toHaveCount(0);
+  await expect(page.locator('summary', { hasText: 'Sizes are offered with no help choosing' })).toHaveCount(0);
   await page.getByRole('link', { name: /Compare with \d/ }).click();
   await expect(page.getByRole('heading', { name: /\d+ fixed/ })).toBeVisible();
   await expect(page.getByText('Sizes are offered with no help choosing')).toBeVisible();
@@ -56,14 +56,22 @@ test('read an audit: the proof, new words, doubts, a test plan and a question', 
   const problems = watch(page);
   await page.goto(`/i/${await latest(page, 'saltandflax.test')}`);
   await expect(page.getByText('out of 100')).toBeVisible();
-  await page.getByRole('button', { name: /^Sixty days to return it/ }).click();
+  const fix = page.locator('details', { hasText: 'Sixty days to return it' });
+  await fix.locator('summary').click();
   await expect(page.getByText('Not found on this page')).toBeVisible();
-  await expect(page.locator('.drawing .mark')).toBeInViewport();
+  // Opening a fix shows its mark, and pressing a mark opens its fix.
+  const marks = page.getByRole('button', { name: /^Problem \d+: / }), pressed = page.locator('.mark[aria-pressed="true"]');
+  await expect(pressed).toBeInViewport();
+  const other = marks.and(page.locator('[aria-pressed="false"]')).first(), n = /\d+/.exec((await other.textContent())!)![0];
+  await other.locator('.n').click();
+  await expect(pressed).toContainText(`Problem ${n}:`);
+  await expect(page.locator('details.fix[open]')).toHaveCount(1);
+  await expect(page.locator('details.fix[open] summary')).toContainText(new RegExp(`^${n}`));
   await page.getByRole('tab', { name: /What to fix/ }).press('ArrowRight');
-  await expect(page.getByRole('heading', { name: 'Words to paste in' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /texts, rewritten from what is true about the shop/ })).toBeVisible();
   await page.getByRole('button', { name: 'Copy the new text' }).first().click();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('we mend it for nothing');
-  await page.getByRole('tab', { name: 'Ask Claude' }).click();
+  await page.getByRole('tab', { name: 'Ask', exact: true }).click();
   await page.getByRole('button', { name: 'What should I fix first?' }).click();
   await expect(page.getByText('Three lines under the Add to cart button')).toBeVisible();
   await page.reload();
@@ -79,6 +87,23 @@ test('two shops next to each other', async ({ page }) => {
   await page.getByRole('link', { name: / next to / }).click();
   await expect(page.getByRole('heading', { name: 'What Claude thought of each' })).toBeVisible();
   await expect(page.getByRole('heading', { name: /^Fine at/ })).toHaveCount(2);
+});
+
+test('the checks can be narrowed by area and by word, and every one stays in the page', async ({ page }) => {
+  await page.goto('/checks');
+  const rules = page.locator('.rule');
+  await expect(rules.first()).toBeVisible();
+  const all = await rules.count();
+  expect(all).toBeGreaterThan(30);
+  await page.getByRole('group', { name: 'Show one area' }).getByRole('button', { name: /^Cart/ }).click();
+  await expect(page.getByRole('heading', { level: 2, name: /^Cart/ })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: /^Speed/ })).toBeHidden();
+  await page.getByLabel('Search the checks').fill('no such word');
+  await page.getByRole('button', { name: 'Show all checks' }).click();
+  await expect(page.getByRole('status')).toHaveText(`All ${all} checks`);
+  await page.getByRole('heading', { level: 3, name: 'No word on returns' }).click();
+  await expect(page.locator('.rule[open]').getByRole('heading', { name: 'What to do' })).toBeVisible();
+  expect(await rules.count()).toBe(all);
 });
 
 test('the exported zip holds a complete section with the chosen settings', async ({ page }) => {

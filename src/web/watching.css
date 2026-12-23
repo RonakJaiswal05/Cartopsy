@@ -1,33 +1,92 @@
-/* Watching. Layout only: the look comes from app.css and is about to be redone. */
-.watch-add, .watch, .watch-closed, .watch-empty { background: var(--sheet); border-radius: var(--r-2); padding: clamp(16px, 2.2vw, 28px); box-shadow: var(--sheet-shadow); }
-.watch-add form { max-width: 560px; }
-.watch-section { margin-top: clamp(32px, 5vw, 56px); }
-.watch-list { list-style: none; margin: 16px 0 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; }
-.watch-list > li, .watch { min-width: 0; }
-.watch[data-unseen] { border-left: 6px solid var(--sun); }
-.watch__head { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: start; justify-content: space-between; }
-.watch__head > div { min-width: 0; flex: 1 1 220px; overflow-wrap: anywhere; }
-.watch__head p { margin: 0; }
-.watch__new strong { display: inline-block; padding: 3px 11px; border-radius: 99px; background: var(--sun); color: var(--ink); font-size: 14px; }
-.watch__score b { font-size: 30px; line-height: 1; }
-.watch__score .note { display: block; }
-.watch__wait { color: var(--ink-2); margin: 14px 0; }
-.watch__chart { margin: 14px 0 0; min-width: 0; }
-.watch__chart figcaption { font-size: 14px; color: var(--ink-2); }
-.watch__chart .chart { box-shadow: none; border: 1px solid var(--faint); margin: 6px 0; touch-action: pan-y; }
-.watch__chart .watch__label { font-size: 14px; font-weight: 700; fill: var(--ink); }
-.watch__table { margin-bottom: 8px; }
+/*
+ * Watching: the weekly re-checks. On the left the receipt where a shop is added (and how much room is left),
+ * on the right the watched shops, one after the other, divided by shelf edges.
+ */
+.watching { align-items: start; }
+.watching__skel { margin-top: var(--s5); max-width: 720px; }
+.watch-closed { display: grid; justify-items: start; gap: var(--s4); max-width: 760px; }
+.watch-closed > * { margin: 0; }
+.watch-closed .sticker { margin-bottom: var(--s2); }
+
+/* The receipt */
+.watch-add .receipt { font-family: var(--mono); }
+.watch-add h2 { margin-bottom: var(--s2); }
+.watch-add__count { color: var(--ink-2); }
+.watch-add form { display: grid; gap: var(--s3); margin-top: var(--s4); font-family: var(--text); }
+.watch-add form .field small { font-size: var(--t-small); }
+.watch-add__full { font: 400 var(--t-small)/1.5 var(--text); margin-top: var(--s3); }
+.watch-add .barcode { margin-top: var(--s5); }
+@media (min-width: 720px) { .watch-add { position: sticky; top: 96px; } }
+
+/* The list */
+.watch-section__head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--s2) var(--s4); padding-bottom: var(--s3); }
+.watch-section__head h2 { margin: 0; }
+.watch-section__head h2:focus { outline: none; }
+.watch-section__head h2:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+.watch-section__head .micro { margin: 0; color: var(--ink-2); }
+.watch-empty { text-align: left; }
+.watch-empty > * { margin-inline: 0; }
+.watch-empty .h3 { color: var(--ink); margin-bottom: var(--s3); }
+.watch-empty p:last-child { margin-bottom: 0; }
+.watch-list { display: grid; grid-template-columns: minmax(0, 1fr); }
+.watch-list > li { min-width: 0; border-top: var(--thick) solid var(--ink); }
+.watch { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s4); padding: var(--s5) 0 var(--s7); min-width: 0; }
+.watch > * { margin: 0; min-width: 0; }
+
+.watch__head { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s3) var(--s4); align-items: center; }
+.watch__head .score { --size: 76px; }
+.watch__name { min-width: 0; overflow-wrap: anywhere; display: grid; gap: 6px; }
+.watch__name h3 { font-size: clamp(1.75rem, 4.4vw, 2.75rem); line-height: .9; }
+.watch__name p { margin: 0; }
+.watch__name .micro { color: var(--ink-2); }
+.watch__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px var(--s3); font-size: var(--t-small); color: var(--ink-2); }
+.watch__new { grid-column: 1 / -1; margin: 0; }
+.watch__new .sticker { --tilt: -3deg; font: 900 1.25rem/1 var(--display); letter-spacing: .03em; text-transform: uppercase; padding: 7px 12px 8px; }
+@media (min-width: 560px) { .watch__head { grid-template-columns: auto minmax(0, 1fr) auto; } .watch__head .score { --size: 92px; } .watch__new { grid-column: auto; align-self: start; } .watch__new .sticker { --tilt: 4deg; } }
+
+.watch__wait { color: var(--ink-2); max-width: none; }
+p.waiting.watch__wait { display: flex; }
+
+/* The line of scores. It is drawn at the width it is shown at, so its words keep one size on every screen. */
+.watch__chart { padding: var(--s4); background: var(--sheet); border: var(--line) solid var(--ink); border-radius: var(--r-1); }
+.watch__chart .legend { margin-bottom: var(--s2); color: var(--ink-2); }
+.watch__chart .legend span { display: inline-flex; align-items: center; gap: 7px; }
+.watch__plot { position: relative; touch-action: pan-y; border-radius: var(--r-1); }
+.watch__plot svg.chart { margin: 0; padding: 0; background: none; border-radius: 0; box-shadow: none; cursor: crosshair; }
+.watch__plot .chart text { font-size: 12px; }
+.watch__plot .chart .watch__label { font: 900 20px/1 var(--display); fill: var(--ink); }
+.watch__cross { stroke: var(--ink); stroke-width: 1.5; stroke-dasharray: 3 3; }
+.watch__tip { position: absolute; top: 4px; z-index: 2; display: grid; gap: 1px; width: max-content; max-width: 200px; padding: 7px 10px; background: var(--ink); color: var(--paper); border-radius: var(--r-1); font-size: var(--t-small); line-height: 1.3; pointer-events: none; translate: 10px 0; }
+.watch__tip[data-flip='true'] { translate: calc(-100% - 10px) 0; }
+.watch__tip b { font: 600 var(--t-micro)/1.3 var(--mono); letter-spacing: .06em; text-transform: uppercase; }
+.watch__table { margin-top: var(--s2); }
+.watch__table summary { display: inline-flex; align-items: center; min-height: 40px; cursor: pointer; color: var(--stamp); font-size: var(--t-small); font-weight: 600; text-decoration: underline; text-underline-offset: .18em; list-style: none; }
+.watch__table summary::-webkit-details-marker { display: none; }
+.watch__table summary::before { content: ''; width: 12px; height: 12px; margin-right: 8px; background: currentColor; clip-path: polygon(42% 0, 58% 0, 58% 42%, 100% 42%, 100% 58%, 58% 58%, 58% 100%, 42% 100%, 42% 58%, 0 58%, 0 42%, 42% 42%); }
+.watch__table[open] summary::before { clip-path: polygon(0 42%, 100% 42%, 100% 58%, 0 58%); }
 /* Hidden words inside the table must scroll with it, not widen the page. */
-.watch__table .scroll { position: relative; }
-.watch__change { border-top: 1px solid var(--faint); margin-top: 14px; padding-top: 4px; }
-.watch__change h4 { margin-top: 12px; }
-.watch__lists { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 4px 28px; }
-.watch__lists h5 { margin: 6px 0 2px; font-size: 15px; }
-.watch__lists ul { margin: 0 0 12px; padding-left: 20px; overflow-wrap: anywhere; }
-.watch__foot { border-top: 1px solid var(--faint); margin-top: 16px; padding-top: 12px; }
-.watch__foot p { margin: 0 0 10px; }
-/* The chart is drawn at the width it is shown at, so its words keep one size on every screen. */
-.watch__chart .chart text { font-size: 12px; }
-.watch__chart .chart .watch__label { font-size: 14px; }
-.watch__table tbody th { border-bottom: 1px solid var(--faint); color: var(--ink); font-size: inherit; }
-.watch__table tbody tr:last-child th { border-bottom: 0; }
+.watch__table .scroll { position: relative; margin-top: var(--s2); }
+.watch__table .table th, .watch__table .table td { padding: 8px 10px; }
+
+/* What changed */
+.watch__change { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s3); justify-items: start; padding: var(--s4); background: var(--wash); border-left: 8px solid var(--ink); }
+.watch[data-unseen] .watch__change { border-left-color: var(--sun); }
+.watch__change > * { margin: 0; }
+.watch__change h4 { color: var(--ink-2); }
+.watch__verdict { font-size: var(--t-lead); line-height: 1.35; }
+.watch__word { font: 900 1.6em/.8 var(--display); text-transform: uppercase; letter-spacing: .01em; margin-right: 4px; }
+.watch__word--worse { color: var(--hot-ink); } .watch__word--better { color: var(--mint-ink); }
+.watch__lists { justify-self: stretch; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: var(--s4) var(--s6); }
+.watch__lists:empty { display: none; }
+.watch__lists h5 { margin: 0 0 var(--s2); line-height: 1; }
+.watch__lists ul { display: grid; gap: 6px; overflow-wrap: anywhere; }
+.watch__lists li { display: grid; grid-template-columns: 14px minmax(0, 1fr); gap: 8px; font-size: var(--t-small); line-height: 1.4; }
+.watch__lists li::before { content: ''; width: 10px; height: 10px; margin-top: 6px; background: var(--hot-ink); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.watch__fixed li::before { width: 13px; height: 13px; margin-top: 4px; background: var(--mint-ink); clip-path: polygon(0 55%, 15% 40%, 40% 65%, 85% 10%, 100% 25%, 40% 95%); }
+.watch__fixed li { text-decoration: line-through; text-decoration-thickness: 1.5px; color: var(--ink-2); }
+
+.watch__foot { display: grid; gap: var(--s3); padding-top: var(--s3); border-top: 2px dashed var(--hair); }
+.watch__foot p { margin: 0; max-width: none; }
+.watch__when { font: 500 var(--t-micro)/1.5 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2); }
+.watch__remove { margin-left: auto; }
+@media (max-width: 479px) { .watch__remove { margin-left: 0; } .watch__chart { padding: var(--s3) var(--s2); } }

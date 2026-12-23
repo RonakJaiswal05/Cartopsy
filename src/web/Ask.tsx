@@ -35,17 +35,21 @@ export default function Ask({ id, name, view, reload }: { id: string; name: stri
   // The prepared questions of a practice shop are always free. Any other suggestion would use one up.
   const left = (open || saved ? view.asks : []).filter((q) => !turns.some((t) => t.text === q));
   return (
-    <section className="chat" aria-labelledby="ask-h">
+    <section className="rp-part rp-ask" aria-labelledby="ask-h">
       <h2 id="ask-h">Ask about {name}</h2>
-      <p className="under">Claude has read the shop and this audit. {open ? 'Ask it anything about them.' : saved ? `These questions are answered already. ${sells ? 'To ask your own, open a shop with a credit.' : 'Asking your own needs a Claude key on this server.'}` : ''}</p>
-      <ol className="chat__turns" role="list" aria-busy={busy}>{turns.map((t, i) => <li key={i} className={`chat__${t.role}`}><span className="sr">{t.role === 'user' ? 'You asked' : 'Claude answered'}</span><p className="lines">{t.text}</p></li>)}
-        {busy && turns.at(-1)?.role === 'user' && <li className="chat__assistant"><p className="waiting">Thinking…</p></li>}</ol>
+      <p className="lead">Claude has read the shop and this audit. {open ? 'Ask it anything about them.' : saved ? `These questions are answered already. ${sells ? 'To ask your own, open a shop with a credit.' : 'Asking your own needs a Claude key on this server.'}` : ''}</p>
+      {more !== null && !saved && (more > 0
+        ? <p className="left" role="status"><b>{more}</b> {more === 1 ? 'question' : 'questions'} left for this shop</p>
+        : <p className="callout callout--sun" role="status">{view.mine ? 'You have used all the questions that came with this audit. The answers stay on this page until you close the tab.' : 'Only the browser that paid for this audit can ask questions about it.'}</p>)}
+      {(turns.length > 0 || busy) && <ol className="chat" role="list" aria-busy={busy}>
+        {turns.map((t, i) => <li key={i} className={`chat__msg ${t.role === 'user' ? 'chat__msg--me' : ''}`.trim()}><span className="sr">{t.role === 'user' ? 'You asked: ' : 'Claude answered: '}</span><p className="pre">{t.text}</p></li>)}
+        {busy && turns.at(-1)?.role === 'user' && <li className="chat__msg"><p className="waiting">Thinking</p></li>}
+      </ol>}
       <p className="sr" role="status">{busy ? 'Claude is answering' : turns.at(-1)?.role === 'assistant' ? 'The answer is ready' : ''}</p>
       <div ref={end} />
-      {left.length > 0 && <div className="chat__ready">{left.map((q) => <button key={q} type="button" disabled={busy} onClick={() => void ask(q)}>{q}</button>)}</div>}
+      {left.length > 0 && <ul className="chips" role="list" aria-label="Questions you can ask">{left.map((q) => <li key={q}><button type="button" className="chip" disabled={busy} onClick={() => void ask(q)}>{q}</button></li>)}</ul>}
       {error && <p className="field-error" role="alert">{error}</p>}
-      {more !== null && !saved && <p className="chat__left" role="status">{more > 0 ? <><b>{more}</b> {more === 1 ? 'question' : 'questions'} left for this shop</> : view.mine ? 'You have used all the questions that came with this audit. The answers stay on this page until you close the tab.' : 'Only the browser that paid for this audit can ask questions about it.'}</p>}
-      {open && <form className="ask__box" onSubmit={(e: FormEvent) => { e.preventDefault(); void ask(text); }}><input aria-label="Your question" value={text} onChange={(e) => setText(e.target.value)} maxLength={800} placeholder="Why is nobody buying the gift box?" /><button className="btn" disabled={busy || !text.trim()}>Ask</button></form>}
+      {open && <form className="chat__form" onSubmit={(e: FormEvent) => { e.preventDefault(); void ask(text); }}><input aria-label="Your question" value={text} onChange={(e) => setText(e.target.value)} maxLength={800} placeholder="Why is nobody buying the gift box?" /><button className="btn" disabled={busy || !text.trim()}>Ask</button></form>}
       {turns.length > 0 && !busy && <button type="button" className="link" onClick={() => { keep([]); setError(''); }}>Start over</button>}
     </section>
   );

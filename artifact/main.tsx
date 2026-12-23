@@ -1,8 +1,7 @@
 /** The studio on its own, with no server: the same components, the same Liquid runtime, three invented shops. */
 import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import '@fontsource-variable/archivo/wdth.css';
-import '../src/web/app.css';
+import '../src/web/design/index.css';
 import './page.css';
 import { demoStores } from '../src/demo/catalogue.ts';
 import { FRAME_DOC } from '../src/studio/frame.ts';
@@ -36,8 +35,8 @@ function Page() {
   const go = (next: typeof at) => { setAt(next); location.hash = `${next.section.slice(3)}-in-${demoStores.find((s) => s.host === next.shop)!.key}`; };
   return (
     <>
-      <header className="top"><b>Section studio</b><p>Ten Shopify sections written for this project. The Liquid you see is the Liquid you get. The shops are invented.</p></header>
-      <main id="main">{files ? <Studio sections={sections} shops={shops} {...at} onSection={(section) => go({ ...at, section })} onShop={(shop) => go({ ...at, shop })} frame={{ srcDoc: FRAME_DOC, files }} canDownload={false} collector="https://your-storewright.example/collect" /> : <p>Fetching the pictures…</p>}</main>
+      <header className="top ink-band"><p>Ten Shopify sections written for this project. The Liquid you see is the Liquid you get. The shops are invented.</p></header>
+      <main id="main">{files ? <Studio sections={sections} shops={shops} {...at} onSection={(section) => go({ ...at, section })} onShop={(shop) => go({ ...at, shop })} frame={{ srcDoc: FRAME_DOC, files }} canDownload={false} collector="https://your-storewright.example/collect" /> : <p className="waiting" role="status">Fetching the pictures…</p>}</main>
     </>
   );
 }

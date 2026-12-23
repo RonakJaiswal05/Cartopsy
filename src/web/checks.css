@@ -1,0 +1,41 @@
+/*
+ * What is checked (Checks.tsx): a reference to look things up in. The areas are a receipt you can press;
+ * on a phone the same buttons are a row of chips. Every rule keeps its words in the page. Tokens only.
+ */
+.checks { align-items: start; }
+.checks__list { list-style: none; margin: 0; padding: 0; }
+.checks__list button { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 8px 6px; background: none; border: 0; border-radius: var(--r-1); color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.checks__list button > b { order: 3; } .checks__list button::after { content: ''; order: 2; flex: 1; min-width: 12px; border-bottom: 2px dotted var(--hair); translate: 0 4px; }
+.checks__list button:hover { text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 4px; }
+.checks__list [aria-pressed='true'] { background: var(--sun); color: var(--on-tag); font-weight: 700; }
+.checks__list [aria-pressed='true']::after { border-color: transparent; }
+.checks__find { display: grid; gap: var(--s2); margin-bottom: var(--s6); }
+.checks__count { margin: 0; color: var(--ink-2); }
+.checks__how { margin-bottom: var(--s6); }
+.checks__how h2 { margin-bottom: var(--s2); }
+.checks__how .checks__formula { margin-bottom: var(--s2); color: var(--ink); font-size: 1rem; font-weight: 700; }
+.checks__main > .empty { margin-bottom: var(--s6); }
+.checks__area + .checks__area { margin-top: var(--s7); }
+.checks__area { scroll-margin-top: 92px; }
+.checks__area h2 { display: flex; align-items: center; gap: var(--s3); margin-bottom: var(--s3); }
+.checks__n { display: inline-grid; place-items: center; min-width: 34px; height: 30px; padding: 0 7px 1px; background: var(--sun); color: var(--on-tag); border-radius: var(--r-1); box-shadow: var(--stuck); font: 900 1.375rem/1 var(--display); rotate: -4deg; }
+.checks__area .fixes > li { max-width: none; }
+.rule > summary { grid-template-columns: minmax(0, 1fr) 20px; align-items: center; padding: var(--s3); }
+.rule > summary::after { content: ''; width: 18px; height: 18px; background: var(--ink); clip-path: polygon(42% 0, 58% 0, 58% 42%, 100% 42%, 100% 58%, 58% 58%, 58% 100%, 42% 100%, 42% 58%, 0 58%, 0 42%, 42% 42%); transition: rotate var(--base) var(--out); }
+.rule[open] > summary::after { rotate: 45deg; }
+.rule > summary:hover .rule__title { text-decoration: underline; text-decoration-thickness: 2px; text-decoration-color: var(--hot); text-underline-offset: 4px; }
+.rule[open] > summary { padding-left: var(--s5); }
+.rule__head { display: grid; gap: 6px var(--s5); align-items: center; }
+.rule__title { font: 700 1.0625rem/1.35 var(--text); letter-spacing: 0; text-transform: none; }
+.rule__w { display: flex; align-items: center; gap: var(--s3); } .rule__w .blocks { width: 60px; } .rule__w .micro { color: var(--ink-2); white-space: nowrap; }
+@media (min-width: 640px) { .rule__head { grid-template-columns: minmax(0, 1fr) auto; } }
+.rule__body { padding: 0 var(--s5) var(--s5); }
+.rule__body > p { margin-bottom: var(--s3); }
+.rule__body .rule__how { margin: 0; color: var(--ink-2); }
+@media (min-width: 720px) { .checks__side { position: sticky; top: 84px; max-height: calc(100svh - 96px); overflow-y: auto; } }
+@media (max-width: 719px) {
+  .checks__areas { padding: 0; filter: none; max-width: none; } .checks__areas::before, .checks__areas > :not(.checks__list) { display: none; }
+  .checks__list { display: flex; flex-wrap: wrap; gap: var(--s2); }
+  .checks__list button { width: auto; min-height: 40px; padding: 6px 12px; align-items: center; background: var(--sheet); border: 1.5px solid var(--ink); border-radius: var(--r-pill); font: 600 var(--t-small)/1.2 var(--text); }
+  .checks__list button::after { display: none; } .checks__list [aria-pressed='true'] { border-color: var(--on-tag); }
+}
