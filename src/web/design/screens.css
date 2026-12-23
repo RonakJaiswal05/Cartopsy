@@ -190,7 +190,7 @@ a.rows__item { transition: padding var(--base) var(--out), box-shadow var(--base
 
 /* ---------- Home ---------- */
 .hero { position: relative; padding: clamp(20px, 4vw, 44px) 0 clamp(40px, 7vw, 88px); overflow: hidden; border-bottom: var(--thick) solid var(--ink); }
-.hero__title { font-size: clamp(3.6rem, 20.4vw, 9rem); line-height: .84; margin: 0 0 clamp(20px, 3.4vw, 40px) -.035em; letter-spacing: -.005em; position: relative; }
+.hero__title { font-size: clamp(3.5rem, 19.6vw, 9rem); line-height: .86; margin: 0 0 clamp(20px, 3.4vw, 40px) -.035em; letter-spacing: -.005em; position: relative; }
 /* Four spans: two lines on a wide screen, three on a phone. */
 .hero__title span { white-space: nowrap; }
 .hero__title span:is(:nth-child(1), :nth-child(3))::after { content: '\A'; white-space: pre; }

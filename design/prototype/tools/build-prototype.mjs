@@ -75,8 +75,8 @@ page('home.html', 'Find out why people don’t buy', 'Paste a link to an online 
           <p class="note" id="url-note">3 shops a day are free. Made for Shopify, works with most shops. Nothing is bought or changed.</p>
         </form>
       </div>
-      <p class="micro hero__hint only-wide">Click anywhere up here. That is what your shoppers are thinking.</p>
-      <p class="micro hero__hint only-narrow">Tap the headline. That is what your shoppers are thinking.</p>
+      <div class="only-wide"><p class="micro hero__hint">Click anywhere up here. That is what your shoppers are thinking.</p></div>
+      <div class="only-narrow"><p class="micro hero__hint">Tap the headline. That is what your shoppers are thinking.</p></div>
     </div>
   </div>
 </section>

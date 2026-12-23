@@ -20,6 +20,7 @@ for (const [name, path] of Object.entries(pages)) for (const [size, viewport] of
     expect(wide).toEqual([]);
     const axe = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice']).exclude('iframe').analyze();
     expect(axe.violations.map((v) => `${v.id}: ${v.nodes.slice(0, 3).map((n) => n.target.join(' ')).join(' | ')}`)).toEqual([]);
-    expect(problems).toEqual([]);
+    // An address that leads nowhere now answers 404, which the browser notes in its console.
+    expect(problems.filter((x) => !(name === 'missing' && /status of 404/.test(x)))).toEqual([]);
   });
 }

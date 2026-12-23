@@ -20,7 +20,7 @@ test.beforeAll(async () => {
 test.afterAll(() => { server.kill(); api.close(); });
 
 test.use({ actionTimeout: 10_000 });
-test('a visitor pastes a shop, watches it being read, and gets an audit with the untrue part left out', async ({ page, playwright }) => {
+test('a visitor checks a shop for free without reaching Claude, and the audit of the owner leaves the untrue part out', async ({ page, playwright }) => {
   test.setTimeout(150_000);
   // The server reads the practice shops when it first starts.
   await expect.poll(async () => ((await (await fetch(`${HOME}/api/stores`)).json()) as { stores: { runs: { score: number | null }[] }[] }).stores.filter((s) => s.runs[0]?.score).length, { timeout: 60_000 }).toBe(3);
@@ -35,23 +35,32 @@ test('a visitor pastes a shop, watches it being read, and gets an audit with the
   await expect(page.getByRole('link', { name: 'Log in' })).toBeVisible();
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   await page.getByLabel('Link to the shop').fill('kettlewick.test');
-  await page.getByRole('button', { name: 'Audit it' }).click();
+  await page.getByRole('button', { name: 'Check it free' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(/Reading kettlewick/);
-  await expect(page.getByText('out of 100')).toBeVisible({ timeout: 120_000 });
+  await expect(page.getByRole('heading', { level: 1 })).not.toHaveText(/Reading/, { timeout: 120_000 });
+  await expect(page.getByRole('heading', { name: /measured findings/ })).toBeVisible();
+  // A visitor's check never reaches Claude.
+  await page.waitForTimeout(1500);
+  expect(api.asked).toHaveLength(0);
+  await expect(page.getByText(/This audit cost/)).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Make a client report' })).toHaveCount(0);
+
+  // The owner has it audited. A practice shop is the shop window, so the visitor sees the result too.
+  const id = new URL(page.url()).pathname.split('/').pop()!;
+  expect((await owner.post(`/api/inspections/${id}/audit`, { data: {} })).status()).toBe(200);
+  await expect.poll(async () => ((await (await owner.get(`/api/inspections/${id}`)).json()) as { audit: { status: string } }).audit.status, { timeout: 30_000 }).toBe('done');
+  await page.reload();
   await expect(page.getByRole('button', { name: /^Half the text is too pale/ })).toBeVisible();
   await expect(page.getByText('A claim that is not true')).toBeHidden();
   await page.getByText('See what was left out').click();
   await expect(page.getByText('A claim that is not true')).toBeVisible();
-  await expect(page.getByText(/This audit cost/)).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Make a client report' })).toHaveCount(0);
-
-  await page.getByRole('tab', { name: 'Ask Claude' }).click();
-  await page.getByLabel('Your question').fill('What first?');
-  await page.getByRole('button', { name: 'Ask', exact: true }).click();
-  await expect(page.getByText('Darken the text first. <b>Then</b> show the promise.')).toBeVisible();
+  // Own questions are for the owner and for buyers.
+  expect((await page.request.post(`/api/inspections/${id}/ask`, { data: { turns: [{ role: 'user', text: 'What first?' }] }, headers: { origin: HOME } })).status()).toBe(403);
+  expect(await (await owner.post(`/api/inspections/${id}/ask`, { data: { turns: [{ role: 'user', text: 'What first?' }] } })).text()).toContain('Darken the text first.');
   const asked = api.asked.map((a) => a.body);
   expect(asked[0].messages[0].content.filter((c: { type: string }) => c.type === 'image').length).toBeGreaterThan(5);
   expect(asked.at(-1).messages).toEqual([{ role: 'user', content: 'What first?' }]);
+  expect(asked.at(-1).model).toBe('claude-haiku-5-5');
   expect(problems).toEqual([]);
   expect(output).not.toMatch(/\[uncaught\]|\[audit\]|test-key/);
 });
