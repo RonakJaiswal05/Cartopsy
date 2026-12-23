@@ -21,7 +21,7 @@ import { ownerVia, site } from './site.ts';
 
 const [major, minor] = process.versions.node.split('.').map(Number);
 if (major < 22 || (major === 22 && minor < 13)) {
-  console.error(`Storewright needs Node 22.13 or newer. You have ${process.versions.node}.`);
+  console.error(`Cartopsy needs Node 22.13 or newer. You have ${process.versions.node}.`);
   process.exit(1);
 }
 
@@ -117,7 +117,7 @@ server.on('error', (e: NodeJS.ErrnoException) => {
   process.exit(1);
 });
 server.listen(port, hostName, () => {
-  console.log(`\n  Storewright is running at http://localhost:${port}\n`);
+  console.log(`\n  Cartopsy is running at http://localhost:${port}\n`);
   for (const d of demos) console.log(`  Demo shop  ${d.store.host.padEnd(24)} http://localhost:${d.port}`);
   console.log(`\n  Free checks: ${process.env.PUBLIC_AUDITS === '1' ? 'open to everybody, and visitors never reach Claude' : 'for you only'}. Payments: ${provider ? provider.name : 'off, so make access codes by hand on the Sales page'}.`);
   console.log(brain ? `  Claude audits: on (${brain.model}, at most $${dailyLimit} a day)` : '  Claude audits: practice shops only. Set ANTHROPIC_API_KEY to audit any shop.');

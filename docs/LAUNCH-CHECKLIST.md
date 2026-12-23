@@ -15,7 +15,7 @@ What has to be true before this goes online. `[x]` is done and checked, `[~]` is
 - [ ] Weekly re-checks with score history and change notes
 - [ ] Client workspaces with a portal link
 - [ ] Owner's sales page: codes, orders, spending
-- [ ] Final product name in one place
+- [x] Final product name in one place (Cartopsy, in src/brand.ts)
 
 ## Design
 - [ ] New visual identity and design system

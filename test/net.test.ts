@@ -84,7 +84,7 @@ describe('fetching', () => {
 
 describe('robots.txt', () => {
   it('prefers our own group, then the longest rule', () => {
-    const r = parseRobots('User-agent: *\nDisallow: /\n\nUser-agent: StorewrightInspector\nDisallow: /cart\nAllow: /cart/help\nCrawl-delay: 2\nSitemap: https://a.example/s.xml');
+    const r = parseRobots('User-agent: *\nDisallow: /\n\nUser-agent: CartopsyInspector\nDisallow: /cart\nAllow: /cart/help\nCrawl-delay: 2\nSitemap: https://a.example/s.xml');
     expect([r.allows('/'), r.allows('/cart'), r.allows('/cart/help'), r.crawlDelayMs, r.sitemaps[0]]).toEqual([true, false, true, 2000, 'https://a.example/s.xml']);
   });
   it('understands * and $', () => {

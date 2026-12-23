@@ -1,6 +1,6 @@
-# Storewright
+# Cartopsy
 
-**Paste a link to a shop. Find out why people don't buy.** Storewright reads the whole site like a shopper on a phone. Claude says what stops people, in order, and writes the fix. A program then checks every claim Claude makes against the pages, before you see it.
+**Paste a link to a shop. Find out why people don't buy.** Cartopsy reads the whole site like a shopper on a phone. Claude says what stops people, in order, and writes the fix. A program then checks every claim Claude makes against the pages, before you see it.
 
 ![An audit: the problem marked on the shop's own screen, the fix, and the proof](docs/images/report.jpg)
 
@@ -207,4 +207,4 @@ The reader was also tried on real public shops, with at most 23 requests of its 
 | `PUBLIC_DAILY_SHOPS` | How many shops all visitors together may have read a day. Default 60 |
 | `CHROME_PATH` | A Chrome or Chromium to use |
 
-Storewright is an independent project and is not connected to Shopify or Anthropic. The practice shops, their products and their pictures were made for it.
+Cartopsy is an independent project and is not connected to Shopify or Anthropic. The practice shops, their products and their pictures were made for it.

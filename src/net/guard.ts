@@ -18,7 +18,7 @@ import zlib from 'node:zlib';
 import type { Readable } from 'node:stream';
 import { isBlockedAddress } from './address.ts';
 
-export const USER_AGENT = 'Mozilla/5.0 (compatible; StorewrightInspector/1.0; one-off page check)';
+export const USER_AGENT = 'Mozilla/5.0 (compatible; CartopsyInspector/1.0; one-off page check)';
 
 export type GuardCode = 'bad_url' | 'blocked_address' | 'dns' | 'timeout' | 'too_large' | 'too_many_redirects' | 'network' | 'unreadable';
 export class GuardError extends Error {

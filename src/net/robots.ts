@@ -28,7 +28,7 @@ export function matches(pattern: string, path: string): boolean {
   return !anchored || (path.length - last.length >= at && path.endsWith(last));
 }
 
-export function parseRobots(text: string, agent = 'storewrightinspector'): RobotsRules {
+export function parseRobots(text: string, agent = 'cartopsyinspector'): RobotsRules {
   const groups: { agents: string[]; rules: { allow: boolean; path: string }[]; delay: number }[] = [];
   const sitemaps: string[] = [];
   let open = false;

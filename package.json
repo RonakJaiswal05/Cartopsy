@@ -1,5 +1,5 @@
 {
-  "name": "storewright",
+  "name": "cartopsy",
   "version": "1.0.0",
   "private": true,
   "description": "Paste a link to a shop and find out why people don't buy: Claude audits the whole site, every claim is checked against the pages, and the fix is ready to use.",

@@ -46,8 +46,8 @@ export const PROFILES = {
   phone: { width: 390, height: 844, dpr: 2, mobile: true, cpu: 4, network: { latency: 165, down: 1_012_500, up: 84_375 }, label: 'Phone, 390 x 844, processor slowed 4 times, fast 4G (8.1 Mbit/s, 165 ms)' },
   desktop: { width: 1280, height: 900, dpr: 1, mobile: false, cpu: 1, network: null, label: 'Desktop, 1280 x 900, not slowed' },
 } as const;
-const PHONE_UA = 'Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36 StorewrightInspector/1.0';
-const DESKTOP_UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36 StorewrightInspector/1.0';
+const PHONE_UA = 'Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36 CartopsyInspector/1.0';
+const DESKTOP_UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36 CartopsyInspector/1.0';
 
 let sandbox = true;
 /** Chrome's own sandbox stays on. It cannot start as root, which is common in containers, and only then is it left out, with a warning. */
@@ -64,7 +64,7 @@ export async function launchBrowser(proxy?: string): Promise<Browser | null> {
         const browser = await chromium.launch({ ...options, ...a, chromiumSandbox, timeout: 20_000 });
         if (sandbox && !chromiumSandbox) {
           sandbox = false;
-          console.warn('[browser] Chrome could not start with its sandbox (usual when running as root in a container), so it runs without. Run Storewright as a normal user to get it back.');
+          console.warn('[browser] Chrome could not start with its sandbox (usual when running as root in a container), so it runs without. Run Cartopsy as a normal user to get it back.');
         }
         return browser;
       } catch { /* try the next one */ }

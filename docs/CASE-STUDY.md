@@ -1,4 +1,4 @@
-# Case study: Storewright
+# Case study: Cartopsy
 
 ## The problem
 

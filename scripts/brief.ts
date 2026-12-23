@@ -17,7 +17,7 @@ const stop = (message: string): never => { console.error(message); process.exit(
 const [who, flag] = process.argv.slice(2), dataDir = resolve(process.env.DATA_DIR || 'data');
 if (!who) stop('Which shop? For example: npm run brief -- yourshop.com');
 const file = join(dataDir, 'storewright.db');
-if (!existsSync(file)) stop('Start Storewright and inspect the shop first.');
+if (!existsSync(file)) stop('Start Cartopsy and inspect the shop first.');
 const db = openDb(file, true);
 const row = db.prepare("SELECT id, host, result, reading FROM inspections WHERE (id = ? OR host = ? OR host = ?) AND status = 'done' AND reading IS NOT NULL ORDER BY started DESC").get(who, who, `www.${who}`) as { id: string; host: string; result: string; reading: string } | undefined;
 if (!row) stop(`${who} has not been inspected yet. Do that first, then run this again.`);

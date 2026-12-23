@@ -53,7 +53,7 @@ export function buildExperiment(source: string, name: string, a: SectionInstance
   const markup = parts.markup.replaceAll(`sections.${name}.`, `sections.${own}.`);
   const settings: Setting[] = [
     { type: 'header', content: 'Test' },
-    { type: 'text', id: 'sw_key', label: 'Test key', default: opts.key, info: 'Must match the key in Storewright.' },
+    { type: 'text', id: 'sw_key', label: 'Test key', default: opts.key, info: 'Must match the key in Cartopsy.' },
     { type: 'text', id: 'sw_collector', label: 'Collector address', default: opts.collector || undefined, info: 'Where results are sent. Empty means nothing is recorded.' },
     { type: 'range', id: 'sw_share', label: 'Visitors who see B', min: 0, max: 100, step: 5, unit: '%', default: Math.round((opts.shareB ?? 0.5) * 100), info: 'Choose this before you start. Changing it halfway spoils the result.' },
   ];
@@ -66,7 +66,7 @@ export function buildExperiment(source: string, name: string, a: SectionInstance
   const schema: SectionSchema = { ...parts.schema, name: `${parts.schema.name.slice(0, 17)} test`, limit: 1, settings, presets: [{ name: `${parts.schema.name.slice(0, 17)} test`, ...(aSchema.presets?.[0].blocks ? { blocks: aSchema.presets[0].blocks } : {}) }] };
 
   const body = `{%- comment -%}
-  Two variants of "${parts.schema.name}" for an A/B test, made with Storewright.
+  Two variants of "${parts.schema.name}" for an A/B test, made with Cartopsy.
   Variant A: ${opts.control === 'nothing' ? 'the page as it is today, without this section' : 'the settings under Variant A'}.
   Preview either one by adding ?sw_variant=a or ?sw_variant=b to the address.
 {%- endcomment -%}
@@ -84,7 +84,7 @@ ${prefixMarkup(markup, 'b')}
 }
 
 /** For Settings > Customer events > Add custom pixel. Checkout cannot be reached from a theme, so purchases are counted here. */
-export const pixelCode = (collector: string) => `// Storewright: counts finished orders for running tests. Sends no order or customer details.
+export const pixelCode = (collector: string) => `// Cartopsy: counts finished orders for running tests. Sends no order or customer details.
 analytics.subscribe('checkout_completed', async () => {
   const visitor = await browser.cookie.get('_sw_v');
   const tests = decodeURIComponent((await browser.cookie.get('_sw_t')) || '').split('|').filter(Boolean);
