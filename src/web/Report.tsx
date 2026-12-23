@@ -133,7 +133,7 @@ function Whole({ job, x, reload }: { job: Job; x: Seen; reload: () => Promise<vo
         <header className="report-head">
           <div>
             <Crumb><a href={x.url} rel="noreferrer noopener" target="_blank">{x.host}</a></Crumb>
-            <h1>{x.profile.name}</h1>
+            <h1 style={{ '--long': Math.max(6, ...x.profile.name.split(/\s+/).map((w) => w.length)) } as CSSProperties}>{x.profile.name}</h1>
             <p className="verdict">{a ? a.verdict : summary(x)}</p>
             {!a && !working && view?.status !== 'off' && <p className="note rp-from">This score comes from the built-in checks. Claude has not looked at the words, the offer or the pictures.</p>}
             <ul className="report-head__meta" role="list">

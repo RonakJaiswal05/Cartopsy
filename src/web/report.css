@@ -245,3 +245,7 @@
 
 /* A blank to fill in can be a whole sentence. On a phone it has to wrap. */
 .rp-part .gap { white-space: normal; overflow-wrap: anywhere; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+
+/* The shop's name is never broken inside a word: the longest word sets the size. */
+.report-head h1 { --col: 88vw; max-width: none; overflow-wrap: normal; font-size: min(clamp(3rem, 10.5vw, 8.5rem), calc(var(--col) / (var(--long, 8) * .56))); }
+@media (min-width: 1000px) { .report-head h1 { --col: 46vw; } }
