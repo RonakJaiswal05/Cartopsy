@@ -110,20 +110,20 @@ describe('open to visitors', () => {
     expect(await (await s.call('/api/inspections', { url: 'known.example' })).json()).toMatchObject({ id: 'one' });
     expect(((await (await s.call('/api/inspections', { url: 'private.example/?key=x' }, { 'x-ip': 'c' })).json()) as { id: string }).id).not.toBe('mine');
     const tries = async (ip: string, n: number) => { const out: number[] = []; for (let i = 0; i < n; i++) { out.push((await s.call('/api/inspections', { url: `http://${ip}${i}.invalid` }, { 'x-ip': ip })).status); await new Promise((r) => setTimeout(r, 30)); } return out; };
-    expect(await tries('a', 5)).toEqual([200, 200, 200, 200, 429]);
-    expect(await tries('b', 3)).toEqual([200, 429, 429]); // seven for everybody, with the two above
+    expect(await tries('a', 5)).toEqual([200, 200, 200, 429, 429]); // three a day for free
+    expect(await tries('b', 3)).toEqual([200, 200, 429]); // seven for everybody, with the two above
   });
   it('counts a whole IPv6 block as one visitor', () => {
     expect(network('2001:db8:1:2:3::1')).toBe(network('2001:0db8:1:2:ffff::9')); expect(network('2001:db8:1:3::1')).not.toBe(network('2001:db8:1:2::1'));
     expect(network('::ffff:10.0.0.1')).toBe('10.0.0.1'); expect(network('10.0.0.2')).toBe('10.0.0.2'); expect(network('local')).toBe('local');
     expect(network('1.2.3.4:5678')).toBe('1.2.3.4'); expect(network('[2001:db8::1]:443')).toBe(network('2001:db8::2'));
   });
-  it('tries only the audit again when Claude could not finish, and keeps the owner\'s troubles private', async () => {
-    let works = false; const s = setup({ ...open, brain: brain({ audit: async () => { if (!works) throw new BrainError('The Claude account has no credit left.'); return { answer: savedAudit('kettlewick')!.answer, model: 'm', cost: 0.2 }; } }) });
+  it('never asks Claude for a visitor, also not again after it failed, and keeps the owner\'s troubles private', async () => {
+    let calls = 0; const s = setup({ ...open, brain: brain({ audit: async () => { calls++; throw new BrainError('The Claude account has no credit left.'); } }) });
     s.add('one', 'known.example', { visitor: 1 }); const h = await s.login(); await s.call('/api/inspections/one/audit', {}, h);
-    expect((await s.settled('one', h)).error).toMatch(/credit/); expect((await s.settled('one')).error).not.toMatch(/credit/);
-    works = true; expect(await (await s.call('/api/inspections', { url: 'known.example' })).json()).toMatchObject({ id: 'one' });
-    expect((await s.settled('one')).status).toBe('done');
+    expect((await s.settled('one', h)).error).toMatch(/credit/); expect(calls).toBe(1);
+    expect(await (await s.call('/api/inspections', { url: 'known.example' })).json()).toMatchObject({ id: 'one' });
+    const seen = await s.settled('one'); expect(seen).toMatchObject({ status: 'locked', error: null, result: null }); expect(calls).toBe(1);
   });
   it('answers the home page from short summaries, also for shops read before there were any', async () => {
     const s = setup(open); s.add('demo', 'kettlewick.test'); s.db.prepare("UPDATE inspections SET result = json_set(result, '$.junk', ?)").run('x'.repeat(1000));

@@ -36,6 +36,20 @@ export function openDb(path: string, visiting = false): Db {
       error TEXT, result TEXT, cost REAL NOT NULL DEFAULT 0, started INTEGER NOT NULL, finished INTEGER
     );
     CREATE TABLE IF NOT EXISTS spending (day TEXT PRIMARY KEY, usd REAL NOT NULL);
+    CREATE TABLE IF NOT EXISTS wallets (
+      id TEXT PRIMARY KEY, code_hash TEXT NOT NULL UNIQUE, hint TEXT NOT NULL, note TEXT NOT NULL DEFAULT '', credits INTEGER NOT NULL DEFAULT 0 CHECK (credits >= 0),
+      granted INTEGER NOT NULL DEFAULT 0, pack TEXT NOT NULL DEFAULT 'starter', until INTEGER, off INTEGER NOT NULL DEFAULT 0, created INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS orders (
+      id TEXT PRIMARY KEY, wallet TEXT NOT NULL REFERENCES wallets ON DELETE CASCADE, pack TEXT NOT NULL, credits INTEGER NOT NULL, price INTEGER NOT NULL, currency TEXT NOT NULL, provider TEXT NOT NULL,
+      ref TEXT, payment TEXT, status TEXT NOT NULL CHECK (status IN ('open','paid','refunded')), created INTEGER NOT NULL, paid_at INTEGER
+    );
+    CREATE INDEX IF NOT EXISTS orders_ref ON orders (ref);
+    CREATE TABLE IF NOT EXISTS unlocks (
+      inspection_id TEXT NOT NULL REFERENCES inspections ON DELETE CASCADE, wallet TEXT NOT NULL, at INTEGER NOT NULL, charged INTEGER NOT NULL DEFAULT 0, questions INTEGER NOT NULL DEFAULT 0, cost REAL NOT NULL DEFAULT 0,
+      PRIMARY KEY (inspection_id, wallet)
+    ) WITHOUT ROWID;
+    CREATE INDEX IF NOT EXISTS unlocks_wallet ON unlocks (wallet, at DESC);
   `);
   // Added after the first version. SQLite has no "ADD COLUMN IF NOT EXISTS".
   const columns = new Set((db.prepare('PRAGMA table_info(inspections)').all() as { name: string }[]).map((c) => c.name));
@@ -43,6 +57,10 @@ export function openDb(path: string, visiting = false): Db {
   if (!columns.has('visitor')) db.exec('ALTER TABLE inspections ADD COLUMN visitor INTEGER NOT NULL DEFAULT 0');
   if (!columns.has('asked')) db.exec('ALTER TABLE inspections ADD COLUMN asked TEXT');
   if (!columns.has('summary')) db.exec('ALTER TABLE inspections ADD COLUMN summary TEXT');
+  const has = (table: string, column: string) => (db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).some((c) => c.name === column);
+  // Whose it is: 'owner', or the id of a wallet.
+  if (!has('reports', 'holder')) db.exec("ALTER TABLE reports ADD COLUMN holder TEXT NOT NULL DEFAULT 'owner'");
+  if (!has('experiments', 'holder')) db.exec("ALTER TABLE experiments ADD COLUMN holder TEXT NOT NULL DEFAULT 'owner'");
   if (visiting) return db;
   // A restart in the middle of an inspection must not leave it running for ever.
   db.prepare("UPDATE inspections SET status = 'failed', error = 'The server restarted during this inspection.' WHERE status IN ('queued', 'running')").run();

@@ -154,9 +154,11 @@ describe('the Claude client', () => {
     let heard = ''; await f.brain.chat({ system: 'S', context: 'C', turns: [{ role: 'user', text: 'What first?' }], onText: (t) => (heard += t) });
     expect(heard).toBe('Fix delivery first.');
     expect(f.asked[0].body.system[1].cache_control).toEqual({ type: 'ephemeral' });
+    // Questions go to the small model, which takes no fallback list.
+    expect(f.asked[0].body.model).toBe('claude-haiku-5-5'); expect(f.asked[0].body.fallbacks).toBeUndefined();
     stop();
     const h = await start(() => ({ text: 'Fix', hang: true })), c = new AbortController();
-    await expect(h.brain.chat({ system: 'S', context: 'C', turns: [{ role: 'user', text: 'q' }], signal: c.signal, onText: () => c.abort() })).rejects.toMatchObject({ cost: expect.closeTo(0.0704, 2) });
+    await expect(h.brain.chat({ system: 'S', context: 'C', turns: [{ role: 'user', text: 'q' }], signal: c.signal, onText: () => c.abort() })).rejects.toMatchObject({ cost: expect.closeTo(0.0088, 3) });
   });
 });
 

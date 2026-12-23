@@ -37,16 +37,19 @@ export function tokensAtMost(text: string): number {
 const ROOM = { audit: 32_000, chat: 6000 };
 const MINUTES = 60_000;
 
-export function claude(o: { apiKey: string; model?: string; effort?: 'low' | 'medium' | 'high'; baseURL?: string }): Brain {
-  const model = o.model || 'claude-opus-5-6', effort = o.effort ?? 'medium';
+export function claude(o: { apiKey: string; model?: string; /** Answers the questions about an audit. A small model is enough there, and each paid audit comes with ten of them. */ askModel?: string; effort?: 'low' | 'medium' | 'high'; baseURL?: string }): Brain {
+  const model = o.model || 'claude-opus-5-6', askModel = o.askModel || 'claude-haiku-5-5', effort = o.effort ?? 'medium';
   const client = new Anthropic({ apiKey: o.apiKey, baseURL: o.baseURL, timeout: 6 * MINUTES, maxRetries: 2 });
   // A shop that sells knives or medicine can trip a safety filter. The API then tries another model by itself.
-  const common = { model, betas: ['server-side-fallback-2026-07-01' as const], fallbacks: 'default' as const };
+  const fallback = { betas: ['server-side-fallback-2026-07-01' as const], fallbacks: 'default' as const };
+  const common = { model, ...fallback };
+  // The Haiku models have no fallback on the server, and the API refuses the field there.
+  const asking = { model: askModel, ...(askModel.includes('haiku') ? {} : fallback) };
   const usage = (u: Anthropic.Beta.BetaUsage): Usage => ({ input: u.input_tokens, output: u.output_tokens, cacheRead: u.cache_read_input_tokens ?? 0, cacheWrite: u.cache_creation_input_tokens ?? 0 });
 
   return {
     model,
-    most: (kind, text, pictures) => { const [i, out, , w] = priceOf(model); return ((tokensAtMost(text) + pictures.reduce((n, p) => n + pictureTokens(p), 0) + 3000) * Math.max(i, w) + ROOM[kind] * out) / 1e6; },
+    most: (kind, text, pictures) => { const [i, out, , w] = priceOf(kind === 'chat' ? askModel : model); return ((tokensAtMost(text) + pictures.reduce((n, p) => n + pictureTokens(p), 0) + 3000) * Math.max(i, w) + ROOM[kind] * out) / 1e6; },
 
     async audit({ system, text, pictures, signal }) {
       const r = await run({
@@ -65,17 +68,17 @@ export function claude(o: { apiKey: string; model?: string; effort?: 'low' | 'me
 
     async chat({ system, context, turns, signal, onText }) {
       const r = await run({
-        ...common, max_tokens: ROOM.chat, output_config: { effort: 'low' },
+        ...asking, max_tokens: ROOM.chat, output_config: { effort: 'low' },
         // The shop is the same for every question, so it is read once and then taken from the cache.
         system: [{ type: 'text', text: system }, { type: 'text', text: context, cache_control: { type: 'ephemeral' } }],
         messages: turns.map((t) => ({ role: t.role, content: t.text })),
-      }, signal, onText);
+      }, signal, onText, askModel);
       if (r.stop === 'refusal') throw new BrainError('Claude declined to answer that.', r.cost);
       return { cost: r.cost };
     },
   };
 
-  async function run(body: Parameters<typeof client.beta.messages.stream>[0], signal?: AbortSignal, onText?: (s: string) => void) {
+  async function run(body: Parameters<typeof client.beta.messages.stream>[0], signal?: AbortSignal, onText?: (s: string) => void, asked = model) {
     let begun: Usage | null = null, said = 0;
     try {
       const stream = client.beta.messages.stream(body, { signal });
@@ -89,7 +92,7 @@ export function claude(o: { apiKey: string; model?: string; effort?: 'low' | 'me
     } catch (e) {
       // Broken off after it began: what was read is known. What was written is estimated from what arrived, with room for thinking we were not shown.
       const known = begun as Usage | null;
-      throw explain(e, known && costOf(model, { ...known, output: Math.max(known.output, said) + 1500 }));
+      throw explain(e, known && costOf(asked, { ...known, output: Math.max(known.output, said) + 1500 }));
     }
   }
 }
