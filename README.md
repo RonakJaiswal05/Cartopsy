@@ -123,7 +123,21 @@ npm run build
 PUBLIC_ORIGIN=https://lab.example.com ADMIN_PASSWORD='at least 12 characters' TRUST_PROXY=1 npm start
 ```
 
-To let anyone paste a shop, add `PUBLIC_AUDITS=1` and a key. Visitors can audit, read, ask and compare. They cannot see which shops others looked at, anything you looked at yourself, what an audit cost, or the studio, tests and client reports. Each visitor gets four shops an hour and about half of the daily limit, all visitors together at most four fifths, a shop that was read in the last day is not read again, and visitors' shops are deleted after two weeks.
+To let anyone paste a shop, add `PUBLIC_AUDITS=1`. A visitor never reaches Claude, so a stranger cannot spend your money:
+
+| | Free | With a credit |
+|---|---|---|
+| Built-in checks and score | Yes | Yes |
+| Fixes | The top three in full, the others by name | All |
+| Claude's audit, rewritten copy, buyer doubts | No | Yes |
+| Questions about the audit | No | Ten per audit |
+| Shops a day | Three | Thirty |
+
+Nobody needs an account. A buyer gets an access code, which holds credits. One credit opens one shop. The credit is taken before Claude starts and comes back when the audit fails. Credits do not expire. What a pack opens besides that (Starter: before and after, studio, one watched shop. Agency: also A/B tests, client reports, client workspaces, ten watched shops) lasts a year from the last purchase.
+
+Three limits stand behind this, whoever pays: `AUDIT_DAILY_USD` for a day, half of it for one code, and `AUDIT_MAX_USD` for one shop. Keep prepaid credit with auto-reload off in the Claude Console as the last one.
+
+**Taking money.** Set `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`, or `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` and `RAZORPAY_WEBHOOK_SECRET`, and `PUBLIC_ORIGIN` with https. Point the provider's webhook at `https://your-address/hooks/stripe` or `/hooks/razorpay`. Stripe events: `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `charge.refunded`, `charge.dispute.created`, `charge.dispute.funds_withdrawn`. Razorpay events: `payment_link.paid`, `refund.created`, `refund.processed`, `payment.dispute.created`, `payment.dispute.lost`. The webhook is only a hint: the server asks the provider what was paid before it gives credits, and a refund takes the unused ones back. Without a provider you can still sell: make codes by hand on the Sales page for people who paid another way. Neither provider has been tried with a real account yet, only with a stand-in that follows their documentation.
 
 Run it as a normal user behind a reverse proxy that handles https. Client reports, their pictures and PDFs, and the A/B collector stay open, because clients and shoppers have no password. Everything else needs the login. The practice shops can be inspected but not visited from outside.
 
@@ -183,7 +197,13 @@ The reader was also tried on real public shops, with at most 23 requests of its 
 | `ANTHROPIC_API_KEY` | Turns on Claude for every shop |
 | `AUDIT_MODEL`, `AUDIT_EFFORT` | Which Claude, and how hard it thinks. Default `claude-opus-5-6` |
 | `AUDIT_DAILY_USD` | The most Claude may cost a day. Default 3 |
-| `PUBLIC_AUDITS=1` | Anyone may audit a shop. Needs `ADMIN_PASSWORD` |
+| `PUBLIC_AUDITS=1` | Anyone may check a shop for free. Needs `ADMIN_PASSWORD` |
+| `AUDIT_MAX_USD` | The most one audit may set aside. Default 2 |
+| `ASK_MODEL` | The model that answers questions. Default `claude-haiku-5-5` |
+| `PLAN_CURRENCY` | USD, EUR, GBP, INR, CAD or AUD. Default USD |
+| `PLAN_STARTER`, `PLAN_AGENCY` | Price and audits of a pack, such as `9:5`. Defaults `9:5` and `29:20` |
+| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | Take payments with Stripe |
+| `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` | Take payments with Razorpay |
 | `PUBLIC_DAILY_SHOPS` | How many shops all visitors together may have read a day. Default 60 |
 | `CHROME_PATH` | A Chrome or Chromium to use |
 
