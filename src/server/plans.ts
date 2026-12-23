@@ -63,13 +63,14 @@ export function plans(db: Db, o: PlanOptions) {
       return took;
     } catch (e) { db.exec('ROLLBACK'); throw e; }
   };
-  /** The audit of a shop did not come about, so everybody who paid for it gets the credit back. A reading they were given for another reason stays open. */
+  /** The audit of a shop did not come about, so everybody who paid for it gets the credit back. */
   const giveBack = (inspection: string) => {
     db.exec('BEGIN IMMEDIATE');
     try {
       for (const u of db.prepare('SELECT wallet FROM unlocks WHERE inspection_id = ? AND charged = 1').all(inspection) as { wallet: string }[]) {
         db.prepare('UPDATE wallets SET credits = credits + 1 WHERE id = ?').run(u.wallet);
-        db.prepare('DELETE FROM unlocks WHERE inspection_id = ? AND wallet = ?').run(inspection, u.wallet);
+        // The reading stays open to them: they keep every fix, and can try the audit again.
+        db.prepare('UPDATE unlocks SET charged = 0 WHERE inspection_id = ? AND wallet = ?').run(inspection, u.wallet);
       }
       db.exec('COMMIT');
     } catch (e) { db.exec('ROLLBACK'); throw e; }

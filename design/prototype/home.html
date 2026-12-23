@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Find out why people don’t buy | Storewright</title>
+<meta name="description" content="Paste a link to an online shop. It is read like a shopper on a phone would read it: you get a score, the problems marked on the shop’s own screens, and the fixes.">
+<meta name="theme-color" content="#f2f1ea">
+<link rel="icon" href="../../public/brand/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="../../src/web/design/fonts/big-shoulders-display-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../../src/web/design/index.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="bar">
+  <a class="brand" href="home.html"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" aria-hidden="true"><g transform="rotate(-8 32 32)" stroke="#121210" stroke-width="4" stroke-linejoin="round"><path d="M11 7h42a5 5 0 0 1 5 5v27L41 57H11a5 5 0 0 1-5-5V12a5 5 0 0 1 5-5z" fill="#f5450f"/><path d="M58 39H46a5 5 0 0 0-5 5v13z" fill="#fff"/><path d="M24 23l10-7h6v30h-9V28l-7 3z" fill="#121210" stroke="none"/></g></svg>
+Storewright</a>
+  <nav aria-label="Main">
+    <a href="home.html" aria-current="page">Audit</a>
+    <a href="#">Compare</a>
+    <a href="#">Studio</a>
+    <a href="#">A/B tests</a>
+    <a href="#">Checks</a>
+    <a href="plans.html">Plans</a>
+  </nav>
+  <div class="bar__side"><a class="bar__credits" href="plans.html"><b>3</b> credits<span class="sr"> left</span></a></div>
+</header>
+<main id="main" tabindex="-1">
+
+<section class="hero" data-throw="How much is delivery?|Which size am I?|Can I send it back?|Is this real?|When does it come?|Who are you?|Why this one?" data-pointer aria-labelledby="hero-h">
+  <div class="frame">
+    <h1 class="hero__title" id="hero-h"><span>Find out </span><span>why </span><span>people </span><span>don’t buy.</span></h1>
+    <span class="sticker sticker--hot sticker--big hero__stuck drift only-wide" style="right:2%;top:4%;--tilt:5deg;--depth:14px;max-width:17.5rem" aria-hidden="true" data-fx="slap"><small>Shopper, 0:04</small><b>How much is delivery?</b></span>
+    <span class="sticker sticker--sun hero__stuck drift only-wide" style="right:9%;top:58%;--tilt:-5deg;--depth:-10px;--i:2" aria-hidden="true" data-fx="slap"><small>Shopper, 0:11</small><b>Which size am I?</b></span>
+    <div class="hero__grid">
+      <div class="stack">
+        <p class="lead">Paste a link to an online shop. It is read the way a shopper reads it on a phone. You get a score, the problems marked on the shop’s own screens, and the fix for each.</p>
+        <form class="ask" action="report.html" novalidate>
+          <label class="label" for="url">Link to the shop</label>
+          <div class="ask__box">
+            <input id="url" name="url" type="url" placeholder="yourshop.com" autocomplete="url" autocapitalize="none" spellcheck="false" aria-describedby="url-note">
+            <button class="btn btn--hot">Check it free <span class="btn__arrow" aria-hidden="true"></span></button>
+          </div>
+          <p class="note" id="url-note">3 shops a day are free. Made for Shopify, works with most shops. Nothing is bought or changed.</p>
+        </form>
+      </div>
+      <p class="micro hero__hint only-wide">Click anywhere up here. That is what your shoppers are thinking.</p>
+      <p class="micro hero__hint only-narrow">Tap the headline. That is what your shoppers are thinking.</p>
+    </div>
+  </div>
+</section>
+
+<section class="section" aria-labelledby="story-h">
+  <div class="frame">
+    <span class="eyebrow">How it reads a shop</span>
+    <h2 id="story-h" class="h1" style="max-width:14ch">It shops like a stranger with a phone.</h2>
+    <div class="story" data-story>
+      <figure class="shot shot--phone story__stage">
+        <div class="shot__view"><div class="shot__page">
+          <img src="../../public/brand/shop-phone.jpg" width="585" height="2538" alt="The product page of Motley &amp; Stripe, an invented sock shop, on a phone. Three places are marked: the product picture, the size buttons and the Add to cart button.">
+          <span class="mark" data-when="0" style="--x:3.59;--y:7.67;--w:92.82;--h:23.64;" aria-hidden="true"><span class="n">1</span></span>
+          <span class="mark" data-when="1" style="--x:5.13;--y:49.11;--w:89.74;--h:2.46;" aria-hidden="true"><span class="n n--mid">2</span></span>
+          <span class="mark" data-when="2" style="--x:5.13;--y:52.76;--w:89.74;--h:3.24;" aria-hidden="true"><span class="n">3</span></span>
+        </div></div>
+        <figcaption class="shot__foot"><span>motleyandstripe.example</span><span>390 px wide</span></figcaption>
+      </figure>
+      <ol class="story__steps" role="list">
+        <li class="story__step" data-step data-y="6"><span class="n" aria-hidden="true">1</span><h3>You never see the socks on a foot</h3><p class="lead">It looks at what a shopper sees first. Two socks on pink, and no person in sight.</p><p><span class="pill pill--high">Fix first</span></p><div class="todo"><p class="todo__h">What to do</p><p>Add one picture of them worn, with ordinary shoes.</p></div></li>
+        <li class="story__step" data-step data-y="40"><span class="n n--mid" aria-hidden="true">2</span><h3>Prices in dollars, sizes in European</h3><p class="lead">It reads every button and every label, and notices when they speak to two different countries.</p><p><span class="pill pill--mid">Worth doing</span></p><div class="todo"><p class="todo__h">What to do</p><p>Write both sizes on the buttons: <b>M · US 7–9 · EU 39–42</b>.</p></div></li>
+        <li class="story__step" data-step data-y="44"><span class="n" aria-hidden="true">3</span><h3>Nobody can tell what delivery costs</h3><p class="lead">It looks for the words a buyer looks for. Here it searched 10 pages for <span class="term">deliver</span><span class="term">shipping</span><span class="term">postage</span> and found none.</p><p><span class="pill pill--high">Fix first</span></p><div class="todo"><p class="todo__h">What to do</p><p>One line under the button: Delivery <span class="gap">[price]</span>, arrives in <span class="gap">[number]</span> days.</p></div></li>
+        <li class="story__step" data-step data-y="44"><span class="n n--plain" aria-hidden="true">=</span><h3>Then it adds it up</h3>
+          <div class="receipt" data-fx="print">
+            <p class="receipt__title">Motley &amp; Stripe</p><p class="receipt__center">10 pages read · 38 checks · 41 s</p><hr>
+            <dl class="lines"><div><dt>Fix first</dt><dd>3</dd></div><div><dt>Worth doing</dt><dd>4</dd></div><div><dt>Small things</dt><dd>2</dd></div><div><dt>Checks passed</dt><dd>29</dd></div></dl><hr>
+            <p class="receipt__total"><span>Score</span><span>54<small class="micro"> /100</small></span></p><hr>
+            <p class="receipt__center">Free: the score and the top 3 fixes.<br>One credit: all 9, with new words.</p>
+            <span class="barcode" data-barcode="A7F3-0042" role="img" aria-label="Audit number A7F3-0042"></span>
+          </div>
+        </li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<section class="section shelf" aria-labelledby="get-h">
+  <div class="frame">
+    <span class="eyebrow">Free, and with a credit</span>
+    <h2 id="get-h" class="h1" style="max-width:15ch">Not a list of complaints. The fix, ready to paste.</h2>
+    <div class="cols-3" style="margin-top:var(--s7)">
+      <article class="stack"><span class="pill pill--paid">1 credit</span><h3>New words</h3>
+        <div class="swap" style="border:0;padding:0"><p class="swap__old">If a pair ever lets you down, we want to hear about it.</p><p class="swap__new">Get a hole in the first year and we send you a new pair. Keep the old one.</p></div>
+        <p>Headlines, product texts and buttons, rewritten from what is true about the shop. It never makes up a promise.</p></article>
+      <article class="stack"><span class="pill pill--paid">1 credit</span><h3>Buyer doubts</h3>
+        <ul class="doubts" role="list"><li class="doubt doubt--high"><p class="doubt__q">I wear a US 9. Which size is that?</p><div class="doubt__a"><p><span class="pill pill--high">Not answered</span></p></div></li><li class="doubt doubt--good"><p class="doubt__q">Do the colours fade?</p><div class="doubt__a"><p><span class="pill pill--good">Answered</span></p></div></li></ul>
+        <p>What people ask themselves before they pay, whether the shop answers, and the line to add if it does not.</p></article>
+      <article class="stack"><span class="pill pill--good">Always</span><h3>Proof for every claim</h3>
+        <dl class="proof card card--flat"><div><dt>Looked for</dt><dd><span class="term">deliver</span><span class="term">shipping</span><span class="term">postage</span></dd></div><div><dt>Result</dt><dd>Not found on any of the 10 pages read</dd></div></dl>
+        <p>AI can be wrong. So a program looks up every quote and searches for everything said to be missing. What does not hold is left out.</p></article>
+    </div>
+  </div>
+</section>
+
+<section class="section shelf" aria-labelledby="demo-h">
+  <div class="frame">
+    <span class="eyebrow">Three invented shops, each with something else wrong</span>
+    <h2 id="demo-h" class="h1">Read a finished audit</h2>
+    <ul class="rows" role="list" style="margin-top:var(--s6)">
+      <li><a class="rows__item" href="report.html"><div><p class="rows__title">Motley &amp; Stripe</p><p class="rows__meta"><span>Socks with opinions</span><span class="pill pill--high">3 to fix first</span></p></div><span class="score score--mid score--small"><b>54</b></span></a></li>
+      <li><a class="rows__item" href="report.html"><div><p class="rows__title">Tallow &amp; Wick</p><p class="rows__meta"><span>Candles, slow pages</span><span class="pill pill--high">5 to fix first</span></p></div><span class="score score--low score--small"><b>38</b></span></a></li>
+      <li><a class="rows__item" href="report.html"><div><p class="rows__title">Fernhouse Supply</p><p class="rows__meta"><span>Plants by post</span><span class="pill pill--mid">2 worth doing</span></p></div><span class="score score--good score--small"><b>81</b></span></a></li>
+    </ul>
+  </div>
+</section>
+
+<section class="section ink-band" aria-labelledby="vs-h">
+  <div class="frame">
+    <div class="duel">
+      <div class="side side--a"><p class="side__name">Your shop</p><p class="lead">Where you are ahead, mark by mark.</p></div>
+      <p class="duel__vs" aria-hidden="true">vs</p>
+      <div class="side side--b"><p class="side__name">Theirs</p><p class="lead">What they do that is worth copying.</p></div>
+    </div>
+    <div class="row row--between" style="margin-top:var(--s7)"><h2 id="vs-h" style="margin:0">Put it next to a competitor</h2><a class="btn btn--hot btn--big" href="#">Compare two shops <span class="btn__arrow" aria-hidden="true"></span></a></div>
+  </div>
+</section>
+
+<section class="section" aria-labelledby="faq-h">
+  <div class="frame grid">
+    <div class="span-4"><span class="eyebrow">Before you paste a link</span><h2 id="faq-h">Fair questions</h2></div>
+    <div class="faq span-8">
+      <details open><summary>What does it cost?</summary><p>Checking a shop is free, three shops a day: you get the score and the three most useful fixes in full. One credit opens one shop completely. Credits do not run out.</p></details>
+      <details><summary>Does it change anything in my shop?</summary><p>No. It reads public pages the way a visitor does. It never logs in, never buys, never writes.</p></details>
+      <details><summary>Does it only work with Shopify?</summary><p>It is made for Shopify and knows its themes, but the checks work on most online shops.</p></details>
+      <details><summary>Can the AI be wrong?</summary><p>Yes, which is why nothing it says is shown unchecked. Every quote is looked up on the page, and every “this is missing” is searched for on all the pages read.</p></details>
+    </div>
+  </div>
+</section>
+</main>
+<footer class="foot ink-band">
+  <div class="frame">
+    <p class="foot__name" aria-hidden="true" style="--chars:11">Storewright</p>
+    <div class="foot__cols">
+      <div><p class="lead">Paste a link to a shop. Get a score, the problems marked on its own screens, and the fixes.</p><a class="btn btn--hot" href="home.html#url">Check a shop free <span class="btn__arrow" aria-hidden="true"></span></a></div>
+      <nav aria-label="Product"><h2>Product</h2><ul><li><a href="home.html">Audit a shop</a></li><li><a href="report.html">A finished audit</a></li><li><a href="plans.html">Plans</a></li><li><a href="#">The 38 checks</a></li></ul></nav>
+      <nav aria-label="For agencies"><h2>For agencies</h2><ul><li><a href="#">Client workspaces</a></li><li><a href="#">Branded reports</a></li><li><a href="#">Section studio</a></li><li><a href="#">A/B tests</a></li></ul></nav>
+      <nav aria-label="Small print"><h2>Small print</h2><ul><li><a href="text.html">How we read a shop</a></li><li><a href="#">Privacy</a></li><li><a href="#">Terms</a></li><li><a href="#">Questions</a></li></ul></nav>
+    </div>
+    <div class="foot__end"><p>*** Nothing was bought or changed ***<br>It reads public pages only. Thank you, come again.</p><span class="barcode" data-barcode="Storewright-2026" role="img" aria-label="A barcode, for decoration"></span></div>
+  </div>
+</footer>
+<script type="module">import { startFx } from '../../src/web/design/fx.js'; startFx();</script>
+
+</body>
+</html>

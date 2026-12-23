@@ -1,0 +1,7 @@
+/* The whole design system. Import this once, before any page CSS: import './design/index.css' */
+@import './fonts.css';
+@import './tokens.css';
+@import './base.css';
+@import './components.css';
+@import './screens.css';
+@import './motion.css';

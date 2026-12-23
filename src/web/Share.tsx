@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { Agency } from '../server/app.ts';
-import { api, post } from './api.ts';
+import { api } from './api.ts';
 import { CopyButton, Dialog, Field, Waiting } from './ui.tsx';
 
 export default function ShareDialog({ inspection, before, name, onClose }: { inspection: string; before?: string; name: string; onClose: () => void }) {
@@ -11,7 +11,7 @@ export default function ShareDialog({ inspection, before, name, onClose }: { ins
   const [token, setToken] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  useEffect(() => { api<Agency>('/api/agency').then(setAgency, (e) => setError(e.message)); }, []);
+  useEffect(() => { api<Agency>('/api/agency', { stay: true }).then(setAgency, (e) => setError(e.message)); }, []);
   if (!agency) return <Dialog title="Make a client report" onClose={onClose}>{error ? <p className="field-error">{error}</p> : <Waiting />}</Dialog>;
   const logo = (file?: File) => {
     if (!file) return;
@@ -22,7 +22,7 @@ export default function ShareDialog({ inspection, before, name, onClose }: { ins
   };
   const make = async () => {
     setBusy(true); setError('');
-    try { await api('/api/agency', { method: 'PUT', body: agency }); setToken((await post<{ token: string }>('/api/reports', { inspection, before: compare ? before : undefined, client, note })).token); } catch (e) { setError((e as Error).message); }
+    try { await api('/api/agency', { method: 'PUT', body: agency, stay: true }); setToken((await api<{ token: string }>('/api/reports', { method: 'POST', body: { inspection, before: compare ? before : undefined, client, note }, stay: true })).token); } catch (e) { setError((e as Error).message); }
     setBusy(false);
   };
   return (

@@ -1,0 +1,47 @@
+/*
+ * PRICE GUN. The shop is the goods, and we label it.
+ * Paper is where things are read. Stickers are what we say about the shop. Receipts add it up. Tags sell.
+ * Every colour pair below is measured in design/prototype/tools/contrast.mjs.
+ */
+:root {
+  /* ground and ink */
+  --paper: #f2f1ea; --sheet: #fff; --wash: #e6e4da; --ink: #121210; --ink-2: #4b4a43; --hair: #8a887c; --faint: #d5d3c8;
+  /* sticker fills: text on them is always --on-tag */
+  --hot: #f5450f; --sun: #ffe227; --mint: #4fe0a0; --sky: #9fd6ff; --on-tag: #121210;
+  /* the same meanings as text on paper */
+  --hot-ink: #ad2405; --sun-ink: #6b5200; --mint-ink: #0a6638; --stamp: #1a34d1;
+  /* charts: at most five series, in this order */
+  --c1: #121210; --c2: #1a34d1; --c3: #f5450f; --c4: #8a0f4f; --c5: #6c7cf5;
+  --focus: #1a34d1;
+
+  /* type */
+  --display: 'Big Shoulders Display', 'Shoulders Fallback', 'Arial Narrow', Impact, sans-serif;
+  --text: 'Instrument Sans', 'Instrument Fallback', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --mono: ui-monospace, 'SF Mono', 'Cascadia Mono', 'Roboto Mono', Menlo, Consolas, monospace;
+  --t-poster: clamp(4rem, 17.5vw, 15rem); --t-1: clamp(2.75rem, 8.2vw, 6.25rem); --t-2: clamp(2.1rem, 4.6vw, 3.5rem); --t-3: clamp(1.5rem, 2.4vw, 2rem);
+  --t-4: 1.1875rem; --t-lead: clamp(1.125rem, 1.5vw, 1.3125rem); --t-body: 1.0625rem; --t-small: .9375rem; --t-micro: .75rem;
+
+  /* space: a 4 px step */
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px; --s7: 48px; --s8: 72px; --s9: clamp(72px, 11vw, 144px);
+  --gutter: clamp(16px, 4vw, 56px); --max: 1320px; --measure: 66ch;
+
+  /* shape */
+  --r-0: 0; --r-1: 3px; --r-2: 7px; --r-pill: 999px; --line: 2px; --thick: 4px;
+  /* three heights only: flat on the paper, stuck on, peeled up */
+  --stuck: 0 1px 0 rgb(18 18 16 / .35), 0 2px 5px -1px rgb(18 18 16 / .22);
+  --peeled: 0 2px 0 rgb(18 18 16 / .3), 0 14px 22px -8px rgb(18 18 16 / .38);
+  --sheet-shadow: 0 1px 0 rgb(18 18 16 / .12), 0 18px 34px -22px rgb(18 18 16 / .4);
+
+  /* motion */
+  --slap: cubic-bezier(.2, 1.6, .35, 1); --out: cubic-bezier(.2, .8, .2, 1); --fast: 120ms; --base: 220ms; --slow: 520ms;
+
+  color-scheme: light;
+}
+/* After hours. Opt in with data-theme="dark" on <html>; stickers keep their colours and their dark text. */
+:root[data-theme='dark'], .ink-band {
+  --paper: #121210; --sheet: #1d1d1a; --wash: #2a2a26; --ink: #f2f1ea; --ink-2: #b9b8ad; --hair: #85847a; --faint: #3b3b36;
+  --hot-ink: #ff9273; --sun-ink: #ffe227; --mint-ink: #4fe0a0; --stamp: #a9b8ff; --focus: #ffe227;
+  --c1: #f2f1ea; --c2: #5f78ff; --c3: #ff5a2a; --c4: #2fc7a0; --c5: #e0c400;
+  --stuck: 0 1px 0 rgb(0 0 0 / .6), 0 2px 6px -1px rgb(0 0 0 / .6); --peeled: 0 2px 0 rgb(0 0 0 / .6), 0 14px 24px -8px rgb(0 0 0 / .8); --sheet-shadow: 0 0 0 1px var(--faint);
+}
+:root[data-theme='dark'] { color-scheme: dark; }

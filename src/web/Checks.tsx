@@ -1,13 +1,13 @@
 import { Link } from 'wouter';
 import type { Finding } from '../inspect/types.ts';
 import { useApi } from './api.ts';
-import { Problem, Prose, Shell, useSession, useTitle, Waiting } from './ui.tsx';
+import { Problem, Prose, Shell, useAccess, useTitle, Waiting } from './ui.tsx';
 
 const slug = (a: string) => a.toLowerCase().replace(/\W+/g, '-');
 export default function Checks() {
   useTitle('What is checked');
   const { data, error } = useApi<{ rules: (Finding & { needsBrowser?: boolean })[]; reach: Record<string, number> }>('/api/rules');
-  const inside = !!useSession()?.inside;
+  const inside = useAccess().can('studio');
   if (error) return <Shell><Problem>{error}</Problem></Shell>;
   if (!data) return <Shell><Waiting /></Shell>;
   const areas = [...new Set(data.rules.map((r) => r.area))];

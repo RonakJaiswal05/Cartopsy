@@ -2,16 +2,23 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { Link } from 'wouter';
 import type { Inspection } from '../inspect/crawl.ts';
 import type { Box, Evidence, Finding, PageKind } from '../inspect/types.ts';
+import { checksScore } from '../inspect/score.ts';
 import type { AuditView } from '../server/audits.ts';
 import { post, useApi } from './api.ts';
 import Ask from './Ask.tsx';
 import { Doubts, Issues, Lenses, Rewrites, TestIdeas } from './AuditParts.tsx';
 import type { DemoRow, StoreRow } from './Home.tsx';
 import { useInspect } from './Home.tsx';
+import OpenShop, { Padlock } from './OpenShop.tsx';
 import ShareDialog from './Share.tsx';
-import { CopyButton, DownTicks, fmtBytes, fmtMs, fmtTime, NumberBox, num, pageName, pct, Problem, Prose, Shell, Ticks, useSession, useTitle, Waiting, Scroll } from './ui.tsx';
+import { loadWallet } from './wallet.ts';
+import { CopyButton, DownTicks, fmtBytes, fmtMs, fmtTime, NumberBox, num, pageName, pct, Problem, Prose, Shell, Ticks, useAccess, useTitle, Waiting, Scroll } from './ui.tsx';
 
-export interface Job { id: string; host: string; url: string; status: 'queued' | 'running' | 'done' | 'failed'; error: string | null; started: number; finished: number | null; steps: { step: string; detail?: string; at: number }[]; result?: Inspection; audit?: AuditView }
+/** Someone without a credit gets most findings with their title and weight only. The rest never leaves the server. */
+export type Seen = Inspection & { locked?: number };
+const isLocked = (f: Finding & { locked?: boolean }) => !!f.locked;
+export type View = Omit<AuditView, 'status'> & { status: AuditView['status'] | 'locked'; /** This browser's code paid for it. */ mine?: boolean; /** Null means no limit. */ questionsLeft?: number | null; reports?: boolean };
+export interface Job { id: string; host: string; url: string; status: 'queued' | 'running' | 'done' | 'failed'; error: string | null; started: number; finished: number | null; steps: { step: string; detail?: string; at: number }[]; result?: Seen; audit?: View }
 
 export default function Report({ id }: { id: string }) {
   const job = useApi<Job>(`/api/inspections/${id}`);
@@ -39,9 +46,9 @@ function Progress({ job }: { job: Job }) {
 }
 
 type Tab = 'fix' | 'words' | 'doubts' | 'tests' | 'measured' | 'ask';
-function Whole({ job, x, reload }: { job: Job; x: Inspection; reload: () => Promise<void> }) {
+function Whole({ job, x, reload }: { job: Job; x: Seen; reload: () => Promise<void> }) {
   const view = job.audit, a = view?.result ?? null;
-  const session = useSession(), inside = !!session?.inside;
+  const { inside, sells, can } = useAccess(), practice = x.host.endsWith('.test');
   const [share, setShare] = useState(false), [error, setError] = useState('');
   const stores = useApi<{ stores: StoreRow[] }>('/api/stores');
   const history = stores.data?.stores.find((s) => s.host === x.host);
@@ -61,6 +68,16 @@ function Whole({ job, x, reload }: { job: Job; x: Inspection; reload: () => Prom
   };
   const again = () => post(`/api/inspections/${job.id}/audit`).then(() => { setError(''); return reload(); }, (e) => setError((e as Error).message));
   const pages = x.read?.length ?? x.pages.length;
+  const working = view?.status === 'waiting' || view?.status === 'running';
+  // The credits in the header change when an audit ends: a failed one gives its credit back.
+  useEffect(() => { if (view?.mine && !working) void loadWallet(); }, [view?.mine, working]);
+  // A server that takes a failed audit off the code answers "locked" again. Whoever was watching still has to hear what happened.
+  const watching = useRef(false), [gaveUp, setGaveUp] = useState(false);
+  useEffect(() => {
+    if (working && view?.mine) { watching.current = true; setGaveUp(false); } else if (view?.status === 'locked' && watching.current) { watching.current = false; setGaveUp(true); void loadWallet(); }
+  }, [working, view?.mine, view?.status]);
+  const failed = view?.status === 'failed' || gaveUp;
+  const offer = sells && !a && !!view && !working && (view.status === 'locked' || view.status === 'failed' || !!x.locked || (view.status === 'off' && !practice));
   return (
     <Shell wide band={<>
       <header className="report-head">
@@ -70,26 +87,34 @@ function Whole({ job, x, reload }: { job: Job; x: Inspection; reload: () => Prom
         </div>
         <div className="row">
           {newer && <Link className="btn quiet" href={`/i/${newer.id}`}>Go to the latest</Link>}
-          {before && <Link className="btn quiet" href={`/compare/${before.id}/${job.id}`}>Compare with {fmtTime(before.started)}</Link>}
+          {before && (!sells || practice || can('compare')) && <Link className="btn quiet" href={`/compare/${before.id}/${job.id}`}>Compare with {fmtTime(before.started)}</Link>}
           <Link className="btn quiet" href={`/versus?mine=${encodeURIComponent(x.host)}`}>Compare with another shop</Link>
-          {inside && <button className="btn" onClick={() => setShare(true)}>Make a client report</button>}
+          {(inside || view?.reports) && <button className="btn" onClick={() => setShare(true)}>Make a client report</button>}
         </div>
       </header>
       {a && <div className="judged">
         <div className="judged__score"><p><b>{a.score}</b> out of 100</p><p className="verdict">{a.verdict}</p></div>
         <Lenses a={a} />
       </div>}
-      {!a && view && <Pending view={view} host={x.host} pages={pages} inside={inside} error={error} again={again} />}
+      {offer && <div className="judged">
+        <div className="judged__score">
+          <p><b>{checksScore(x.findings)}</b> out of 100</p>
+          <p className="verdict">This score comes from the built-in checks. Claude has not looked at the words, the offer or the pictures.</p>
+          {failed && <p className="gaveup" role="alert">{failedText({ ...view, mine: view.mine || gaveUp }, !x.locked)}</p>}
+        </div>
+        <OpenShop id={job.id} name={x.profile.name} host={x.host} locked={x.locked ?? 0} failed={failed} reload={reload} />
+      </div>}
+      {!a && view && !offer && <Pending view={view} host={x.host} pages={pages} inside={inside} error={error} again={again} />}
     </>}>
       {!x.browser && <div className="problem">Chrome or Chromium was not found on this computer, so speed, contrast and layout were not measured. {x.skipped.length} checks were skipped.</div>}
       {a && <div className="parts" role="tablist" aria-label="Parts of the audit" onKeyDown={keys}>{tabs.map(([t, label, n]) => <button key={t} id={`tab-${t}`} role="tab" aria-selected={t === tab} aria-controls="part" tabIndex={t === tab ? 0 : -1} onClick={() => pick(t)}>{label}{n != null && <span>{n}</span>}</button>)}</div>}
       <div {...(a ? { id: 'part', role: 'tabpanel', 'aria-labelledby': `tab-${tab}` } : {})} className="part">
-        {a && tab === 'fix' && <Issues a={a} x={x} inside={inside} />}
+        {a && tab === 'fix' && <Issues a={a} x={x} inside={can('studio')} />}
         {a && tab === 'words' && <Rewrites a={a} />}
         {a && tab === 'doubts' && <Doubts a={a} />}
-        {a && tab === 'tests' && <TestIdeas a={a} inside={inside} />}
-        {tab === 'measured' && <Findings job={job} x={x} inside={inside} history={history} />}
-        {a && tab === 'ask' && <Ask id={job.id} name={x.profile.name} view={view!} />}
+        {a && tab === 'tests' && <TestIdeas a={a} inside={can('tests')} />}
+        {tab === 'measured' && <Findings job={job} x={x} inside={inside} studio={can('studio')} compare={!sells || practice || can('compare')} offer={offer} history={history} />}
+        {a && tab === 'ask' && <Ask id={job.id} name={x.profile.name} view={view!} reload={reload} />}
       </div>
       {share && <ShareDialog inspection={job.id} before={before?.id} name={x.profile.name} onClose={() => setShare(false)} />}
     </Shell>
@@ -98,8 +123,11 @@ function Whole({ job, x, reload }: { job: Job; x: Inspection; reload: () => Prom
 /** The tab is part of the address, so it can be shared, without filling up the back button. */
 const rememberTab = (t: Tab) => window.history.replaceState(null, '', `${location.pathname}#${t}`);
 
-function Pending({ view, host, pages, inside, error, again }: { view: AuditView; host: string; pages: number; inside: boolean; error: string; again: () => void }) {
-  if (view.status === 'waiting' || view.status === 'running') return <div className="pending" role="status"><p className="verdict">{view.status === 'waiting' ? 'The measurements are ready. Claude starts in a moment.' : `Claude is reading ${pages} pages and writing the audit.`}</p><p>This takes a minute or two. Until then, here is what we measured.</p><div className="pending__tape" aria-hidden="true"><Ticks length={2400} height={28} /></div></div>;
+/** A paid audit that failed has its credit back, unless the server says something else about it. */
+const failedText = (v: View, open: boolean) => `Claude could not finish this audit. ${v.error ?? ''}${v.mine && !/credit/i.test(v.error ?? '') ? ' Your credit is back.' : ''}${v.mine && open ? ' The fixes below stay open.' : ''}`;
+
+function Pending({ view, host, pages, inside, error, again }: { view: View; host: string; pages: number; inside: boolean; error: string; again: () => void }) {
+  if (view.status === 'waiting' || view.status === 'running') return <div className="pending" role="status"><p className="verdict">{view.status === 'waiting' ? 'The measurements are ready. Claude starts in a moment.' : `Claude is reading ${pages} pages and writing the audit.`}</p><p>This takes a minute or two. {view.mine ? 'Every fix from the checks is open below already. You can close this page and come back: the audit is on the plans page under your audits.' : 'Until then, here is what we measured.'}</p><div className="pending__tape" aria-hidden="true"><Ticks length={2400} height={28} /></div></div>;
   if (view.status === 'failed') return <div className="pending" role="alert"><p className="verdict">The audit is missing. {view.error}</p><p>The measurements below are complete.</p>{error && <p className="field-error">{error}</p>}{inside && view.open && <button className="btn" onClick={again}>Ask Claude again</button>}</div>;
   return <div className="pending"><p className="verdict">These are the measurements only. {host.endsWith('.test') ? 'The saved audit describes this shop before your repairs, so it is not shown here.' : 'Claude is not connected on this server, so nobody has judged the words, the offer or the trust.'}</p>
     {inside && !view.open && <p>Set ANTHROPIC_API_KEY to get audits here. Or use the Claude you already have: <code>npm run brief -- {host}</code></p>}
@@ -110,7 +138,7 @@ type Region = { n: number; box: Box; label: string; id: string };
 const severity = (score: number) => (score >= 60 ? 'high' : score >= 35 ? 'mid' : 'low');
 export const severityWord = { high: 'Fix first', mid: 'Worth fixing', low: 'Tidy up' } as const;
 
-function Findings({ job, x, inside, history }: { job: Job; x: Inspection; inside: boolean; history?: StoreRow }) {
+function Findings({ job, x, inside, studio, compare, offer, history }: { job: Job; x: Seen; inside: boolean; studio: boolean; compare: boolean; offer: boolean; history?: StoreRow }) {
   const kinds = x.pages.filter((p) => p.phone || p.desktop).map((p) => p.kind);
   const first = x.findings.find((f) => f.evidence.some((e) => e.type === 'region')) ?? x.findings[0];
   const [open, setOpen] = useState<string | null>(first?.id ?? null);
@@ -127,6 +155,7 @@ function Findings({ job, x, inside, history }: { job: Job; x: Inspection; inside
     if (scroll) requestAnimationFrame(() => document.getElementById(`f-${f.id}`)?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }));
   };
 
+  const shown = x.findings.filter((f) => !isLocked(f)), held = x.findings.filter(isLocked);
   const count = (l: 'high' | 'mid' | 'low') => x.findings.filter((f) => severity(f.score) === l).length;
   return (
     <>
@@ -150,17 +179,21 @@ function Findings({ job, x, inside, history }: { job: Job; x: Inspection; inside
           <h2 id="findings-h">{x.findings.length} measured findings, most useful first</h2>
           <details className="how"><summary>How the order is decided</summary><p>Each finding gets a score out of 100: impact × how many shoppers meet it × how sure we are × how bad it is here. Impact is our judgement and the reason is written on every finding. The rest is measured. A higher score means "do this sooner". It is not a forecast of sales.</p></details>
           <ol className="flist">
-            {x.findings.map((f, i) => (
+            {shown.map((f, i) => (
               <li key={f.id} id={`f-${f.id}`} className={`f f--${severity(f.score)}`}>
                 <h3><button aria-expanded={open === f.id} onClick={() => show(f)}>
                   <span className="balloon" aria-hidden="true">{i + 1}</span>
                   <span className="f__title">{f.title}<small>{pageName[f.page]}. {f.effort === 'minutes' ? 'Takes minutes' : `Takes about ${f.effort}`}</small></span>
                   <span className="f__level"><span className={`pill pill--${severity(f.score)}`}>{severityWord[severity(f.score)]}</span><span className="f__score" aria-hidden="true"><i style={{ width: `${f.score}%` }} /></span></span>
                 </button></h3>
-                {open === f.id && <FindingBody f={f} host={inside ? x.host : undefined} />}
+                {open === f.id && <FindingBody f={f} host={studio ? x.host : undefined} />}
               </li>
             ))}
           </ol>
+          {held.length > 0 && <section className="held" aria-labelledby="held-h">
+            <header><Padlock /><div><h3 id="held-h">{held.length} more, locked</h3><p>You see what they are and how much they matter. One credit opens the proof and the fix for each.</p></div>{offer ? <a className="btn quiet" href="#offer">Open them</a> : <Link className="btn quiet" href="/plans">See the plans</Link>}</header>
+            <ol start={shown.length + 1}>{held.map((f, i) => <li key={f.id}><span className="held__n">{shown.length + i + 1}</span><span><b>{f.title}</b><small>{pageName[f.page]}. {f.effort === 'minutes' ? 'Takes minutes' : `Takes about ${f.effort}`}</small></span><span className={`pill pill--${severity(f.score)}`}>{severityWord[severity(f.score)]}</span></li>)}</ol>
+          </section>}
           {x.findings.length === 0 && <p className="empty">Nothing to fix among the things we check. That is rare. Check the skipped list below before you celebrate.</p>}
         </section>
       </div>
@@ -185,7 +218,7 @@ function Findings({ job, x, inside, history }: { job: Job; x: Inspection; inside
         </section>
       </div>
       {inside && <DemoPanel host={x.host} />}
-      {history && history.runs.length > 1 && <section><h2>Every audit of this shop</h2><Scroll><table className="list"><thead><tr><th>When</th><th className="n">Findings</th><th className="n">Main picture, product page</th><th>Compare</th></tr></thead><tbody>{history.runs.map((r, i) => <tr key={r.id} aria-current={r.id === job.id ? 'true' : undefined}><td><Link href={`/i/${r.id}`}>{fmtTime(r.started)}</Link>{r.id === job.id && <small>You are here</small>}</td><td className="n">{r.findings}</td><td className="n">{r.lcpMs ? fmtMs(r.lcpMs) : 'Not measured'}</td><td>{history.runs[i + 1] ? <Link href={`/compare/${history.runs[i + 1].id}/${r.id}`}>With the one before</Link> : 'The first one'}</td></tr>)}</tbody></table></Scroll></section>}
+      {history && history.runs.length > 1 && <section><h2>Every audit of this shop</h2><Scroll><table className="list"><thead><tr><th>When</th><th className="n">Findings</th><th className="n">Main picture, product page</th>{compare && <th>Compare</th>}</tr></thead><tbody>{history.runs.map((r, i) => <tr key={r.id} aria-current={r.id === job.id ? 'true' : undefined}><td><Link href={`/i/${r.id}`}>{fmtTime(r.started)}</Link>{r.id === job.id && <small>You are here</small>}</td><td className="n">{r.findings}</td><td className="n">{r.lcpMs ? fmtMs(r.lcpMs) : 'Not measured'}</td>{compare && <td>{history.runs[i + 1] ? <Link href={`/compare/${history.runs[i + 1].id}/${r.id}`}>With the one before</Link> : 'The first one'}</td>}</tr>)}</tbody></table></Scroll></section>}
     </>
   );
 }

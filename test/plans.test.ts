@@ -91,13 +91,16 @@ describe('a credit', () => {
     expect((await s.call('/api/inspections/one/ask', ask('One more?'), b)).status).toBe(429);
     expect(s.asked.chats).toBe(10);
   });
-  it('comes back when Claude fails, and the shop is locked again', async () => {
+  it('comes back when Claude fails, and the fixes stay open', async () => {
     const s = setup(); s.add('one'); const b = await s.buyer(1);
     const failing = setup({ brain: { model: 'm', most: () => 0.5, audit: async () => { throw new BrainError('Claude is overloaded.'); }, chat: async () => ({ cost: 0 }) } });
     failing.add('one'); const fb = await failing.buyer(1);
     await failing.call('/api/inspections/one/unlock', {}, fb);
-    expect((await failing.seen('one', fb)).audit.status).toBe('locked');
-    expect(await failing.wallet(fb)).toMatchObject({ credits: 1, audits: [] });
+    const after = await failing.seen('one', fb);
+    expect(after.audit).toMatchObject({ status: 'failed', mine: true, result: null }); expect(after.audit.error).toBeTruthy();
+    expect(after.result.findings[4].fix).toBe('secret fix'); // the fixes stay, the credit is back
+    expect((await failing.wallet(fb))!.credits).toBe(1);
+    expect((await failing.call('/api/inspections/one/ask', ask('Why?'), fb)).status).toBe(404);
     await s.call('/api/inspections/one/unlock', {}, b); await s.seen('one', b);
     expect((await s.wallet(b))!.credits).toBe(0);
   });

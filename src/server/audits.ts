@@ -18,7 +18,7 @@ import { QUESTIONS } from '../plans/types.ts';
 export interface AuditView { status: 'off' | 'locked' | 'waiting' | 'running' | 'done' | 'failed'; error: string | null; result: Audit | null; asks: string[]; /** Free questions, not only the prepared ones. */ open: boolean; cost: number | null;
   /** This browser's code paid for it. */ mine: boolean; /** Null means no limit. */ questionsLeft: number | null; /** May make a client report of it. */ reports: boolean }
 /** What the paid side tells this part. Without it only the owner exists. */
-export interface Paid { /** The wallet that paid for this shop, with what is left of its questions. */ of(c: Context, id: string): { wallet: string; left: number; reports: boolean } | null; question(wallet: string, id: string): boolean; unask(wallet: string, id: string): void; cost(wallet: string, id: string, usd: number): void; failed(id: string): void }
+export interface Paid { /** The wallet that paid for this shop, with what is left of its questions. */ of(c: Context, id: string): { wallet: string; /** False when the credit went back, or the reading was opened another way. */ charged: boolean; left: number; reports: boolean } | null; question(wallet: string, id: string): boolean; unask(wallet: string, id: string): void; cost(wallet: string, id: string, usd: number): void; failed(id: string): void }
 interface Row { status: 'waiting' | 'running' | 'done' | 'failed'; error: string | null; result: string | null; cost: number }
 const ASKS = ['What should I fix first?', 'Write me a better headline', 'Why would someone leave my product page?', 'What do shoppers worry about here?'];
 const NO_ROOM = { spent: 'Claude has done all it may do today. The measurements are complete. Come back tomorrow for the audit.', busy: 'Claude is working on other shops. The measurements are complete. Try the audit again in a few minutes.' };
@@ -66,7 +66,9 @@ export function addAudits(app: Hono, o: { db: Db; shots: string; ip: (c: Context
 
   const prepared = (id: string) => { const a = result(id), host = o.row(id)?.host as string | undefined; return a?.saved && host ? savedAudit(demoStore(host)?.key ?? '')?.asks ?? [] : []; };
   const view = (c: Context, id: string): AuditView => {
-    const r = find(id), asks = prepared(id), inside = o.inside(c), paid = inside ? null : o.paid?.of(c, id) ?? null;
+    const r = find(id), asks = prepared(id), inside = o.inside(c), had = inside ? null : o.paid?.of(c, id) ?? null, paid = had?.charged ? had : null;
+    // The credit went back: say why, and let them try again.
+    if (had && !paid && r?.status === 'failed' && !o.practice(id)) return { status: 'failed', error: r.error ? forAll(r.error) : null, result: null, asks: [], open: false, cost: null, mine: true, questionsLeft: null, reports: false };
     // Claude's part is for the owner and for whoever paid for this shop. The practice shops are the shop window.
     if (!inside && !paid && o.paid && !o.practice(id)) return { status: 'locked', error: null, result: null, asks: [], open: false, cost: null, mine: false, questionsLeft: null, reports: false };
     return { status: r?.status ?? 'off', error: r?.error ? (inside ? r.error : forAll(r.error)) : null, result: result(id), asks: asks.length ? asks.map((a) => a.q) : brain && (inside || paid) ? ASKS : [], open: !!brain && (inside || !!paid), cost: inside && r && r.cost > 0 ? r.cost : null,
@@ -88,7 +90,7 @@ export function addAudits(app: Hono, o: { db: Db; shots: string; ip: (c: Context
     while (turns[0]?.role === 'assistant') turns.shift();
     const last = turns.at(-1);
     need(last?.role === 'user', 'Ask a question first.');
-    const inside = o.inside(c), paid = inside ? null : o.paid?.of(c, id) ?? null;
+    const inside = o.inside(c), had = inside ? null : o.paid?.of(c, id) ?? null, paid = had?.charged ? had : null;
     // Without the right to see the audit, it must look as if there were none.
     const audit = inside || paid || !o.paid || o.practice(id) ? result(id) : null;
     need(audit, 'There is no audit to ask about yet.', 404);

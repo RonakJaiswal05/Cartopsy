@@ -7,7 +7,7 @@ import { toShop, type StudioShop } from '../studio/preview.ts';
 import { post, useApi } from './api.ts';
 import type { StoreRow } from './Home.tsx';
 import Studio, { type SectionFile, type TestSetup } from './Studio.tsx';
-import { Problem, Shell, useTitle, Waiting } from './ui.tsx';
+import { Problem, Shell, useAccess, useTitle, Waiting } from './ui.tsx';
 
 const FONTS: Record<string, string> = { 'Gilda Display': 'gilda-display:400', Figtree: 'figtree:400,600', 'Rethink Sans': 'rethink-sans:400,700', 'Bagel Fat One': 'bagel-fat-one:400', 'DM Sans': 'dm-sans:400,600' };
 /** Demo pictures and fonts come from this server, not from the .test addresses, which only exist inside it. */
@@ -19,7 +19,7 @@ export const demoShops = (base: string): StudioShop[] => demoStores.map((s) => (
 
 export default function StudioPage({ section }: { section?: string }) {
   useTitle('Section studio');
-  const [, go] = useLocation();
+  const [, go] = useLocation(), { inside, can } = useAccess();
   const query = new URLSearchParams(useSearch());
   const files = useApi<{ sections: SectionFile[] }>('/api/sections');
   const stores = useApi<{ stores: StoreRow[] }>('/api/stores');
@@ -40,8 +40,8 @@ export default function StudioPage({ section }: { section?: string }) {
     <Shell bare>
       <Studio sections={files.data.sections} shops={shops} section={name} shop={host} onSection={(s) => to(s, host)} onShop={(h) => to(name, h)}
         frame={{ src: '/preview-frame' }} collector={`${location.origin}/collect`}
-        install={async (shop, s, instance: SectionInstance) => { await post(`/api/demo/${shop.key}/install`, { section: s, instance }); const last = stores.data!.stores.find((x) => x.host === shop.host)?.runs[0]; return <>Installed. {last ? <Link href={`/i/${last.id}`}>Go back to the inspection</Link> : <Link href="/">Go to the start</Link>} and inspect again.</>; }}
-        createTest={async (o) => { const { key } = await post<{ key: string }>('/api/experiments', { ...o, baseRate: 0.03, lift: 0.1, shareB: 0.5, goal: 'cart' }); return { key, name: o.name, control: o.control, shareB: 0.5 } satisfies TestSetup; }} />
+        install={!inside ? undefined : async (shop, s, instance: SectionInstance) => { await post(`/api/demo/${shop.key}/install`, { section: s, instance }); const last = stores.data!.stores.find((x) => x.host === shop.host)?.runs[0]; return <>Installed. {last ? <Link href={`/i/${last.id}`}>Go back to the inspection</Link> : <Link href="/">Go to the start</Link>} and inspect again.</>; }}
+        createTest={!can('tests') ? undefined : async (o) => { const { key } = await post<{ key: string }>('/api/experiments', { ...o, baseRate: 0.03, lift: 0.1, shareB: 0.5, goal: 'cart' }); return { key, name: o.name, control: o.control, shareB: 0.5 } satisfies TestSetup; }} />
     </Shell>
   );
 }

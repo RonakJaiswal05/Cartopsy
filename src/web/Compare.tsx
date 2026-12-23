@@ -4,7 +4,8 @@ import type { Comparison } from '../inspect/compare.ts';
 import type { Inspection, Shot } from '../inspect/crawl.ts';
 import type { Finding } from '../inspect/types.ts';
 import { useApi } from './api.ts';
-import { fmtBytes, fmtMs, fmtTime, pageName, Problem, Shell, useTitle, Waiting, Scroll } from './ui.tsx';
+import { Gate, PracticePairs } from './Gate.tsx';
+import { fmtBytes, fmtMs, fmtTime, pageName, Problem, Shell, useAccess, useTitle, Waiting, Scroll } from './ui.tsx';
 
 const metric = { lcpMs: ['Main picture shown', fmtMs, 150, 2500], cls: ['Layout movement', (n: number) => n.toFixed(2), 0.05, 0.1], longTaskMs: ['Page frozen', fmtMs, 150, 300], transferBytes: ['Downloaded', fmtBytes, 50_000, 0] } as const;
 export function Changes({ c, forClient }: { c: Comparison; forClient?: boolean }) {
@@ -34,9 +35,12 @@ function Pair({ before, after }: { before: Shot; after: Shot }) {
   </div>;
 }
 export default function Compare({ a, b }: { a: string; b: string }) {
-  const c = useApi<Comparison>(`/api/compare/${a}/${b}`), one = useApi<{ result: Inspection }>(`/api/inspections/${a}`), two = useApi<{ result: Inspection }>(`/api/inspections/${b}`);
+  const c = useApi<Comparison>(`/api/compare/${a}/${b}`, true), one = useApi<{ result: Inspection }>(`/api/inspections/${a}`), two = useApi<{ result: Inspection }>(`/api/inspections/${b}`);
   useTitle('Before and after');
   const error = c.error ?? one.error ?? two.error;
+  const { sells, can, ready } = useAccess();
+  if (error && !ready) return <Shell><Waiting /></Shell>;
+  if (c.error && sells && !can('compare')) return <Gate feature="compare"><PracticePairs /></Gate>;
   if (error) return <Shell><Problem>{error}</Problem></Shell>;
   if (!c.data || !one.data || !two.data) return <Shell><Waiting /></Shell>;
   const shot = (x: Inspection) => x.pages.find((p) => p.kind === 'product')?.phone ?? x.pages[0]?.phone;

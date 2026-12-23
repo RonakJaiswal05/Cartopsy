@@ -23,6 +23,8 @@ import { checksScore } from '../inspect/score.ts';
 import { FREE_A_DAY, FREE_FIXES, type Feature } from '../plans/types.ts';
 import type { Access, Holder, Mine } from './access.ts';
 import { DEFAULT_PACKS, plans, type PlanOptions } from './plans.ts';
+import { addWatches } from './watch.ts';
+import { addClients } from './clients.ts';
 
 export interface AppOptions { db: Db; dataDir: string; origins: () => string[]; demoPorts: () => Record<string, number>; clientIp?: (c: Context) => string; browser?: boolean; selfUrl: () => string; password?: string; secureCookie?: boolean; hosted?: boolean;
   /** Claude, when there is a key. Without one only the practice shops have an audit. */ brain?: Brain; /** Dollars a day. */ dailyLimit?: number;
@@ -132,7 +134,7 @@ export function createApp(o: AppOptions) {
   const who = (c: Context) => createHmac('sha256', secret).update(ip(c)).digest('base64url').slice(0, 12);
   const practice = (id: string) => { const r = shared.get(id) as { host: string } | undefined; return !!r && !!demoStore(r.host); };
   const audits = addAudits(app, { db, shots, ip, who, inside, row, readingOf, brain: o.brain, dailyLimit: o.dailyLimit ?? 3, auditMax: o.auditMax, practice,
-    paid: { of: (c, id) => { const w = sold.wallet(c), u = w && sold.opened(w.id, id); return w && u?.charged ? { wallet: w.id, left: Math.max(0, 10 - u.questions), reports: sold.rights(w).features.includes('reports') } : null; }, question: sold.question, unask: sold.unask, cost: sold.cost, failed: sold.giveBack } });
+    paid: { of: (c, id) => { const w = sold.wallet(c), u = w && sold.opened(w.id, id); return w && u ? { wallet: w.id, charged: !!u.charged, left: Math.max(0, 10 - u.questions), reports: sold.rights(w).features.includes('reports') } : null; }, question: sold.question, unask: sold.unask, cost: sold.cost, failed: sold.giveBack } });
   sold.routes(app, { inside, ip, claude: !!o.brain, spent: () => audits.spent, dailyLimit: o.dailyLimit ?? 3,
     shop: (id) => { const r = row(id); if (!r || !forVisitors(id)) return { ok: false }; if (r.status !== 'done') return { ok: false, why: 'Wait until the shop has been read.', status: 409 }; if (demoStore(r.host)) return { ok: false, why: 'The practice shops are open to everybody already.', status: 409 }; return audits.canStart(id) ? { ok: true } : { ok: false, why: 'Check this shop again first. It was read too long ago.', status: 409 }; },
     audit: audits.state, start: (id, wallet) => audits.start(id, undefined, wallet), mine: (h) => mine(h).slice(0, 50).map((m) => ({ id: m.id, host: m.host, name: m.name, at: m.started, status: m.audit })) });
@@ -427,8 +429,10 @@ export function createApp(o: AppOptions) {
       await browser.close();
     }
   };
+  const watches = addWatches(app, { db, access, entitled: (id) => sold.entitled(id)?.watches ?? 0 });
+  addClients(app, { db, access, agencyOf });
   app.all('/api/*', (c) => c.json({ error: 'Not found' }, 404));
-  return { app, startInspection, demoState, audits, access, sold, agencyOf };
+  return { app, startInspection, demoState, audits, access, sold, agencyOf, watches };
 }
 
 const pick = (from: unknown, ids: (string | undefined)[]) => {

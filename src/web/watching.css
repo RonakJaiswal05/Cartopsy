@@ -1,0 +1,33 @@
+/* Watching. Layout only: the look comes from app.css and is about to be redone. */
+.watch-add, .watch, .watch-closed, .watch-empty { background: var(--paper); border-radius: var(--r); padding: clamp(16px, 2.2vw, 28px); box-shadow: var(--lift); }
+.watch-add form { max-width: 560px; }
+.watch-section { margin-top: clamp(32px, 5vw, 56px); }
+.watch-list { list-style: none; margin: 16px 0 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; }
+.watch-list > li, .watch { min-width: 0; }
+.watch[data-unseen] { border-left: 6px solid var(--tape-deep); }
+.watch__head { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: start; justify-content: space-between; }
+.watch__head > div { min-width: 0; flex: 1 1 220px; overflow-wrap: anywhere; }
+.watch__head p { margin: 0; }
+.watch__new strong { display: inline-block; padding: 3px 11px; border-radius: 99px; background: var(--tape); color: var(--ink); font-size: 14px; }
+.watch__score b { font-size: 30px; line-height: 1; }
+.watch__score .note { display: block; }
+.watch__wait { color: var(--soft); margin: 14px 0; }
+.watch__chart { margin: 14px 0 0; min-width: 0; }
+.watch__chart figcaption { font-size: 14px; color: var(--soft); }
+.watch__chart .chart { box-shadow: none; border: 1px solid var(--hair); margin: 6px 0; touch-action: pan-y; }
+.watch__chart .watch__label { font-size: 14px; font-weight: 700; fill: var(--ink); }
+.watch__table { margin-bottom: 8px; }
+/* Hidden words inside the table must scroll with it, not widen the page. */
+.watch__table .scroll { position: relative; }
+.watch__change { border-top: 1px solid var(--hair); margin-top: 14px; padding-top: 4px; }
+.watch__change h4 { margin-top: 12px; }
+.watch__lists { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 4px 28px; }
+.watch__lists h5 { margin: 6px 0 2px; font-size: 15px; }
+.watch__lists ul { margin: 0 0 12px; padding-left: 20px; overflow-wrap: anywhere; }
+.watch__foot { border-top: 1px solid var(--hair); margin-top: 16px; padding-top: 12px; }
+.watch__foot p { margin: 0 0 10px; }
+/* The chart is drawn at the width it is shown at, so its words keep one size on every screen. */
+.watch__chart .chart text { font-size: 12px; }
+.watch__chart .chart .watch__label { font-size: 14px; }
+.watch__table tbody th { border-bottom: 1px solid var(--hair); color: var(--ink); font-size: inherit; }
+.watch__table tbody tr:last-child th { border-bottom: 0; }

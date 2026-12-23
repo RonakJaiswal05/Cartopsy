@@ -17,6 +17,7 @@ import { stripe } from '../plans/stripe.ts';
 import { razorpay } from '../plans/razorpay.ts';
 import type { Currency, Pack } from '../plans/types.ts';
 import { DEFAULT_PACKS, type PlanOptions } from './plans.ts';
+import { ownerVia, site } from './site.ts';
 
 const [major, minor] = process.versions.node.split('.').map(Number);
 if (major < 22 || (major === 22 && minor < 13)) {
@@ -79,6 +80,11 @@ const { app, startInspection } = createApp({
 seed(db);
 
 const listener = getRequestListener(app.fetch);
+const web = site({
+  origin: publicOrigin ?? `http://localhost:${port}`, assets: resolve(production ? 'dist' : 'public'), db, env: process.env, owner: ownerVia(app.fetch, origins[0]),
+  open: process.env.PUBLIC_AUDITS === '1' || !(wildcard || publicOrigin),
+  plans: () => (process.env.PUBLIC_AUDITS === '1' ? { packs: sells.packs, currency: sells.currency, payments: sells.provider && sells.origin && brain ? sells.provider.name : null } : null),
+});
 const isApi = (path: string) => /^\/(api|shots|demo-cdn|collect|login|hooks)(\/|$)/.test(path) || /^\/r\/[\w-]+\/report\.pdf$/.test(path);
 
 const server = createServer();
@@ -89,7 +95,7 @@ if (production) {
     console.error('Run "npm run build" first.');
     process.exit(1);
   }
-  page = staticFiles(dist);
+  page = staticFiles(dist, web.shell);
 } else {
   const { createServer: createVite } = await import('vite');
   const vite = await createVite({ server: { middlewareMode: true, hmr: { server }, host: hostName }, appType: 'spa' });
@@ -99,6 +105,7 @@ server.on('request', safely((req, res) => {
   let path = '/';
   try { path = new URL(req.url ?? '/', 'http://x').pathname; } catch { return res.writeHead(400).end('Bad address'); }
   if (path === '/preview-frame') return res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': frameCsp(origins.join(' ')), 'x-content-type-options': 'nosniff' }).end(FRAME_DOC);
+  if (web.answer(req, res)) return;
   return isApi(path) ? listener(req, res) : page(req, res);
 }));
 server.requestTimeout = 30_000;

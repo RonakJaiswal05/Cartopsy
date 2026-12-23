@@ -1,0 +1,27 @@
+{
+ "name": "Storewright",
+ "short_name": "Storewright",
+ "description": "Find out why people don't buy.",
+ "start_url": "/",
+ "display": "standalone",
+ "background_color": "#f2f1ea",
+ "theme_color": "#f2f1ea",
+ "icons": [
+  {
+   "src": "/brand/icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png"
+  },
+  {
+   "src": "/brand/icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  },
+  {
+   "src": "/brand/icon-maskable-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ]
+}

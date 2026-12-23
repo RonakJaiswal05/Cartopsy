@@ -1,8 +1,10 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useLocation } from 'wouter';
+import { BRAND } from '../brand.ts';
 import type { Shot } from '../inspect/crawl.ts';
+import type { PlansView } from '../plans/types.ts';
 import { post, useApi } from './api.ts';
-import { fmtTime, Problem, Shell, useSession, useTitle, Scroll } from './ui.tsx';
+import { fmtTime, Problem, Shell, useAccess, useTitle, Scroll } from './ui.tsx';
 
 export interface StoreRow { host: string; name: string; demo: boolean; shot: Shot | null; runs: { id: string; started: number; findings: number; top: number; lcpMs: number | null; score: number | null; issues: number | null }[] }
 export interface DemoRow { key: string; host: string; name: string; brief: string; tagline: string; visit: string | null; hero: string; repairs: string[]; installed: { section: string; slot: string }[] }
@@ -45,11 +47,11 @@ function Look() {
 }
 
 export default function Home() {
-  useTitle('Storewright');
+  useTitle(BRAND.name);
   const stores = useApi<{ stores: StoreRow[] }>('/api/stores');
   const demo = useApi<{ stores: DemoRow[] }>('/api/demo');
   const { start, busy, error } = useInspect();
-  const session = useSession();
+  const { session, sells } = useAccess(), plans = useApi<PlansView>(sells ? '/api/plans' : null).data;
   const [url, setUrl] = useState('');
   const submit = (e: FormEvent) => { e.preventDefault(); void start(url); };
   const waiting = demo.data?.stores.some((d) => !stores.data?.stores.some((s) => s.host === d.host));
@@ -62,14 +64,15 @@ export default function Home() {
       <section className="hero mat"><div>
         <div className="hero__text">
           <h1>Find out why people don't buy.</h1>
-          <p className="lead">Paste a link to an online shop. Claude reads the whole site like a shopper would, shows you what stops people, and writes the fix.</p>
+          {/* Kept out of sight until it is known which of the two is true here. */}
+          <p className="lead" style={session ? undefined : { visibility: 'hidden' }}>{sells ? 'Paste a link to an online shop. You get a score and its biggest problems with their fixes, free. Then Claude can read the whole shop like a shopper would, and write new words for it. That takes a credit.' : 'Paste a link to an online shop. Claude reads the whole site like a shopper would, shows you what stops people, and writes the fix.'}</p>
           <form onSubmit={submit} className="ask" noValidate>
             <label htmlFor="url">Link to the shop</label>
             <div className="ask__box">
               <input id="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="yourshop.com" autoComplete="url" autoCapitalize="none" spellCheck={false} aria-describedby={error ? 'url-error' : 'url-note'} aria-invalid={!!error} />
-              <button className="btn" disabled={busy}>{busy ? 'Starting…' : 'Audit it'}</button>
+              <button className="btn" disabled={busy}>{busy ? 'Starting…' : sells ? 'Check it free' : 'Audit it'}</button>
             </div>
-            {error ? <p id="url-error" className="field-error" role="alert">{error}</p> : <p id="url-note" className="note">{session && !session.claude ? 'Claude is not connected on this server, so a new shop gets the measurements only. The examples below have the full audit.' : 'Made for Shopify, works with most shops. It reads public pages only. Nothing is bought or changed.'}</p>}
+            {error ? <p id="url-error" className="field-error" role="alert">{error}</p> : <p id="url-note" className="note">{sells ? `${plans ? `${plans.freeADay} shops a day are free. ` : ''}Made for Shopify, works with most shops. It reads public pages only. Nothing is bought or changed.` : session && !session.claude ? 'Claude is not connected on this server, so a new shop gets the measurements only. The examples below have the full audit.' : 'Made for Shopify, works with most shops. It reads public pages only. Nothing is bought or changed.'}</p>}
           </form>
         </div>
         <Look />
@@ -78,7 +81,7 @@ export default function Home() {
 
       <section aria-labelledby="demo-h">
         <h2 id="demo-h">Read a finished audit</h2>
-        <p className="under">Three invented shops, each with something different wrong with it.</p>
+        <p className="under">Three invented shops, each with something different wrong with it.{sells && ' Everything in them is open, so you see what a credit gets you.'}</p>
         {demo.error && <Problem retry={demo.reload}>{demo.error}</Problem>}
         <ul className="shops" role="list">
           {demo.data?.stores.map((d) => {
@@ -103,7 +106,8 @@ export default function Home() {
       </section>
 
       <section aria-labelledby="get-h">
-        <h2 id="get-h">What you get</h2>
+        <h2 id="get-h">{sells ? 'What Claude adds for a credit' : 'What you get'}</h2>
+        {sells && plans && <p className="under">One credit opens one shop: every fix from the checks, these three things, and up to {plans.questions} questions. <Link href="/plans">See the plans</Link></p>}
         <div className="loop">
           <article>
             <div className="loop__pic mat"><div className="paperlet swaplet"><small>Now</small><p>If a pair ever lets you down, we want to hear about it.</p><small>Instead</small><p><b>Get a hole in the first year and we send you a new pair. Keep the old one.</b></p></div></div>
@@ -122,12 +126,12 @@ export default function Home() {
 
       <section className="also mat" aria-labelledby="vs-h">
         <div><h2 id="vs-h">Put it next to a competitor</h2><p>Paste two shops and see where each one is ahead, and what is worth copying.</p></div>
-        <Link className="btn" href="/versus">Compare two shops</Link>
+        <Link className="btn" href="/versus">{sells ? 'See how it works' : 'Compare two shops'}</Link>
       </section>
 
       {others.length > 0 && (
         <section aria-labelledby="past-h">
-          <h2 id="past-h">Shops you have audited</h2>
+          <h2 id="past-h">{sells ? 'Shops you have checked' : 'Shops you have audited'}</h2>
           <Scroll><table className="list"><thead><tr><th>Shop</th><th className="n">Audits</th><th className="n">Score</th><th className="n">Things to fix</th><th>Last looked at</th></tr></thead>
             <tbody>{others.map((s) => <tr key={s.host}><td><Link href={`/i/${s.runs[0].id}`}>{s.name}</Link><small>{s.host}</small></td><td className="n">{s.runs.length}</td><td className="n">{s.runs[0].score ?? 'Measured only'}</td><td className="n">{s.runs[0].issues ?? s.runs[0].findings}</td><td>{fmtTime(s.runs[0].started)}</td></tr>)}</tbody></table></Scroll>
         </section>

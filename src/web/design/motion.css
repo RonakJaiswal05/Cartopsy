@@ -1,0 +1,50 @@
+/*
+ * Motion has three verbs and nothing else moves:
+ *   slap  - a sticker lands: big, turned, then flat. 220 ms, overshoot.
+ *   print - paper comes out line by line, from the top. Steps, not easing.
+ *   swing - a tag on a string settles. Only tags swing.
+ * Things start in their final place. fx.js adds .fx to <html> and then hides what it is going to bring in,
+ * so without scripts, or with reduced motion, everything is simply there.
+ */
+@keyframes slap { 0% { opacity: 0; scale: 2.1; rotate: calc(var(--tilt, -2deg) - 14deg); } 60% { opacity: 1; scale: .94; } 100% { opacity: 1; scale: 1; } }
+@keyframes print { from { clip-path: inset(0 0 100% 0); translate: 0 -18px; } to { clip-path: inset(0 0 0 0); translate: 0 0; } }
+@keyframes swing { 0% { rotate: 7deg; } 30% { rotate: -4.5deg; } 55% { rotate: 2.5deg; } 78% { rotate: -1deg; } 100% { rotate: 0deg; } }
+@keyframes scan { from { translate: 0 0; } to { translate: 0 var(--scan, 600px); } }
+@keyframes feed { to { background-position: -6px 0, 0 0; } }
+@keyframes turn { to { rotate: 1turn; } }
+@keyframes stamp { 0% { opacity: 0; scale: 2.6; } 55% { opacity: 1; scale: .92; } 100% { scale: 1; } }
+@keyframes blink { 50% { opacity: 0; } }
+
+@media (prefers-reduced-motion: no-preference) {
+  html { scroll-behavior: smooth; }
+  .fx [data-fx='slap']:not(.is-in), .fx [data-fx='print']:not(.is-in), .fx [data-fx='stamp']:not(.is-in) { visibility: hidden; }
+  .fx [data-fx='slap'].is-in { animation: slap var(--base) var(--slap) both; animation-delay: calc(var(--i, 0) * 90ms); }
+  .fx [data-fx='print'].is-in { animation: print 900ms steps(14, end) both; animation-delay: calc(var(--i, 0) * 120ms); }
+  .fx [data-fx='stamp'].is-in { animation: stamp 260ms var(--slap) both; animation-delay: calc(var(--i, 0) * 90ms + 300ms); }
+  .fx .plan.is-in { animation: swing 1.5s ease-out both; animation-delay: calc(var(--i, 0) * 110ms); }
+  .plan { transition: rotate 700ms var(--slap); }
+  .score::before { animation: turn 60s linear infinite; }
+  .shot--reading .shot__page::after { animation: scan 2.6s cubic-bezier(.4, 0, .6, 1) infinite alternate; }
+  .skel { animation: feed .5s steps(3) infinite; }
+  .waiting::after { content: '_'; animation: blink 1s steps(1) infinite; }
+  .toast { animation: slap var(--base) var(--slap) both; --tilt: -1deg; }
+  dialog[open] { animation: slap 200ms var(--out) both; --tilt: 0deg; }
+  .mark[aria-pressed='true'] > .n { transition: scale var(--base) var(--slap); }
+  .fix[open] > .fix__body { animation: print 380ms steps(8, end) both; }
+  /* Stickers thrown by the visitor's own taps on the home page. */
+  .thrown { animation: slap var(--base) var(--slap) both; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+  .plan { rotate: 0deg !important; }
+}
+/* The stage where the visitor can throw stickers. They are decoration: never focusable, never read out. */
+.throw { position: relative; }
+.thrown { position: absolute; z-index: 3; pointer-events: none; translate: -50% -50%; white-space: nowrap; }
+.drift { translate: calc(var(--px, 0) * var(--depth, 8px)) calc(var(--py, 0) * var(--depth, 8px)); transition: translate 400ms var(--out); }
+/* Scroll stories: things with data-when wait until their step is reached. Without fx.js they are all on. */
+.fx [data-story] [data-when]:not(.is-on) { opacity: 0; scale: 1.8; pointer-events: none; }
+.fx [data-story] [data-when] { transition: opacity 160ms, scale var(--base) var(--slap); }
+.fx [data-story] [data-step] { box-shadow: -8px 0 0 -4px var(--faint); transition: box-shadow var(--base) var(--out); }
+.fx [data-story] [data-step].is-on { box-shadow: -8px 0 0 0 var(--hot); }
+@media (prefers-reduced-motion: reduce) { .fx [data-story] [data-when]:not(.is-on) { opacity: 1; scale: 1; } }

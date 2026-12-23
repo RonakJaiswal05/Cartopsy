@@ -1,4 +1,7 @@
+import { BRAND } from '../brand.ts';
+import type { Feature } from '../plans/types.ts';
 import { post, useApi } from './api.ts';
+import { credits, useWallet } from './wallet.ts';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'wouter';
 
@@ -25,20 +28,27 @@ export function Scroll({ children }: { children: ReactNode }) {
 }
 
 /** `band` is the opening of a page, on the mat, across the whole window. `bare` leaves the frame to the page itself. */
-export interface Session { needed: boolean; inside: boolean; public: boolean; claude: boolean }
+export interface Session { needed: boolean; inside: boolean; public: boolean; claude: boolean; /** Visitors get the free checks here, and the rest for a credit. */ plans?: boolean }
 export const useSession = () => useApi<Session>('/api/session').data;
+/** What this browser may use. The server decides; this only keeps doors that would not open off the screen. */
+export function useAccess() {
+  const session = useSession(), { wallet, error } = useWallet(!!session?.plans), inside = !!session?.inside;
+  const can = (f: Feature) => inside || !!wallet?.features?.includes(f);
+  return { session, wallet, inside, can, ready: !!session && (inside || !session.plans || wallet !== undefined || !!error), sells: !!session?.plans && !inside };
+}
 
 export function Shell({ children, band, bandClass = '', wide, bare }: { children?: ReactNode; band?: ReactNode; bandClass?: string; wide?: boolean; bare?: boolean }) {
   const [path] = useLocation();
-  const session = useSession(), visitor = !!session && !session.inside;
+  const { session, wallet, can, inside } = useAccess(), visitor = !!session && !inside;
   const item = (href: string, text: string, match: RegExp) => <Link href={href} aria-current={match.test(path) ? 'page' : undefined}>{text}</Link>;
   return (
     <>
       <a className="skip" href="#main">Skip to content</a>
       <header className="bar">
-        <Link href="/" className="mark"><svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#ffc917" /><path d="M4 32V18M10 32V23M16 32V14M22 32V23M28 32V18" stroke="#10201b" strokeWidth="2.4" /></svg>Storewright</Link>
-        <nav aria-label="Main">{item('/', 'Audit', /^\/($|i\/|compare)/)}{item('/versus', 'Compare', /^\/versus/)}{!visitor && item('/studio', 'Studio', /^\/studio/)}{!visitor && item('/tests', 'A/B tests', /^\/tests/)}{item('/checks', 'Checks', /^\/checks/)}</nav>
-        {visitor && <a className="bar__out" href="/login">Log in</a>}{session?.needed && session.inside && <button className="bar__out" onClick={() => void post('/api/logout').then(() => location.assign(session.public ? '/' : '/login'))}>Log out</button>}
+        <Link href="/" className="mark"><svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#ffc917" /><path d="M4 32V18M10 32V23M16 32V14M22 32V23M28 32V18" stroke="#10201b" strokeWidth="2.4" /></svg>{BRAND.name}</Link>
+        <nav aria-label="Main">{item('/', 'Audit', /^\/($|i\/|compare)/)}{item('/versus', 'Compare', /^\/versus/)}{(!visitor || can('studio')) && item('/studio', 'Studio', /^\/studio/)}{(!visitor || can('tests')) && item('/tests', 'A/B tests', /^\/tests/)}{can('clients') && item('/clients', 'Clients', /^\/clients/)}{(inside || !!wallet?.watches) && item('/watching', 'Watching', /^\/watching/)}{item('/checks', 'Checks', /^\/checks/)}{(session?.plans || inside) && item('/plans', 'Plans', /^\/plans/)}{inside && item('/sales', 'Sales', /^\/sales/)}</nav>
+        {!!wallet?.granted && <Link className="bar__credits" href="/plans">{credits(wallet.credits)}<span className="sr"> left</span></Link>}
+        {visitor && <a className="bar__out" href="/login">{session.plans ? 'Owner log in' : 'Log in'}</a>}{session?.needed && session.inside && <button className="bar__out" onClick={() => void post('/api/logout').then(() => location.assign(session.public ? '/' : '/login'))}>Log out</button>}
       </header>
       <main id="main" tabIndex={-1}>
         {band && <div className={`band mat ${wide ? 'band--wide' : ''} ${bandClass}`}><div>{band}</div></div>}
@@ -47,7 +57,7 @@ export function Shell({ children, band, bandClass = '', wide, bare }: { children
     </>
   );
 }
-export function useTitle(title: string) { useEffect(() => { document.title = title === 'Storewright' ? title : `${title} | Storewright`; }, [title]); }
+export function useTitle(title: string) { useEffect(() => { document.title = title === BRAND.name ? title : `${title} | ${BRAND.name}`; }, [title]); }
 export const Problem = ({ children, retry }: { children: ReactNode; retry?: () => void }) => <div className="problem" role="alert"><p>{children}</p>{retry && <button className="btn quiet" onClick={retry}>Try again</button>}</div>;
 export const Waiting = ({ text = 'Loading' }: { text?: string }) => <p className="waiting" role="status">{text}…</p>;
 

@@ -1,0 +1,17 @@
+/* What reading needs, and no more. The look of the text pages is for the design to decide: every rule here can go. */
+.text { max-width: 44rem; }
+.text h2 { margin-top: 2.4em; scroll-margin-top: 5rem; }
+.text .qa section { scroll-margin-top: 5rem; }
+.text .qa h3, .text .steps h3 { margin-bottom: .3em; }
+.text li + li, .text dl > div + div { margin-top: .5em; }
+.text dt { font-weight: 700; }
+.text dd { margin: 0; }
+.text .steps { padding-left: 1.4em; }
+.text .scroll { overflow-x: auto; }
+.text table { border-collapse: collapse; width: 100%; }
+.text caption { text-align: left; font-weight: 700; padding-bottom: .5em; }
+.text th, .text td { text-align: left; vertical-align: top; padding: .5em .9em .5em 0; border-bottom: 1px solid color-mix(in srgb, currentColor 18%, transparent); }
+.text .note { border-left: 4px solid currentColor; padding-left: 1em; }
+/* A gap only the owner can fill. It has to be seen. Dark on yellow is 13:1. */
+.text mark.gap { background: #ffe58a; color: #1a1400; padding: 0 .2em; }
+.text-more { display: flex; flex-wrap: wrap; gap: .4em 1.4em; margin-top: 3rem; }
