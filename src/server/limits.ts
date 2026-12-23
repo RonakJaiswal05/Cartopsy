@@ -2,7 +2,7 @@
 export function bucket(capacity: number, perMinute: number) {
   const state = new Map<string, { tokens: number; at: number }>();
   return (key: string, now = Date.now()): boolean => {
-    if (state.size > 10_000) for (const [k, v] of state) if (now - v.at > 600_000) state.delete(k);
+    if (state.size > 10_000) for (const [k, v] of state) if (v.tokens + ((now - v.at) / 60_000) * perMinute >= capacity) state.delete(k); // only what would be full again anyway
     const s = state.get(key) ?? { tokens: capacity, at: now };
     s.tokens = Math.min(capacity, s.tokens + ((now - s.at) / 60_000) * perMinute);
     s.at = now;

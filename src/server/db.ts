@@ -60,6 +60,8 @@ export function openDb(path: string, visiting = false): Db {
   const has = (table: string, column: string) => (db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).some((c) => c.name === column);
   // Whose it is: 'owner', or the id of a wallet.
   if (!has('reports', 'holder')) db.exec("ALTER TABLE reports ADD COLUMN holder TEXT NOT NULL DEFAULT 'owner'");
+  // 1 when the reading is open in full without a credit behind it, as for a watched shop.
+  if (!has('unlocks', 'open')) db.exec('ALTER TABLE unlocks ADD COLUMN open INTEGER NOT NULL DEFAULT 0');
   if (!has('experiments', 'holder')) db.exec("ALTER TABLE experiments ADD COLUMN holder TEXT NOT NULL DEFAULT 'owner'");
   if (visiting) return db;
   // A restart in the middle of an inspection must not leave it running for ever.

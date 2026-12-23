@@ -18,7 +18,7 @@ import { QUESTIONS } from '../plans/types.ts';
 export interface AuditView { status: 'off' | 'locked' | 'waiting' | 'running' | 'done' | 'failed'; error: string | null; result: Audit | null; asks: string[]; /** Free questions, not only the prepared ones. */ open: boolean; cost: number | null;
   /** This browser's code paid for it. */ mine: boolean; /** Null means no limit. */ questionsLeft: number | null; /** May make a client report of it. */ reports: boolean }
 /** What the paid side tells this part. Without it only the owner exists. */
-export interface Paid { /** The wallet that paid for this shop, with what is left of its questions. */ of(c: Context, id: string): { wallet: string; /** False when the credit went back, or the reading was opened another way. */ charged: boolean; left: number; reports: boolean } | null; question(wallet: string, id: string): boolean; unask(wallet: string, id: string): void; cost(wallet: string, id: string, usd: number): void; failed(id: string): void }
+export interface Paid { /** The wallet that paid for this shop, with what is left of its questions. */ of(c: Context, id: string): { wallet: string; /** False when the credit went back, or the reading was opened another way. */ charged: boolean; /** Open in full for another reason, such as a watched shop. */ open: boolean; left: number; reports: boolean } | null; question(wallet: string, id: string): boolean; unask(wallet: string, id: string): void; cost(wallet: string, id: string, usd: number): void; failed(id: string, spent: number): void }
 interface Row { status: 'waiting' | 'running' | 'done' | 'failed'; error: string | null; result: string | null; cost: number }
 const ASKS = ['What should I fix first?', 'Write me a better headline', 'Why would someone leave my product page?', 'What do shoppers worry about here?'];
 const NO_ROOM = { spent: 'Claude has done all it may do today. The measurements are complete. Come back tomorrow for the audit.', busy: 'Claude is working on other shops. The measurements are complete. Try the audit again in a few minutes.' };
@@ -31,7 +31,7 @@ export function addAudits(app: Hono, o: { db: Db; shots: string; ip: (c: Context
   const chatLimit = bucket(20, 6), visitorChats = bucket(12, 0.2);
   const load = (id: string) => { const r = o.row(id), reading = r?.status === 'done' ? o.readingOf(id) : null; return r && reading ? { x: JSON.parse(r.result) as Inspection, reading: JSON.parse(reading) as Reading } : null; };
   const find = (id: string) => db.prepare('SELECT status, error, result, cost FROM audits WHERE inspection_id = ?').get(id) as Row | undefined;
-  const put = (id: string, r: Partial<Row> & { status: Row['status'] }) => { save(id, r); if (r.status === 'failed') o.paid?.failed(id); };
+  const put = (id: string, r: Partial<Row> & { status: Row['status'] }) => { save(id, r); if (r.status === 'failed') o.paid?.failed(id, r.cost ?? 0); };
   const save = (id: string, r: Partial<Row> & { status: Row['status'] }) => db.prepare('INSERT INTO audits (inspection_id, status, error, result, cost, started, finished) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (inspection_id) DO UPDATE SET status = excluded.status, error = excluded.error, result = excluded.result, cost = audits.cost + excluded.cost, finished = excluded.finished')
     .run(id, r.status, r.error ?? null, r.result ?? null, r.cost ?? 0, Date.now(), r.status === 'done' || r.status === 'failed' ? Date.now() : null);
   const result = (id: string): Audit | null => { const r = find(id); return r?.status === 'done' && r.result ? (JSON.parse(r.result) as Audit) : null; };
@@ -68,7 +68,7 @@ export function addAudits(app: Hono, o: { db: Db; shots: string; ip: (c: Context
   const view = (c: Context, id: string): AuditView => {
     const r = find(id), asks = prepared(id), inside = o.inside(c), had = inside ? null : o.paid?.of(c, id) ?? null, paid = had?.charged ? had : null;
     // The credit went back: say why, and let them try again.
-    if (had && !paid && r?.status === 'failed' && !o.practice(id)) return { status: 'failed', error: r.error ? forAll(r.error) : null, result: null, asks: [], open: false, cost: null, mine: true, questionsLeft: null, reports: false };
+    if (had && !paid && !had.open && r?.status === 'failed' && !o.practice(id)) return { status: 'failed', error: r.error ? forAll(r.error) : null, result: null, asks: [], open: false, cost: null, mine: true, questionsLeft: null, reports: false };
     // Claude's part is for the owner and for whoever paid for this shop. The practice shops are the shop window.
     if (!inside && !paid && o.paid && !o.practice(id)) return { status: 'locked', error: null, result: null, asks: [], open: false, cost: null, mine: false, questionsLeft: null, reports: false };
     return { status: r?.status ?? 'off', error: r?.error ? (inside ? r.error : forAll(r.error)) : null, result: result(id), asks: asks.length ? asks.map((a) => a.q) : brain && (inside || paid) ? ASKS : [], open: !!brain && (inside || !!paid), cost: inside && r && r.cost > 0 ? r.cost : null,

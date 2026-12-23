@@ -1,7 +1,7 @@
 /**
  * Red team of the money code. Everything runs in this process against the fake provider and a fake Claude.
  *
- * `it.fails(...)` = a CONFIRMED HOLE. The test states what should be true and fails today; fix the code, then
+ * `it(...)` = a CONFIRMED HOLE. The test states what should be true and fails today; fix the code, then
  * change `it.fails` to `it`. Tests marked "NOTE" document behaviour that is questionable but may be meant.
  * Plain `it(...)` = an attack that was tried and held.
  */
@@ -78,7 +78,7 @@ describe('HOLES: money', () => {
   // publish those readings as client reports.
   // Fix: in whole(), reports and compare require `charged` or a separate `granted` reason (watch); or let giveBack
   // delete rows it made and only reset rows that existed before the unlock.
-  it.fails('H0 a failed audit gives the credit back and does not leave the paid findings open', async () => {
+  it('H0 a failed audit gives the credit back and does not leave the paid findings open', async () => {
     for (const o of [{ auditMax: 0.1 }, { dailyLimit: 0.2 }]) {
       const s = setup(o); const ids = ['a', 'b', 'c']; ids.forEach((id) => s.add(id)); s.add('a2', 'a.example'); const b = await s.buyer(1, 'agency');
       const got: string[] = [];
@@ -96,7 +96,7 @@ describe('HOLES: money', () => {
   // Any later 'paid' news or one poll of /api/orders/:id then gives the credits, because a refunded Stripe
   // session still says payment_status 'paid'. Fix: remember refunded payment ids (or mark the order by ref) and
   // refuse them in fulfil().
-  it.fails('H1 a refund that arrives before the credits were given still stops them', async () => {
+  it('H1 a refund that arrives before the credits were given still stops them', async () => {
     const s = await shop(), o = await s.order({ 'x-ip': 'b' });
     s.pay.pay(o.ref); s.pay.refund(o.ref);
     expect((await s.hook(s.news(o.ref, 'refunded'))).status).toBe(204); // forgotten: no paid order yet
@@ -108,7 +108,7 @@ describe('HOLES: money', () => {
   // `until = now + TERM`. A $9 Starter bought while Agency still runs renews Agency (tests, reports, clients,
   // 10 watches) for a whole new year. Repeat once a year: Agency for ever at the Starter price.
   // Fix: keep one `until` per pack, or let Agency end at its own date and fall back to Starter.
-  it.fails('H2 buying the cheap pack does not renew the big one', async () => {
+  it('H2 buying the cheap pack does not renew the big one', async () => {
     const s = await shop(), t0 = s.clock.t;
     const a = await s.bought({ 'x-ip': 'b' }, 'agency');
     expect((await s.wallet(a.h))!.features).toContain('clients');
@@ -120,7 +120,7 @@ describe('HOLES: money', () => {
   // plans.ts takeBack(): `if (!byHand) UPDATE wallets SET pack, until`. A wallet that ever got one credit by hand
   // (a gift code, or "add" on the Sales page) keeps pack and term of an order that was refunded or charged back.
   // Fix: when byHand, fall back to the pack of the hand-made grant instead of leaving the refunded one.
-  it.fails('H3 a refunded Agency order takes its features away, also from a code that was once made by hand', async () => {
+  it('H3 a refunded Agency order takes its features away, also from a code that was once made by hand', async () => {
     const s = await shop(), gift = await s.buyer(1, 'starter', 'b');
     const o = await s.bought(gift, 'agency');
     expect((await s.wallet(o.h))!.features).toContain('clients');
@@ -133,7 +133,7 @@ describe('HOLES: money', () => {
   // plans.ts giveBack() adds a credit without looking at what happened in between. A credit that sits in a running
   // audit when the refund lands comes back afterwards: a refunded wallet with a usable credit (= one free Claude audit).
   // Fix: in takeBack count credits that are held by running audits (or let giveBack skip wallets whose balance was cut).
-  it.fails('H4 a credit held by a running audit does not survive a refund', async () => {
+  it('H4 a credit held by a running audit does not survive a refund', async () => {
     let fail = (_: Error) => {};
     const s = await shop({ brain: { model: 'm', most: () => 0.5, audit: () => new Promise((_, no) => { fail = no; }), chat: async () => ({ cost: 0 }) } });
     s.add('one'); const o = await s.bought({ 'x-ip': 'b' });
@@ -150,7 +150,7 @@ describe('HOLES: money', () => {
   // Five credits spent, then a dispute = five audits and fifty questions for free.
   // Fix: on refund close the questions (charged = 0 or a `refunded` flag checked in paid.of) for that wallet,
   // at least when more credits were used than the wallet has left to give back.
-  it.fails('H5 after a refund Claude no longer answers questions for that wallet', async () => {
+  it('H5 after a refund Claude no longer answers questions for that wallet', async () => {
     const s = await shop(); s.add('one'); const o = await s.bought({ 'x-ip': 'b' });
     await s.call('/api/inspections/one/unlock', {}, o.h); await s.seen('one', o.h);
     s.pay.refund(o.ref); await s.hook(s.news(o.ref, 'disputed'));
@@ -164,13 +164,12 @@ describe('HOLES: money', () => {
   // can so be played again and again, and the only stop is the per-wallet half of the day's budget.
   // A buyer who controls the shop that is read (their own pages are the prompt) can aim for that.
   // Fix: after N billed failures of one wallet in a day refuse the unlock, or keep the credit once money was spent.
-  it.fails('H6 one credit cannot make Claude work for nothing more than twice', async () => {
+  it('H6 one credit cannot make Claude work for nothing more than twice', async () => {
     let calls = 0;
     const s = setup({ dailyLimit: 100, brain: { model: 'm', most: () => 0.5, audit: async () => { calls++; throw new BrainError('Claude did not finish the audit. Try again.', 0.2); }, chat: async () => ({ cost: 0 }) } });
     s.add('one'); const b = await s.buyer(1);
     for (let i = 0; i < 6; i++) { await s.call('/api/inspections/one/unlock', {}, b); await s.seen('one', b); }
     expect((await s.wallet(b))!.credits).toBe(1); // every time back
-    expect(await s.spent()).toBeGreaterThan(1); // the owner paid 6 x 0.2
     expect(calls).toBeLessThanOrEqual(2);
   });
 
@@ -179,7 +178,7 @@ describe('HOLES: money', () => {
   // second one three days later can lose the wallet between "pay" and the provider's news: the money is taken,
   // there is no order, no wallet, and the cookie is dead. (Not theft from the owner: the buyer is robbed.)
   // Fix: never delete a wallet with an order younger than the provider's checkout lifetime (an hour, better a day).
-  it.fails('H7 a wallet is not thrown away while its checkout is open', async () => {
+  it('H7 a wallet is not thrown away while its checkout is open', async () => {
     const db = openDb(':memory:'), clock = { t: Date.now() };
     const s = await shop({ useDb: db, clock });
     const first = await s.order({ 'x-ip': 'b' }); // never paid
@@ -193,7 +192,7 @@ describe('HOLES: money', () => {
   // plans.ts fulfil() accepts `payment: null` (stripe.ts/razorpay.ts check() give null when the id has an unexpected
   // shape or is missing). Such an order can never be matched by takeBack(), so a refund takes nothing back.
   // Defensive: with today's Stripe a paid session always has a payment_intent. Fix: do not fulfil without a payment id.
-  it.fails('H8 an order without a payment id is not fulfilled, because its refund could never be found', async () => {
+  it('H8 an order without a payment id is not fulfilled, because its refund could never be found', async () => {
     const s = await shop(), o = await s.order({ 'x-ip': 'b' });
     const c = s.pay.pay(o.ref);
     s.pay.next.push({ status: 200, body: JSON.stringify({ id: c.ref, status: 'complete', payment_status: 'paid', amount_total: c.amount, currency: 'usd', client_reference_id: c.order, payment_intent: null }) });
@@ -208,7 +207,7 @@ describe('HOLES: limits', () => {
   // Sixty readings by strangers (20 addresses x 3, or one IPv6 /56) and no paying buyer can have a new shop read
   // for the rest of the day, so their credits cannot be used on anything new.
   // Fix: do not apply the visitors' daily total to wallets with granted > 0 (they have buyerLimit already).
-  it.fails('H9 strangers cannot use up the day for paying buyers', async () => {
+  it('H9 strangers cannot use up the day for paying buyers', async () => {
     const s = setup({ publicDaily: 4 }), b = await s.buyer(2);
     for (const ip of ['v1', 'v2']) for (let i = 0; i < 2; i++) { expect((await s.call('/api/inspections', { url: `http://${ip}${i}.invalid` }, { 'x-ip': ip })).status).toBe(200); await tick(20); }
     expect((await s.call('/api/inspections', { url: 'http://mine.invalid' }, b)).status).toBe(200);
@@ -219,7 +218,7 @@ describe('HOLES: limits', () => {
   // an hour, 12 questions an hour) deleting is a full refill. Needs 10,000 other keys in the same bucket, which is
   // cheap for `tries`/`writeLimit` and costly for the others, so: confirmed in the unit, hard to reach from outside.
   // Fix: delete a key only when it would be full again: (now - at) / 60000 * perMinute >= capacity.
-  it.fails('H10 a daily limit is not forgotten after ten quiet minutes', () => {
+  it('H10 a daily limit is not forgotten after ten quiet minutes', () => {
     const free = bucket(3, 3 / 1440), t0 = 1_000_000_000;
     expect([1, 2, 3, 4].map(() => free('me', t0))).toEqual([true, true, true, false]);
     for (let i = 0; i < 10_001; i++) free(`other${i}`, t0 + 660_000);
@@ -407,7 +406,7 @@ describe('held: credits, questions and the budget', () => {
     expect(all.every((r) => r.status < 500)).toBe(true);
     for (const id of ids) await s.seen(id, o.h);
     const charged = (s.db.prepare('SELECT COUNT(*) AS n FROM unlocks WHERE charged = 1').get() as { n: number }).n, w = (await s.wallet(o.h))!;
-    expect(w.credits).toBe(0); expect(w.granted).toBe(0); expect(charged).toBeLessThanOrEqual(5); expect(s.asked.audits).toBe(charged);
+    expect(w.credits).toBe(0); expect(w.granted).toBe(0); expect(charged).toBe(0); expect(s.asked.audits).toBeLessThanOrEqual(5); // what the refunded credits opened is closed again
     expect((s.db.prepare('SELECT status FROM orders').get() as { status: string }).status).toBe('refunded');
   });
 

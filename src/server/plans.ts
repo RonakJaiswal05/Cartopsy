@@ -41,18 +41,27 @@ export function plans(db: Db, o: PlanOptions) {
   const codeIn = (c: Context) => { const code = tidyCode(getCookie(c, COOKIE)); return /^[A-HJ-NP-Z2-9]{20}$/.test(code) ? code : ''; };
   const wallet = (c: Context): Wallet | null => { const code = codeIn(c); return code ? ((byHash.get(hashOf(code)) as unknown as Wallet | undefined) ?? null) : null; };
   /** What a pack opens lasts a year from the last purchase. Credits stay. */
-  const rights = (w: Wallet | undefined | null): { features: Feature[]; watches: number } => { const p = w && !w.off && w.granted > 0 && (w.until ?? 0) > now() ? packOf(w.pack) : null; return p ? { features: p.features, watches: p.watches } : { features: [], watches: 0 }; };
+  /** When what the packs open ends. It lasts a year from the last purchase, and the bigger pack a year from the last purchase of it. A code made by hand counts as a purchase. */
+  const terms = (id: string) => { const r = db.prepare("SELECT MAX(paid_at) AS any, MAX(CASE WHEN pack = 'agency' THEN paid_at END) AS agency FROM orders WHERE wallet = ? AND status = 'paid'").get(id) as { any: number | null; agency: number | null }; return { any: r.any ? r.any + TERM_DAYS * DAY : 0, agency: r.agency ? r.agency + TERM_DAYS * DAY : 0 }; };
+  const packNow = (w: Wallet | undefined | null): { pack: Pack; until: number } | null => { if (!w || w.off) return null; const t = terms(w.id), id = t.agency > now() ? 'agency' : t.any > now() ? 'starter' : null, p = id && packOf(id); return p ? { pack: p, until: id === 'agency' ? t.agency : t.any } : null; };
+  const rights = (w: Wallet | undefined | null): { features: Feature[]; watches: number } => { const p = packNow(w)?.pack; return p ? { features: p.features, watches: p.watches } : { features: [], watches: 0 }; };
   const holderOf = (w: Wallet): Holder => ({ id: w.id, owner: false, ...rights(w) });
   const cookie = (code: string, age: number) => `${COOKIE}=${code}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${age}${o.secure ? '; Secure' : ''}`;
+  /** Credits that were not bought here: the owner gave them, for money that came another way. Kept as an order, so that terms and refunds have one source. */
+  const byHand = (wallet: string, credits: number, pack: Pack['id']) => {
+    db.prepare("INSERT INTO orders (id, wallet, pack, credits, price, currency, provider, status, created, paid_at) VALUES (?, ?, ?, ?, 0, ?, 'hand', 'paid', ?, ?)").run(newId(12), wallet, pack, credits, o.currency, now(), now());
+    db.prepare('UPDATE wallets SET credits = credits + ?, granted = granted + ?, pack = ? WHERE id = ?').run(credits, credits, pack, wallet);
+  };
   const create = (given: { credits?: number; pack?: Pack['id']; note?: string } = {}) => {
-    const code = makeCode(), id = newId(), credits = given.credits ?? 0;
-    db.prepare('INSERT INTO wallets (id, code_hash, hint, note, credits, granted, pack, until, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').run(id, hashOf(code), code.slice(-4), given.note ?? '', credits, credits, given.pack ?? 'starter', credits ? now() + TERM_DAYS * DAY : null, now());
+    const code = makeCode(), id = newId();
+    db.prepare('INSERT INTO wallets (id, code_hash, hint, note, created) VALUES (?, ?, ?, ?, ?)').run(id, hashOf(code), code.slice(-4), given.note ?? '', now());
+    if (given.credits) byHand(id, given.credits, given.pack ?? 'starter');
     return { id, code };
   };
 
   /* ---------- opening a shop ---------- */
-  const opened = (holder: string, inspection: string) => db.prepare('SELECT charged, questions FROM unlocks WHERE inspection_id = ? AND wallet = ?').get(inspection, holder) as { charged: number; questions: number } | undefined;
-  const grant = (inspection: string, holder: string) => void db.prepare('INSERT INTO unlocks (inspection_id, wallet, at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING').run(inspection, holder, now());
+  const opened = (holder: string, inspection: string) => db.prepare('SELECT charged, questions, open FROM unlocks WHERE inspection_id = ? AND wallet = ?').get(inspection, holder) as { charged: number; questions: number; open: number } | undefined;
+  const grant = (inspection: string, holder: string) => void db.prepare('INSERT INTO unlocks (inspection_id, wallet, at, open) VALUES (?, ?, ?, 1) ON CONFLICT (inspection_id, wallet) DO UPDATE SET open = 1').run(inspection, holder, now());
   /** Takes one credit for a shop, or says why not. Both steps happen together, so two clicks cannot open two shops for one credit, or one shop for two. */
   const spend = (w: Wallet, inspection: string): boolean => {
     db.exec('BEGIN IMMEDIATE');
@@ -63,14 +72,17 @@ export function plans(db: Db, o: PlanOptions) {
       return took;
     } catch (e) { db.exec('ROLLBACK'); throw e; }
   };
-  /** The audit of a shop did not come about, so everybody who paid for it gets the credit back. */
-  const giveBack = (inspection: string) => {
+  /** Audits that failed after Claude was paid, per code and day. A credit that always comes back must not become a way to make Claude work for nothing. */
+  const billed = new Map<string, { day: number; n: number }>(), today = () => Math.floor(now() / DAY);
+  const troubled = (wallet: string) => { const b = billed.get(wallet); return !!b && b.day === today() && b.n >= 2; };
+  /** The audit of a shop did not come about, so everybody who paid for it gets the credit back. The row stays, without any right, so that they can be told why. */
+  const giveBack = (inspection: string, spent = 0) => {
     db.exec('BEGIN IMMEDIATE');
     try {
       for (const u of db.prepare('SELECT wallet FROM unlocks WHERE inspection_id = ? AND charged = 1').all(inspection) as { wallet: string }[]) {
         db.prepare('UPDATE wallets SET credits = credits + 1 WHERE id = ?').run(u.wallet);
-        // The reading stays open to them: they keep every fix, and can try the audit again.
         db.prepare('UPDATE unlocks SET charged = 0 WHERE inspection_id = ? AND wallet = ?').run(inspection, u.wallet);
+        if (spent > 0) { const b = billed.get(u.wallet); if (billed.size > 5000) billed.clear(); billed.set(u.wallet, b && b.day === today() ? { day: b.day, n: b.n + 1 } : { day: today(), n: 1 }); }
       }
       db.exec('COMMIT');
     } catch (e) { db.exec('ROLLBACK'); throw e; }
@@ -84,32 +96,30 @@ export function plans(db: Db, o: PlanOptions) {
 
   /* ---------- orders ---------- */
   const order = (id: string) => db.prepare('SELECT * FROM orders WHERE id = ?').get(id) as Order | undefined;
-  /** Credits are added once, and only for what the provider itself says was paid in full for this very order. */
+  db.exec('CREATE TABLE IF NOT EXISTS refunded (payment TEXT PRIMARY KEY, at INTEGER NOT NULL) WITHOUT ROWID');
+  /** Credits are added once, and only for what the provider itself says was paid in full for this very order, with a payment that a refund can find again. */
   const fulfil = (ord: Order, paid: { paid: boolean; amount: number; currency: string; order: string; payment: string | null }): boolean => {
-    if (!paid.paid || paid.order !== ord.id || paid.amount < ord.price || paid.currency.toUpperCase() !== ord.currency.toUpperCase()) return false;
+    if (!paid.paid || !paid.payment || paid.order !== ord.id || paid.amount < ord.price || paid.currency.toUpperCase() !== ord.currency.toUpperCase()) return false;
     db.exec('BEGIN IMMEDIATE');
     try {
-      const first = db.prepare("UPDATE orders SET status = 'paid', payment = ?, paid_at = ? WHERE id = ? AND status = 'open'").run(paid.payment, now(), ord.id).changes === 1;
-      if (first) {
-        // A bigger pack bought earlier stays as long as it runs.
-        const w = one(ord.wallet)!, pack = ord.pack === 'agency' || (w.pack === 'agency' && rights(w).features.length) ? 'agency' : 'starter';
-        db.prepare('UPDATE wallets SET credits = credits + ?, granted = granted + ?, pack = ?, until = ? WHERE id = ?').run(ord.credits, ord.credits, pack, now() + TERM_DAYS * DAY, w.id);
-      }
+      // The money may have gone back before the news of the payment came.
+      const gone = !!db.prepare('SELECT 1 FROM refunded WHERE payment = ?').get(paid.payment);
+      const first = db.prepare("UPDATE orders SET status = ?, payment = ?, paid_at = ? WHERE id = ? AND status = 'open'").run(gone ? 'refunded' : 'paid', paid.payment, now(), ord.id).changes === 1;
+      if (first && !gone) db.prepare('UPDATE wallets SET credits = credits + ?, granted = granted + ?, pack = ? WHERE id = ?').run(ord.credits, ord.credits, ord.pack, ord.wallet);
       db.exec('COMMIT');
-      return first;
+      return first && !gone;
     } catch (e) { db.exec('ROLLBACK'); throw e; }
   };
-  /** Money went back: the unused credits of that order go too, and what only that order opened. */
+  /** Money went back. The unused credits of that order go too. For credits that were used already, the newest audits they opened are closed. */
   const takeBack = (payment: string) => {
-    const ord = db.prepare("SELECT * FROM orders WHERE payment = ? AND status = 'paid'").get(payment) as Order | undefined;
-    if (!ord) return;
     db.exec('BEGIN IMMEDIATE');
     try {
-      if (db.prepare("UPDATE orders SET status = 'refunded' WHERE id = ? AND status = 'paid'").run(ord.id).changes === 1) {
-        const left = db.prepare("SELECT pack, paid_at FROM orders WHERE wallet = ? AND status = 'paid' ORDER BY paid_at DESC").all(ord.wallet) as { pack: Pack['id']; paid_at: number }[];
-        const byHand = (one(ord.wallet)!).granted > (db.prepare("SELECT COALESCE(SUM(credits), 0) AS n FROM orders WHERE wallet = ? AND status IN ('paid','refunded')").get(ord.wallet) as { n: number }).n;
+      db.prepare('INSERT INTO refunded (payment, at) VALUES (?, ?) ON CONFLICT DO NOTHING').run(payment, now());
+      const ord = db.prepare("SELECT * FROM orders WHERE payment = ? AND status = 'paid'").get(payment) as Order | undefined;
+      if (ord && db.prepare("UPDATE orders SET status = 'refunded' WHERE id = ? AND status = 'paid'").run(ord.id).changes === 1) {
+        const missing = Math.max(0, ord.credits - one(ord.wallet)!.credits);
         db.prepare('UPDATE wallets SET credits = MAX(0, credits - ?), granted = MAX(0, granted - ?) WHERE id = ?').run(ord.credits, ord.credits, ord.wallet);
-        if (!byHand) db.prepare('UPDATE wallets SET pack = ?, until = ? WHERE id = ?').run(left.some((l) => l.pack === 'agency') ? 'agency' : 'starter', left.length ? left[0].paid_at + TERM_DAYS * DAY : null, ord.wallet);
+        if (missing) db.prepare('UPDATE unlocks SET charged = 0 WHERE wallet = ? AND inspection_id IN (SELECT inspection_id FROM unlocks WHERE wallet = ? AND charged = 1 ORDER BY at DESC LIMIT ?)').run(ord.wallet, ord.wallet, missing);
       }
       db.exec('COMMIT');
     } catch (e) { db.exec('ROLLBACK'); throw e; }
@@ -124,7 +134,8 @@ export function plans(db: Db, o: PlanOptions) {
   };
   /** Wallets made for a checkout that nobody finished. */
   const tidy = () => {
-    db.prepare("DELETE FROM wallets WHERE granted = 0 AND created < ? AND id NOT IN (SELECT wallet FROM orders WHERE status <> 'open')").run(now() - 3 * DAY);
+    // A wallet with a checkout of the last days may still be paid for.
+    db.prepare("DELETE FROM wallets WHERE granted = 0 AND created < ? AND id NOT IN (SELECT wallet FROM orders WHERE status <> 'open' OR created > ?)").run(now() - 3 * DAY, now() - 3 * DAY);
     db.prepare('DELETE FROM unlocks WHERE inspection_id NOT IN (SELECT id FROM inspections)').run();
   };
 
@@ -140,7 +151,7 @@ export function plans(db: Db, o: PlanOptions) {
       mine: (holder: Holder) => WalletView['audits'] }) {
       const tries = bucket(10, 2), buys = bucket(6, 0.1), opens = bucket(20, 0.5);
       settle(); tidy(); setInterval(tidy, 6 * 3_600_000).unref();
-      const view = (w: Wallet): WalletView => ({ credits: w.credits, granted: w.granted, ...rights(w), until: rights(w).features.length ? w.until : null, audits: r.mine(holderOf(w)) });
+      const view = (w: Wallet): WalletView => ({ credits: w.credits, granted: w.granted, ...rights(w), until: packNow(w)?.until ?? null, audits: r.mine(holderOf(w)) });
 
       app.get('/api/plans', (c) => c.json({ packs: o.packs, currency: o.currency, payments: o.provider && o.origin ? o.provider.name : null, claude: r.claude, freeADay: FREE_A_DAY, freeFixes: FREE_FIXES, termDays: TERM_DAYS, questions: QUESTIONS } satisfies PlansView));
       app.get('/api/wallet', (c) => { const w = wallet(c); return c.json({ wallet: w ? view(w) : null }); });
@@ -161,6 +172,8 @@ export function plans(db: Db, o: PlanOptions) {
         need(pack, 'Choose a pack first.');
         need(o.provider && o.origin, 'Buying is not open here yet.', 503);
         need(buys(r.ip(c)), 'That is a lot of checkouts. Try again in an hour.', 429);
+        // A ceiling for everybody together, so that strangers cannot fill the provider's account with checkouts.
+        need((db.prepare("SELECT COUNT(*) AS n FROM orders WHERE status = 'open' AND created > ?").get(now() - 3_600_000) as { n: number }).n < 150, 'Buying is busy right now. Try again in an hour.', 503);
         // A buyer without a code gets one now, so that the browser already holds it when the money arrives.
         let w = wallet(c), fresh = '';
         if (!w) { const made = create(); fresh = made.code; w = one(made.id)!; }
@@ -205,6 +218,7 @@ export function plans(db: Db, o: PlanOptions) {
         const shop = r.shop(id);
         need(shop.ok, shop.why ?? 'That shop was not found.', shop.status ?? 404);
         if (opened(w.id, id)?.charged) return c.json({ id });
+        need(!troubled(w.id), 'Claude had trouble with your shops twice today, and no credit was taken. Try again tomorrow.', 429);
         need(r.claude, 'Claude is not connected right now, so no credit was taken. Try again later.', 503);
         need(spend(w, id), 'There are no credits left on this code.', 402);
         if (r.audit(id) === 'none') r.start(id, w.id);
@@ -218,8 +232,8 @@ export function plans(db: Db, o: PlanOptions) {
       app.get('/api/sales', (c) => {
         owner(c);
         const wallets = (db.prepare('SELECT w.*, (SELECT COUNT(*) FROM unlocks u WHERE u.wallet = w.id AND u.charged = 1) AS audits, (SELECT COALESCE(SUM(u.cost), 0) FROM unlocks u WHERE u.wallet = w.id) AS cost FROM wallets w WHERE w.granted > 0 ORDER BY w.created DESC LIMIT 500').all() as unknown as (Wallet & { audits: number; cost: number })[])
-          .map((w) => ({ id: w.id, hint: w.hint, note: w.note, credits: w.credits, granted: w.granted, pack: w.pack, off: !!w.off, created: w.created, audits: w.audits, cost: w.cost }));
-        const orders = (db.prepare("SELECT id, pack, price, currency, status, created FROM orders WHERE status <> 'open' OR created > ? ORDER BY created DESC LIMIT 500").all(now() - DAY) as unknown as SalesView['orders']);
+          .map((w) => ({ id: w.id, hint: w.hint, note: w.note, credits: w.credits, granted: w.granted, pack: packNow({ ...w, off: 0 })?.pack.id ?? w.pack, off: !!w.off, created: w.created, audits: w.audits, cost: w.cost }));
+        const orders = (db.prepare("SELECT id, pack, price, currency, status, created FROM orders WHERE provider <> 'hand' AND (status <> 'open' OR created > ?) ORDER BY created DESC LIMIT 500").all(now() - DAY) as unknown as SalesView['orders']);
         return c.json({ today: { spent: r.spent(), limit: r.dailyLimit }, wallets, orders } satisfies SalesView);
       });
       // For people who paid another way: by bank transfer, in cash, or as a gift.
@@ -234,7 +248,7 @@ export function plans(db: Db, o: PlanOptions) {
         const b = (await c.req.json()) as Record<string, unknown>, w = one(c.req.param('id'));
         need(w, 'That code was not found.', 404);
         if (typeof b.off === 'boolean') db.prepare('UPDATE wallets SET off = ? WHERE id = ?').run(b.off ? 1 : 0, w.id);
-        if (b.add !== undefined) { const add = Math.round(Number(b.add)); need(add >= 1 && add <= 200, 'Add between 1 and 200 credits.'); db.prepare('UPDATE wallets SET credits = credits + ?, granted = granted + ?, until = ? WHERE id = ?').run(add, add, now() + TERM_DAYS * DAY, w.id); }
+        if (b.add !== undefined) { const add = Math.round(Number(b.add)); need(add >= 1 && add <= 200, 'Add between 1 and 200 credits.'); byHand(w.id, add, packNow({ ...w, off: 0 })?.pack.id ?? w.pack); }
         return c.json({ ok: true });
       });
     },

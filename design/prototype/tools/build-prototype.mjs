@@ -61,7 +61,7 @@ page('home.html', 'Find out why people don’t buy', 'Paste a link to an online 
 <section class="hero" data-throw="How much is delivery?|Which size am I?|Can I send it back?|Is this real?|When does it come?|Who are you?|Why this one?" data-pointer aria-labelledby="hero-h">
   <div class="frame">
     <h1 class="hero__title" id="hero-h"><span>Find out </span><span>why </span><span>people </span><span>don’t buy.</span></h1>
-    <span class="sticker sticker--hot sticker--big hero__stuck drift only-wide" style="right:2%;top:4%;--tilt:5deg;--depth:14px;max-width:17.5rem" aria-hidden="true" data-fx="slap"><small>Shopper, 0:04</small><b>How much is delivery?</b></span>
+    <span class="sticker sticker--hot sticker--big hero__stuck drift only-wide" style="right:2%;top:4%;--tilt:5deg;--depth:14px;max-width:min(21rem, 24vw)" aria-hidden="true" data-fx="slap"><small>Shopper, 0:04</small><b>How much is delivery?</b></span>
     <span class="sticker sticker--sun hero__stuck drift only-wide" style="right:9%;top:58%;--tilt:-5deg;--depth:-10px;--i:2" aria-hidden="true" data-fx="slap"><small>Shopper, 0:11</small><b>Which size am I?</b></span>
     <div class="hero__grid">
       <div class="stack">
@@ -372,7 +372,7 @@ page('text.html', 'How we read a shop', 'What is read, what is kept and what is 
       </nav>
     </aside>
     <article class="prose span-8">
-      <h2 id="what" style="margin-top:0"><span class="micro">Part 01</span>What is read</h2>
+      <h2 id="what"><span class="micro">Part 01</span>What is read</h2>
       <p>When you paste a link, up to 21 public pages of that shop are opened: the home page, collections, products, the cart, and the delivery, returns and contact pages a buyer looks for. Each one is opened in a browser set to the size of a phone, and again at desktop size.</p>
       <p>The shop’s <code>robots.txt</code> is read first and obeyed. Pages it closes to robots are not opened.</p>
       <blockquote><p>It sees what a stranger with a phone sees. Nothing more.</p></blockquote>

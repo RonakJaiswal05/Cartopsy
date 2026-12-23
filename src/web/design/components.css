@@ -229,7 +229,7 @@ code, kbd { font: 500 .9em var(--mono); background: var(--wash); padding: 1px 5p
 @media (max-width: 379px) { .bar__credits { padding-inline: 7px; letter-spacing: 0; } }
 @media (min-width: 900px) { .bar { grid-template-columns: auto 1fr auto; min-height: 68px; } .bar__side { grid-column: 3; } .bar nav { grid-column: 2; grid-row: 1; margin: 0; padding: 0; justify-content: flex-end; overflow: visible; } }
 
-.foot { position: relative; padding: var(--s8) 0 var(--s6); overflow: hidden; }
+.foot { position: relative; padding: var(--s8) 0 var(--s6); overflow: hidden; border-top: 10px solid var(--hot); }
 /* The name fills the width whatever it is: set --chars to its length. */
 .foot__name { --chars: 11; font: 900 min(19rem, calc((100vw - 2 * var(--gutter)) / (var(--chars) * .47)))/.74 var(--display); text-transform: uppercase; letter-spacing: -.01em; margin: 0 0 var(--s6) -.04em; white-space: nowrap; max-width: none; }
 .foot__cols { display: grid; gap: var(--s6) var(--s5); grid-template-columns: repeat(2, minmax(0, 1fr)); }

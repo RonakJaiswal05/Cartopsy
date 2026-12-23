@@ -110,7 +110,7 @@ export function createApp(o: AppOptions) {
     status: (id) => (row(id)?.status as 'queued' | 'running' | 'done' | 'failed' | undefined) ?? 'gone',
   };
   /** Sees a reading in full: the owner, the practice shops for everybody, and whoever opened it. */
-  const whole = (c: Context, id: string) => { if (inside(c) || !o.publicAudits) return true; const r = shared.get(id) as { host: string } | undefined; if (r && demoStore(r.host)) return true; const w = sold.wallet(c); return !!w && !!sold.opened(w.id, id); };
+  const whole = (c: Context, id: string) => { if (inside(c) || !o.publicAudits) return true; const r = shared.get(id) as { host: string } | undefined; if (r && demoStore(r.host)) return true; const w = sold.wallet(c), u = w && sold.opened(w.id, id); return !!u && !!(u.charged || u.open); };
 
   /* ---------- inspections ---------- */
   const demoState = (key: string) => setting<DemoState>(db, `demo:${key}`, { repairs: [], installed: [] });
@@ -134,7 +134,7 @@ export function createApp(o: AppOptions) {
   const who = (c: Context) => createHmac('sha256', secret).update(ip(c)).digest('base64url').slice(0, 12);
   const practice = (id: string) => { const r = shared.get(id) as { host: string } | undefined; return !!r && !!demoStore(r.host); };
   const audits = addAudits(app, { db, shots, ip, who, inside, row, readingOf, brain: o.brain, dailyLimit: o.dailyLimit ?? 3, auditMax: o.auditMax, practice,
-    paid: { of: (c, id) => { const w = sold.wallet(c), u = w && sold.opened(w.id, id); return w && u ? { wallet: w.id, charged: !!u.charged, left: Math.max(0, 10 - u.questions), reports: sold.rights(w).features.includes('reports') } : null; }, question: sold.question, unask: sold.unask, cost: sold.cost, failed: sold.giveBack } });
+    paid: { of: (c, id) => { const w = sold.wallet(c), u = w && sold.opened(w.id, id); return w && u ? { wallet: w.id, charged: !!u.charged, open: !!u.open, left: Math.max(0, 10 - u.questions), reports: sold.rights(w).features.includes('reports') } : null; }, question: sold.question, unask: sold.unask, cost: sold.cost, failed: sold.giveBack } });
   sold.routes(app, { inside, ip, claude: !!o.brain, spent: () => audits.spent, dailyLimit: o.dailyLimit ?? 3,
     shop: (id) => { const r = row(id); if (!r || !forVisitors(id)) return { ok: false }; if (r.status !== 'done') return { ok: false, why: 'Wait until the shop has been read.', status: 409 }; if (demoStore(r.host)) return { ok: false, why: 'The practice shops are open to everybody already.', status: 409 }; return audits.canStart(id) ? { ok: true } : { ok: false, why: 'Check this shop again first. It was read too long ago.', status: 409 }; },
     audit: audits.state, start: (id, wallet) => audits.start(id, undefined, wallet), mine: (h) => mine(h).slice(0, 50).map((m) => ({ id: m.id, host: m.host, name: m.name, at: m.started, status: m.audit })) });
@@ -185,8 +185,8 @@ export function createApp(o: AppOptions) {
     need(!jobs.full, 'The queue is full. Try again in a minute.', 429);
     if (visitor) {
       const today = db.prepare('SELECT COUNT(*) AS n FROM inspections WHERE visitor = 1 AND started > ?').get(Date.now() - 86_400_000) as { n: number };
-      need(today.n < (o.publicDaily ?? 60), 'That is all for today. Look at one of the example audits, or come back tomorrow.', 429);
       const buyer = sold.wallet(c);
+      need((buyer && buyer.granted > 0) || today.n < (o.publicDaily ?? 60), 'That is all for today. Look at one of the example audits, or come back tomorrow.', 429);
       need(buyer && buyer.granted > 0 ? buyerLimit(buyer.id) : visitorLimit(ip(c)), buyer && buyer.granted > 0 ? 'That is a lot of shops for one day. Try again tomorrow.' : `You can check ${FREE_A_DAY} shops a day for free. Come back tomorrow, or look at the packs.`, 429);
     }
     return c.json({ id: startInspection(url, visitor ? who(c) : undefined) });
@@ -390,7 +390,7 @@ export function createApp(o: AppOptions) {
     const before = b.before ? full(text(b.before, 40)) : null;
     need(!before || before.host === x.host, 'Those two inspections are of different shops.');
     // A buyer reports on what their own code opened, and on nothing else.
-    need(holder.owner || [x, before].every((y) => !y || sold.opened(holder.id, y.id)), 'Open this shop with a credit first.', 402);
+    need(holder.owner || [x, before].every((y) => { const u = y && sold.opened(holder.id, y.id); return !y || (!!u && !!(u.charged || u.open)); }), 'Open this shop with a credit first.', 402);
     need(holder.owner || (db.prepare('SELECT COUNT(*) AS n FROM reports WHERE holder = ?').get(holder.id) as { n: number }).n < 500, 'That is the most reports a pack holds.', 409);
     const token = newId(18);
     db.prepare('INSERT INTO reports (holder, token, inspection_id, before_id, client, note, created) VALUES (?, ?, ?, ?, ?, ?, ?)').run(holder.id, token, x.id, before?.id ?? null, text(b.client, 120), text(b.note, 2000), Date.now());
