@@ -1,0 +1,22 @@
+# Render blueprint: one web service with a disk. Fill the secrets in Render's dashboard, never here.
+services:
+  - type: web
+    name: cartopsy
+    runtime: docker
+    plan: starter
+    healthCheckPath: /healthz
+    disk:
+      name: data
+      mountPath: /data
+      sizeGB: 1
+    envVars:
+      - key: PUBLIC_AUDITS
+        value: "1"
+      - key: TRUST_PROXY
+        value: "1"
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: PUBLIC_ORIGIN
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false

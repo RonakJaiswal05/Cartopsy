@@ -208,3 +208,9 @@ The reader was also tried on real public shops, with at most 23 requests of its 
 | `CHROME_PATH` | A Chrome or Chromium to use |
 
 Cartopsy is an independent project and is not connected to Shopify or Anthropic. The practice shops, their products and their pictures were made for it.
+
+## Putting it online
+
+Cartopsy is one server that stays on. It keeps a database file, opens a browser to read each shop and runs the weekly re-checks, so it needs a host that runs a container with a disk (Render, Railway, Fly.io or any small server with Docker). Hosts that only run short functions, such as Vercel, cannot run it.
+
+The `Dockerfile` builds everything, and `render.yaml` describes the service for Render: connect the repository there, choose the branch, and fill in `ADMIN_PASSWORD`, `PUBLIC_ORIGIN` (the https address you get) and, when you want paid audits, `ANTHROPIC_API_KEY` and the payment keys from the table above. `/data` must be on the disk, or codes and credits are lost on every restart. Point the host's health check at `/healthz`. The container image has not been built or run on a host yet.
