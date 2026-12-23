@@ -1,5 +1,5 @@
 /** The same blocks three ways: as HTML for the page, as Markdown for llms-full.txt, and as schema.org data. No Node imports, so the tests can run it anywhere. */
-import { pieces, plain, type Block, type Facts, type Page, type Piece } from './content.ts';
+import { contents, pieces, plain, type Block, type Facts, type Page, type Piece } from './content.ts';
 
 export const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 /** Only our own pages, places on this page, and letters. Anything else is shown as words. */
@@ -18,16 +18,22 @@ export function blockHtml(b: Block): string {
   switch (b.t) {
     case 'h2': case 'h3': return `<${b.t}${b.id ? ` id="${esc(b.id)}"` : ''}>${inline(b.text)}</${b.t}>`;
     case 'p': return `<p>${inline(b.text)}</p>`;
-    case 'note': return `<p class="note" role="note">${inline(b.text)}</p>`;
+    case 'note': return `<p class="note callout callout--sun" role="note">${inline(b.text)}</p>`;
     case 'ul': case 'ol': return `<${b.t}>${b.items.map((i) => `<li>${inline(i)}</li>`).join('')}</${b.t}>`;
     case 'dl': return `<dl>${b.items.map(([term, meaning]) => `<div><dt>${inline(term)}</dt><dd>${inline(meaning)}</dd></div>`).join('')}</dl>`;
-    case 'steps': return `<ol class="steps">${b.items.map((s) => `<li><h3>${inline(s.name)}</h3><p>${inline(s.text)}</p></li>`).join('')}</ol>`;
-    case 'qa': return `<div class="qa">${b.items.map((x) => `<section id="${esc(x.id)}"><h3>${inline(x.q)}</h3><p>${inline(x.a)}</p></section>`).join('')}</div>`;
-    case 'table': return `<div class="scroll"><table><caption>${inline(b.caption)}</caption><thead><tr>${b.head.map((h) => (h ? `<th scope="col">${inline(h)}</th>` : '<td></td>')).join('')}</tr></thead><tbody>${b.rows.map((r) => `<tr>${r.map((c, i) => (i ? `<td>${inline(c)}</td>` : `<th scope="row">${inline(c)}</th>`)).join('')}</tr>`).join('')}</tbody></table></div>`;
+    case 'steps': return `<ol class="steps">${b.items.map((s) => `<li><div><h3>${inline(s.name)}</h3><p>${inline(s.text)}</p></div></li>`).join('')}</ol>`;
+    case 'qa': return `<div class="qa faq">${b.items.map((x) => `<details id="${esc(x.id)}"><summary><h3>${inline(x.q)}</h3></summary><p>${inline(x.a)}</p></details>`).join('')}</div>`;
+    case 'table': return `<div class="scroll"><table class="table table--stack"><caption>${inline(b.caption)}</caption><thead><tr>${b.head.map((h) => (h ? `<th scope="col">${inline(h)}</th>` : '<td></td>')).join('')}</tr></thead><tbody>${b.rows.map((r) => `<tr>${r.map((c, i) => (i ? `<td data-label="${esc(plain(b.head[i] ?? ''))}">${inline(c)}</td>` : `<th scope="row">${inline(c)}</th>`)).join('')}</tr>`).join('')}</tbody></table></div>`;
   }
 }
-/** A text page as the article both the server and the React page show. */
-export const articleHtml = (p: Pick<Page, 'h1' | 'lead' | 'blocks'>) => `<article class="text"><header><h1>${inline(p.h1)}</h1>${p.lead ? `<p class="lead">${inline(p.lead)}</p>` : ''}</header>${p.blocks.map(blockHtml).join('')}</article>`;
+/** A text page as the article both the server and the React page show (Article in src/web/Text.tsx draws exactly this). The classes are the design system's. */
+export function articleHtml(p: Pick<Page, 'h1' | 'lead' | 'blocks'>): string {
+  const parts = contents(p.blocks), text = p.blocks.map(blockHtml).join('');
+  const body = parts.length > 1
+    ? `<div class="grid text__body"><aside class="span-4"><nav class="toc receipt" aria-label="On this page"><p class="receipt__title">Contents</p><hr><ol>${parts.map((x) => `<li><a href="#${esc(x.id)}">${esc(x.text)}</a></li>`).join('')}</ol></nav></aside><div class="prose span-8">${text}</div></div>`
+    : `<div class="prose text__body">${text}</div>`;
+  return `<article class="text"><header class="opener"><h1>${inline(p.h1)}</h1>${p.lead ? `<p class="lead">${inline(p.lead)}</p>` : ''}</header>${body}</article>`;
+}
 
 /* ---------- Markdown, for llms.txt ---------- */
 const mdPiece = (origin: string) => (p: Piece): string => (typeof p === 'string' ? p : 'a' in p ? `[${p.text}](${p.a.startsWith('/') ? origin + p.a : p.a})` : 'b' in p ? `**${p.b}**` : 'code' in p ? `\`${p.code}\`` : `[${p.gap}]`);

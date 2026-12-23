@@ -30,7 +30,7 @@ export default function SchemaForm({ schema, instance, shop, onChange, openBlock
   return (
     <div className="schema">
       {!noBlocks && schema.blocks && schema.blocks.length > 0 && (
-        <section className="blocks">
+        <section className="blks">
           <h3>Blocks</h3>
           <ol role="list">
             {blocks.map((b, i) => {

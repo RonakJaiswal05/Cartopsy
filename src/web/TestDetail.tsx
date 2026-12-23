@@ -45,7 +45,7 @@ export default function TestDetail({ id }: { id: string }) {
         <div className="pair-cols"><section><h2>The difference, day by day</h2>
           <p className="under">B minus A, in percentage points. The band is where the true difference plausibly lies. When the whole band leaves the zero line, the result is safe to act on.</p>
           <DifferenceChart days={r.history} planned={r.plannedPerArm} />
-          <details><summary>Show the numbers</summary><Scroll><table className="list"><thead><tr><th className="n">Day</th><th className="n">A visitors</th><th className="n">A {goal}</th><th className="n">B visitors</th><th className="n">B {goal}</th><th className="n">Difference</th><th className="n">Range</th></tr></thead><tbody>{r.history.map((d) => <tr key={d.day}><td className="n">{d.day}</td><td className="n">{num(d.an)}</td><td className="n">{num(d.ax)}</td><td className="n">{num(d.bn)}</td><td className="n">{num(d.bx)}</td><td className="n">{points(d.diff)}</td><td className="n">{points(d.low)} to {points(d.high)}</td></tr>)}</tbody></table></Scroll></details>
+          <details><summary>Show the numbers</summary><Scroll><table className="table"><thead><tr><th className="num-col">Day</th><th className="num-col">A visitors</th><th className="num-col">A {goal}</th><th className="num-col">B visitors</th><th className="num-col">B {goal}</th><th className="num-col">Difference</th><th className="num-col">Range</th></tr></thead><tbody>{r.history.map((d) => <tr key={d.day}><td className="num-col">{d.day}</td><td className="num-col">{num(d.an)}</td><td className="num-col">{num(d.ax)}</td><td className="num-col">{num(d.bn)}</td><td className="num-col">{num(d.bx)}</td><td className="num-col">{points(d.diff)}</td><td className="num-col">{points(d.low)} to {points(d.high)}</td></tr>)}</tbody></table></Scroll></details>
         </section>
         <section><h2>How big is the effect?</h2>
           <p className="under">There is {r.posterior.chanceB > 0.99 ? 'a more than 99%' : r.posterior.chanceB < 0.01 ? 'a less than 1%' : `a ${pct(r.posterior.chanceB, 0)}`} chance that B is better. The most likely size is around {pct(r.posterior.median, 0)}, and 95% of the possibilities lie between {pct(r.posterior.low, 0)} and {pct(r.posterior.high, 0)}. This is for judging size. The verdict above does not use it, because it does not protect against peeking.</p>
@@ -81,7 +81,7 @@ function Simulator({ id, e, done }: { id: string; e: Experiment; done: (d: Data)
   const [busy, setBusy] = useState(false);
   const run = async (seed: number) => { setBusy(true); set({ ...s, seed }); try { done(await post<Data>(`/api/experiments/${id}/simulate`, { rateA: s.rateA / 100, rateB: (s.rateA / 100) * (1 + s.lift / 100), perDay: s.perDay, days: s.days, lossB: s.lossB / 100, seed })); setError(''); } catch (x) { setError((x as Error).message); } setBusy(false); };
   return (
-    <section className="sheet-card"><h2>Simulator</h2><p className="under">You set the truth, chance does the rest. Try a lift of zero and see what the page says.</p>
+    <section className="card"><h2>Simulator</h2><p className="under">You set the truth, chance does the rest. Try a lift of zero and see what the page says.</p>
       <form onSubmit={(x) => { x.preventDefault(); void run(s.seed); }}>
         <div className="whatif across">
           <label>True share in A <NumberBox value={s.rateA} min={0.1} max={80} unit="%" onChange={(rateA) => set({ ...s, rateA })} /></label>

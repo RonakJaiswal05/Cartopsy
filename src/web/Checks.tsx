@@ -19,7 +19,7 @@ export default function Checks() {
       <div className="rules-page">
         <nav className="areas" aria-label="Areas">{areas.map((a) => <a key={a} href={`#${slug(a)}`}>{a}<span>{data.rules.filter((r) => r.area === a).length}</span></a>)}</nav>
         <div>
-          <section className="sheet-card"><h2>How a finding is scored</h2><p>Impact × reach × confidence × extent. Reach is how many shoppers meet the page: product {data.reach.product}, home {data.reach.home}, cart {data.reach.cart}, collection {data.reach.collection}. Those are our estimates, not figures from your shop. Extent is how bad it is here, from what we measured.</p></section>
+          <section className="card"><h2>How a finding is scored</h2><p>Impact × reach × confidence × extent. Reach is how many shoppers meet the page: product {data.reach.product}, home {data.reach.home}, cart {data.reach.cart}, collection {data.reach.collection}. Those are our estimates, not figures from your shop. Extent is how bad it is here, from what we measured.</p></section>
           {areas.map((a) => (
             <section key={a} id={slug(a)} aria-labelledby={`${slug(a)}-h`}><h2 id={`${slug(a)}-h`}>{a}</h2>
               <ul className="rules" role="list">{data.rules.filter((r) => r.area === a).map((r) => (

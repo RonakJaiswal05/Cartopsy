@@ -1,17 +1,33 @@
-/* What reading needs, and no more. The look of the text pages is for the design to decide: every rule here can go. */
-.text { max-width: 44rem; }
-.text h2 { margin-top: 2.4em; scroll-margin-top: 5rem; }
-.text .qa section { scroll-margin-top: 5rem; }
-.text .qa h3, .text .steps h3 { margin-bottom: .3em; }
-.text li + li, .text dl > div + div { margin-top: .5em; }
-.text dt { font-weight: 700; }
-.text dd { margin: 0; }
-.text .steps { padding-left: 1.4em; }
-.text .scroll { overflow-x: auto; }
-.text table { border-collapse: collapse; width: 100%; }
-.text caption { text-align: left; font-weight: 700; padding-bottom: .5em; }
-.text th, .text td { text-align: left; vertical-align: top; padding: .5em .9em .5em 0; border-bottom: 1px solid color-mix(in srgb, currentColor 18%, transparent); }
-.text .note { border-left: 4px solid currentColor; padding-left: 1em; }
-/* A gap only the owner can fill. It has to be seen. Dark on yellow is 13:1. */
-.text mark.gap { background: #ffe58a; color: #1a1400; padding: 0 .2em; }
-.text-more { display: flex; flex-wrap: wrap; gap: .4em 1.4em; margin-top: 3rem; }
+/* The text pages. The parts are the design system's (.opener, .toc.receipt, .prose, .faq, .steps, .table); this fits them together. Tokens only. */
+.text-page { padding-bottom: var(--s9); }
+.text__body { padding-top: var(--s7); }
+.text .opener h1 { max-width: 16ch; }
+.text .toc { position: sticky; top: 96px; max-width: 340px; }
+.text .toc .receipt__title { text-align: left; font-size: 1.5rem; }
+.text aside { min-width: 0; }
+@media (max-width: 899px) { .text .toc { position: static; max-width: none; } .text aside { margin-bottom: var(--s5); } }
+/* The parts are numbered in print, not in the words. */
+.text .prose { counter-reset: part; min-width: 0; }
+.text .prose > h2[id] { counter-increment: part; }
+.text .prose > h2[id]::before { content: 'Part ' counter(part, decimal-leading-zero); display: block; margin-bottom: var(--s2); color: var(--ink-2); font: 500 var(--t-micro)/1.3 var(--mono); letter-spacing: .08em; }
+.text .prose dl > div { padding: var(--s3) 0; border-bottom: 2px dashed var(--hair); }
+.text .prose dt { font-weight: 700; }
+.text .prose dd { margin: 0; }
+.text .prose .steps { padding: 0; margin-block: var(--s5); }
+.text .prose .steps > li { margin: 0; }
+.text .prose .steps h3 { margin: 4px 0 var(--s1); font: 700 var(--t-4)/1.25 var(--text); }
+.text .prose .steps p { margin: 0; }
+.text .prose .note { font-size: 1rem; color: var(--ink); margin-block: var(--s5); }
+.text .prose .scroll { max-width: none; margin-block: var(--s5); }
+.text .prose caption { text-align: left; padding-bottom: var(--s2); font: 600 var(--t-micro)/1.3 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); }
+/* Questions: each one opens. Its heading sets like the summary it sits in. */
+.text .qa { max-width: none; margin-block: var(--s4) var(--s6); }
+.text .qa details { scroll-margin-top: 96px; }
+.text .qa summary h3 { margin: 0; font: inherit; letter-spacing: inherit; text-transform: inherit; }
+.text .qa details > p { font-size: 1.0625rem; }
+.text .qa details:target summary { box-shadow: inset 6px 0 0 var(--sun); padding-left: var(--s4); }
+/* A gap only the owner can fill. It has to be seen. */
+.text mark.gap { background: var(--sun); color: var(--on-tag); padding: 0 .2em; white-space: normal; overflow-wrap: anywhere; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.text-more { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s2) var(--s5); margin-top: var(--s8); padding-top: var(--s4); border-top: var(--thick) solid var(--ink); }
+.text-more .eyebrow { margin: 0; width: 100%; }
+.text-more a { display: inline-flex; align-items: center; min-height: 44px; color: var(--ink); font: 800 1.5rem/1 var(--display); text-transform: uppercase; letter-spacing: .012em; text-decoration-color: var(--hot); text-decoration-thickness: 3px; }

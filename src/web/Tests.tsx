@@ -40,7 +40,7 @@ export default function Tests() {
         {list.data?.experiments.length === 0 && <p className="empty">No tests yet. Open a section in the studio and choose "Test a change".</p>}
       </section>
       <div className="twocol">
-        <section className="sheet-card">
+        <section className="card">
           <h2>How long will it take?</h2>
           <div className="whatif">
             <label>Visitors who do it now <NumberBox value={plan.rate} min={0.1} max={90} unit="%" onChange={(rate) => set({ ...plan, rate })} /></label>
@@ -62,7 +62,7 @@ export default function Tests() {
             <button className="btn">Save the test</button>
           </form>
         </section>
-        <section className="bench-panel mat">
+        <section className="bench-panel ink-band">
           <h2>Why not just check for "95% significant"?</h2>
           <p>Because looking is part of the experiment. If you check an ordinary test every day and stop when it says "significant", two <em>identical</em> pages will often look different.</p>
           <p>Try it. This runs 400 made-up tests in your browser where A and B are exactly the same, checked daily for 28 days.</p>

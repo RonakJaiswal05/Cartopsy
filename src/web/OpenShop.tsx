@@ -28,24 +28,24 @@ export default function OpenShop({ id, name, host, locked, failed, reload }: { i
     spending.current = false; setBusy(false);
   };
   return (
-    <div className="opener" id="offer" tabIndex={-1}>
+    <div className="gate" id="offer" tabIndex={-1}>
       <h2>{failed ? 'Try Claude again' : 'Open this shop'}</h2>
-      <ul className="passed one">
+      <ul className="haves" role="list">
         {locked > 0 && <li>{locked === 1 ? 'The other fix, step by step' : `The other ${locked} fixes, step by step`}</li>}
         <li>An audit by Claude of the words, the offer and the pictures</li>
         <li>New texts to paste in, and what shoppers still wonder about</li>
         {plans && <li>Up to {plans.questions} questions to Claude about this shop</li>}
       </ul>
-      {session && !session.claude ? <p className="opener__note">Claude is not connected here at the moment, so this is closed for now.</p>
+      {session && !session.claude ? <p className="note">Claude is not connected here at the moment, so this is closed for now.</p>
         : wallet === undefined ? (walletError ? <Problem retry={() => void loadWallet()}>{walletError}</Problem> : <Waiting text="Looking for your credits" />)
-        : wallet && wallet.credits > 0 ? <button className="btn" onClick={() => { setError(''); setSure(true); }}>Use 1 credit ({wallet.credits} left)</button>
-        : <><Link className="btn" href="/plans" onClick={() => rememberShop(id, name)}>{wallet ? 'Get more credits' : 'See the plans'}</Link><p className="opener__note">{wallet ? 'Your code has no credits left.' : 'It costs one credit. No subscription.'}</p></>}
+        : wallet && wallet.credits > 0 ? <button className="btn btn--hot" onClick={() => { setError(''); setSure(true); }}>Use 1 credit ({wallet.credits} left)</button>
+        : <><Link className="btn btn--hot" href="/plans" onClick={() => rememberShop(id, name)}>{wallet ? 'Get more credits' : 'See the plans'}</Link><p className="note">{wallet ? 'Your code has no credits left.' : 'It costs one credit. No subscription.'}</p></>}
       {sure && createPortal(
         <Dialog title="Use 1 credit for this shop?" onClose={() => { if (!spending.current) setSure(false); }}>
           <p className="confirmshop"><b>{name}</b>{host}</p>
           <p>{wallet && `You have ${credits(wallet.credits)}. `}If Claude cannot finish, the credit comes back.</p>
           {error && <p className="field-error" role="alert">{error}</p>}
-          <div className="row"><button className="btn" disabled={busy} onClick={() => void open()}>{busy ? 'Opening the shop…' : 'Yes, use 1 credit'}</button><button className="btn quiet" disabled={busy} onClick={() => setSure(false)}>Not now</button></div>
+          <div className="row"><button className="btn btn--hot" disabled={busy} onClick={() => void open()}>{busy ? 'Opening the shop…' : 'Yes, use 1 credit'}</button><button className="btn btn--quiet" disabled={busy} onClick={() => setSure(false)}>Not now</button></div>
         </Dialog>, document.body)}
     </div>
   );

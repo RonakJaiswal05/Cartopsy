@@ -2,7 +2,7 @@ import { BRAND } from '../brand.ts';
 import type { Feature } from '../plans/types.ts';
 import { post, useApi } from './api.ts';
 import { credits, useWallet } from './wallet.ts';
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link, useLocation } from 'wouter';
 
 export const fmtBytes = (n: number) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.round(n / 1024)} KB`);
@@ -27,7 +27,6 @@ export function Scroll({ children }: { children: ReactNode }) {
   return <div className="scroll" ref={ref} {...(wide ? { tabIndex: 0, role: 'group', 'aria-label': 'Table, scrolls sideways' } : {})}>{children}</div>;
 }
 
-/** `band` is the opening of a page, on the mat, across the whole window. `bare` leaves the frame to the page itself. */
 export interface Session { needed: boolean; inside: boolean; public: boolean; claude: boolean; /** Visitors get the free checks here, and the rest for a credit. */ plans?: boolean }
 export const useSession = () => useApi<Session>('/api/session').data;
 /** What this browser may use. The server decides; this only keeps doors that would not open off the screen. */
@@ -37,68 +36,76 @@ export function useAccess() {
   return { session, wallet, inside, can, ready: !!session && (inside || !session.plans || wallet !== undefined || !!error), sells: !!session?.plans && !inside };
 }
 
-export function Shell({ children, band, bandClass = '', wide, bare }: { children?: ReactNode; band?: ReactNode; bandClass?: string; wide?: boolean; bare?: boolean }) {
+/** The mark: a price sticker with a peeled corner and a 1 on it. Its colours are tokens, set in shell.css. */
+export const Logo = () => <svg className="brand__mark" viewBox="0 0 64 64" width="34" height="34" aria-hidden="true"><g transform="rotate(-8 32 32)" strokeWidth="4" strokeLinejoin="round"><path className="brand__tag" d="M11 7h42a5 5 0 0 1 5 5v27L41 57H11a5 5 0 0 1-5-5V12a5 5 0 0 1 5-5z" /><path className="brand__peel" d="M58 39H46a5 5 0 0 0-5 5v13z" /><path className="brand__one" d="M24 23l10-7h6v30h-9V28l-7 3z" /></g></svg>;
+/** The arrow at the end of a button that leads somewhere. */
+export const Arrow = () => <span className="btn__arrow" aria-hidden="true" />;
+/** A level, as its word on a small sticker. The word carries the meaning. */
+export const Pill = ({ level = 'plain', children }: { level?: 'high' | 'mid' | 'good' | 'info' | 'paid' | 'plain'; children: ReactNode }) => <span className={`pill pill--${level}`}>{children}</span>;
+export const scoreLevel = (n: number | null | undefined) => (n == null ? 'none' : n < 50 ? 'low' : n < 75 ? 'mid' : 'good');
+/** The score burst. `size` is small (in a row), nothing (the report head) or huge. */
+export const Score = ({ value, size, of }: { value: number | null | undefined; size?: 'small' | 'huge'; of?: boolean }) => <span className={`score score--${scoreLevel(value)} ${size ? `score--${size}` : ''}`.trim()}><b>{value ?? '…'}</b>{of ? <small>out of 100</small> : value != null && <span className="sr"> out of 100</span>}</span>;
+/** Bars drawn from a text by fx.js. Decoration unless it is given a label. */
+export const Barcode = ({ text, label }: { text: string; label?: string }) => <span className="barcode" data-barcode={text} {...(label ? { role: 'img', 'aria-label': label } : { 'aria-hidden': true })} />;
+
+const FOOT: [title: string, links: [href: string, text: string][]][] = [
+  ['Product', [['/', 'Audit a shop'], ['/versus', 'Compare two shops'], ['/checks', 'What is checked'], ['/plans', 'Prices']]],
+  ['Help', [['/how-it-works', 'How it works'], ['/faq', 'Questions and answers'], ['/contact', 'Contact']]],
+  ['Small print', [['/privacy', 'Privacy'], ['/terms', 'Terms'], ['/refunds', 'Refunds']]],
+];
+
+/**
+ * Every page: the bar, main#main and the footer.
+ * `band` is the opening of a page: it becomes header.opener inside the frame. Children go into a frame under it.
+ * `wide` makes both frames wide. `bare` leaves the framing of the children to the page itself. `cta={false}` leaves the footer's button out.
+ */
+export function Shell({ children, band, bandClass = '', wide, bare, cta = true }: { children?: ReactNode; band?: ReactNode; bandClass?: string; wide?: boolean; bare?: boolean; cta?: boolean }) {
   const [path] = useLocation();
   const { session, wallet, can, inside } = useAccess(), visitor = !!session && !inside;
+  const [open, setOpen] = useState(false), menu = useRef<HTMLButtonElement>(null);
+  useEffect(() => setOpen(false), [path]);
+  useEffect(() => {
+    if (!open) return;
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { setOpen(false); menu.current?.focus(); } };
+    addEventListener('keydown', key);
+    return () => removeEventListener('keydown', key);
+  }, [open]);
   const item = (href: string, text: string, match: RegExp) => <Link href={href} aria-current={match.test(path) ? 'page' : undefined}>{text}</Link>;
+  const frame = wide ? 'frame frame--wide' : 'frame';
   return (
     <>
       <a className="skip" href="#main">Skip to content</a>
-      <header className="bar">
-        <Link href="/" className="mark"><svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#ffc917" /><path d="M4 32V18M10 32V23M16 32V14M22 32V23M28 32V18" stroke="#10201b" strokeWidth="2.4" /></svg>{BRAND.name}</Link>
-        <nav aria-label="Main">{item('/', 'Audit', /^\/($|i\/|compare)/)}{item('/versus', 'Compare', /^\/versus/)}{(!visitor || can('studio')) && item('/studio', 'Studio', /^\/studio/)}{(!visitor || can('tests')) && item('/tests', 'A/B tests', /^\/tests/)}{can('clients') && item('/clients', 'Clients', /^\/clients/)}{(inside || !!wallet?.watches) && item('/watching', 'Watching', /^\/watching/)}{item('/checks', 'Checks', /^\/checks/)}{(session?.plans || inside) && item('/plans', 'Plans', /^\/plans/)}{inside && item('/sales', 'Sales', /^\/sales/)}</nav>
-        {!!wallet?.granted && <Link className="bar__credits" href="/plans">{credits(wallet.credits)}<span className="sr"> left</span></Link>}
-        {visitor && <a className="bar__out" href="/login">{session.plans ? 'Owner log in' : 'Log in'}</a>}{session?.needed && session.inside && <button className="bar__out" onClick={() => void post('/api/logout').then(() => location.assign(session.public ? '/' : '/login'))}>Log out</button>}
+      <header className="bar" data-open={open || undefined}>
+        <Link href="/" className="brand"><Logo />{BRAND.name}</Link>
+        <nav id="bar-nav" aria-label="Main" onClick={(e) => { if ((e.target as Element).closest('a')) setOpen(false); }}>
+          {item('/', 'Audit', /^\/($|i\/|compare)/)}{item('/versus', 'Compare', /^\/versus/)}{(!visitor || can('studio')) && item('/studio', 'Studio', /^\/studio/)}{(!visitor || can('tests')) && item('/tests', 'A/B tests', /^\/tests/)}{can('clients') && item('/clients', 'Clients', /^\/clients/)}{(inside || !!wallet?.watches) && item('/watching', 'Watching', /^\/watching/)}{item('/checks', 'Checks', /^\/checks/)}{(session?.plans || inside) && item('/plans', 'Plans', /^\/plans/)}{inside && item('/sales', 'Sales', /^\/sales/)}
+          {visitor && <a className="bar__out" href="/login">{session.plans ? 'Owner log in' : 'Log in'}</a>}{session?.needed && session.inside && <button className="bar__out" onClick={() => void post('/api/logout').then(() => location.assign(session.public ? '/' : '/login'))}>Log out</button>}
+        </nav>
+        <div className="bar__side">
+          {!!wallet?.granted && <Link className="bar__credits" href="/plans"><b>{wallet.credits}</b> <span className="bar__word">{wallet.credits === 1 ? 'credit' : 'credits'}</span><span className="sr"> left</span></Link>}
+          <button ref={menu} type="button" className="bar__menu" aria-expanded={open} aria-controls="bar-nav" onClick={() => setOpen(!open)}><i aria-hidden="true" /><span>Menu</span></button>
+        </div>
       </header>
       <main id="main" tabIndex={-1}>
-        {band && <div className={`band mat ${wide ? 'band--wide' : ''} ${bandClass}`}><div>{band}</div></div>}
-        {bare ? children : children && <div className={wide ? 'wide' : 'page'}>{children}</div>}
+        {band && <div className={frame}><header className={`opener ${bandClass}`.trim()}>{band}</header></div>}
+        {bare ? children : children && <div className={`${frame} inner`}>{children}</div>}
       </main>
+      <footer className="foot ink-band">
+        <div className="frame">
+          <p className="foot__name" aria-hidden="true" style={{ '--chars': BRAND.name.length } as CSSProperties}>{BRAND.name}</p>
+          <div className="foot__cols">
+            <div><p className="lead">Paste a link to a shop. Get a score, the problems marked on its own screens, and the fixes.</p>{cta && <Link className="btn btn--hot" href="/">Check a shop <Arrow /></Link>}</div>
+            {FOOT.map(([title, links]) => <nav key={title} aria-label={title}><h2>{title}</h2><ul>{links.map(([href, text]) => <li key={href}><Link href={href}>{text}</Link></li>)}</ul></nav>)}
+          </div>
+          <div className="foot__end"><p>*** Nothing was bought or changed ***<br />It reads public pages only. Thank you, come again.</p><Barcode text={`${BRAND.name}-${new Date().getFullYear()}`} /></div>
+        </div>
+      </footer>
     </>
   );
 }
 export function useTitle(title: string) { useEffect(() => { document.title = title === BRAND.name ? title : `${title} | ${BRAND.name}`; }, [title]); }
-export const Problem = ({ children, retry }: { children: ReactNode; retry?: () => void }) => <div className="problem" role="alert"><p>{children}</p>{retry && <button className="btn quiet" onClick={retry}>Try again</button>}</div>;
+export const Problem = ({ children, retry }: { children: ReactNode; retry?: () => void }) => <div className="problem" role="alert"><p>{children}</p>{retry && <button className="btn btn--quiet btn--small" onClick={retry}>Try again</button>}</div>;
 export const Waiting = ({ text = 'Loading' }: { text?: string }) => <p className="waiting" role="status">{text}…</p>;
-
-/** Ticks every 10 px, a taller one every 50, a number every 100: real CSS pixels at the given scale. */
-export function Ticks({ length, scale = 1, height = 28 }: { length: number; scale?: number; height?: number }) {
-  const marks: ReactNode[] = [];
-  const step = scale < 0.55 ? 20 : 10;
-  for (let px = step; px < length; px += step) {
-    const x = px * scale, major = px % 100 === 0;
-    marks.push(<line key={px} x1={x} x2={x} y1={height} y2={height - (major ? 13 : px % 50 === 0 ? 10 : 6)} />);
-    if (major && x < length * scale - 22) marks.push(<text key={`t${px}`} x={x + 3} y={height - 12}>{px}</text>);
-  }
-  return <svg className="ticks" width={length * scale} height={height} aria-hidden="true">{marks}</svg>;
-}
-/** The same tape hung down the side of a page. One unit is one CSS pixel of the page that was measured. */
-export function DownTicks({ length, unit = 1, width = 40, height }: { length: number; unit?: number; width?: number; height?: number }) {
-  const marks: ReactNode[] = [], step = 10 * unit, w = width * unit;
-  for (let i = 1; i * step < length; i++) {
-    const y = i * step, major = i % 10 === 0;
-    marks.push(<line key={i} x1={0} x2={(major ? 16 : i % 5 === 0 ? 11 : 6) * unit} y1={y} y2={y} strokeWidth={unit} />);
-    if (major && y < length - 20 * unit) marks.push(<text key={`t${i}`} x={w - 3 * unit} y={y + 13 * unit} textAnchor="end" style={{ fontSize: 11 * unit }}>{y}</text>);
-  }
-  return <svg className="ticks" viewBox={`0 0 ${w} ${length}`} height={height} aria-hidden="true">{marks}</svg>;
-}
-/** A tape measure pulled out to a width. Drag its end, or use the arrow keys. */
-export function Tape({ width, scale, min, max, onChange }: { width: number; scale: number; min: number; max: number; onChange: (w: number) => void }) {
-  const start = useRef<{ x: number; w: number; s: number } | null>(null);
-  const clamp = (w: number) => Math.round(Math.min(max, Math.max(min, w)));
-  return (
-    <div className="tape" style={{ width: width * scale }}>
-      <Ticks length={width} scale={scale} />
-      <button type="button" className="tape__hook" role="slider" aria-label="Preview width in pixels" aria-valuemin={min} aria-valuemax={max} aria-valuenow={width}
-        onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); start.current = { x: e.clientX, w: width, s: scale }; }}
-        onPointerMove={(e) => { const s = start.current; if (s) onChange(clamp(s.w + ((e.clientX - s.x) * 2) / s.s)); }}
-        onPointerUp={() => (start.current = null)} onPointerCancel={() => (start.current = null)}
-        onKeyDown={(e) => { const d = { ArrowLeft: -10, ArrowDown: -10, ArrowRight: 10, ArrowUp: 10, PageDown: -100, PageUp: 100 }[e.key]; if (d) { e.preventDefault(); onChange(clamp(width + d)); } if (e.key === 'Home') onChange(min); if (e.key === 'End') onChange(max); }}>
-        <span>{width}</span>
-      </button>
-    </div>
-  );
-}
 
 export function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -106,11 +113,11 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
   useEffect(() => { ref.current?.showModal(); }, []);
   return (
     <dialog ref={ref} aria-labelledby={id} onClose={onClose} onClick={(e) => e.target === ref.current && ref.current?.close()}>
-      <div className="dialog"><header><h2 id={id}>{title}</h2><button className="btn quiet" onClick={() => ref.current?.close()}>Close</button></header>{children}</div>
+      <div className="dialog"><header><h2 id={id}>{title}</h2><button className="btn btn--quiet btn--small" onClick={() => ref.current?.close()}>Close</button></header>{children}</div>
     </dialog>
   );
 }
-export function CopyButton({ text, children = 'Copy', className = 'btn quiet' }: { text: string | (() => string); children?: ReactNode; className?: string }) {
+export function CopyButton({ text, children = 'Copy', className = 'btn btn--quiet' }: { text: string | (() => string); children?: ReactNode; className?: string }) {
   const [state, set] = useState<'idle' | 'done' | 'failed'>('idle');
   useEffect(() => { if (state === 'idle') return; const t = setTimeout(() => set('idle'), 1800); return () => clearTimeout(t); }, [state]);
   return <button type="button" className={className} onClick={() => navigator.clipboard.writeText(typeof text === 'string' ? text : text()).then(() => set('done'), () => set('failed'))}><span aria-live="polite">{state === 'done' ? 'Copied' : state === 'failed' ? 'Could not copy' : children}</span></button>;

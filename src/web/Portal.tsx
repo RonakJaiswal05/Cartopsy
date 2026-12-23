@@ -42,10 +42,10 @@ export default function Portal({ token }: { token: string }) {
               <p className="portal-shop__score"><b>{now.score}</b> out of 100 on {fmtDate(now.at)}</p>
               {change != null && <p className="portal-shop__change">{changeWord(change)} since the first check on {fmtDate(first.at)}, when it was {first.score}.</p>}
               {s.history.length > 1 && <ScoreChart name={s.name} history={s.history} />}
-              <table className="list portal-shop__history">
+              <table className="table portal-shop__history">
                 <caption>Every check of {s.name}</caption>
-                <thead><tr><th scope="col">Date</th><th scope="col" className="n">Score out of 100</th></tr></thead>
-                <tbody>{[...s.history].reverse().map((h, n) => <tr key={n}><td>{fmtDate(h.at)}</td><td className="n">{h.score}</td></tr>)}</tbody>
+                <thead><tr><th scope="col">Date</th><th scope="col" className="num-col">Score out of 100</th></tr></thead>
+                <tbody>{[...s.history].reverse().map((h, n) => <tr key={n}><td>{fmtDate(h.at)}</td><td className="num-col">{h.score}</td></tr>)}</tbody>
               </table>
             </>}
             <h3>Reports</h3>

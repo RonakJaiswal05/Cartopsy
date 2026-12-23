@@ -1,8 +1,11 @@
-import { StrictMode, lazy, Suspense, Component, type ReactNode } from 'react';
+import { StrictMode, lazy, Suspense, Component, type CSSProperties, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Link, Route, Switch } from 'wouter';
-import '@fontsource-variable/archivo/wdth.css';
-import './app.css';
+import './design/index.css';
+import './legacy.css';
+import './shell.css';
+import './pages.css';
+import { startFx } from './design/fx.js';
 import { Shell, Waiting } from './ui.tsx';
 import Home from './Home.tsx';
 import { Need } from './Gate.tsx';
@@ -27,9 +30,33 @@ const ClientReport = lazy(() => import('./ClientReport.tsx'));
 class Boundary extends Component<{ children: ReactNode }, { error?: Error }> {
   override state: { error?: Error } = {};
   static getDerivedStateFromError(error: Error) { return { error }; }
-  override render() { return this.state.error ? <Shell band={<h1>This page broke</h1>}><p>{this.state.error.message}</p><p><a href={location.pathname}>Load it again</a> or <a href="/">go to the start</a>.</p></Shell> : this.props.children; }
+  override render() {
+    if (!this.state.error) return this.props.children;
+    return (
+      <Shell bare cta={false}><div className="frame oops">
+        <span className="sticker sticker--hot" style={{ '--tilt': '-4deg' } as CSSProperties}><b>We dropped something</b></span>
+        <h1>This page broke</h1>
+        <div className="code"><header><span>What it said</span></header><pre><code>{this.state.error.message}</code></pre></div>
+        <p className="row"><a className="btn" href={location.pathname}>Load it again</a><a className="btn btn--quiet" href="/">Go to the start</a></p>
+      </div></Shell>
+    );
+  }
 }
 
+/** No such page. */
+function Missing() {
+  return (
+    <Shell bare cta={false}><div className="frame oops">
+      <p className="oops__code" aria-hidden="true">404</p>
+      <span className="sticker sticker--hot" style={{ '--tilt': '-4deg' } as CSSProperties} data-fx="slap"><b>Nothing on this shelf</b></span>
+      <h1>Nothing here</h1>
+      <p className="lead">That address does not lead anywhere.</p>
+      <p><Link className="btn" href="/">Go to the start</Link></p>
+    </div></Shell>
+  );
+}
+
+startFx();
 createRoot(document.getElementById('root')!).render(
   <StrictMode><Boundary><Suspense fallback={<Shell><Waiting /></Shell>}>
     <Switch>
@@ -55,7 +82,7 @@ createRoot(document.getElementById('root')!).render(
       <Route path="/terms"><Text slug="terms" /></Route>
       <Route path="/refunds"><Text slug="refunds" /></Route>
       <Route path="/contact"><Text slug="contact" /></Route>
-      <Route><Shell band={<><h1>Nothing here</h1><p className="lead">That address does not lead anywhere.</p><p><Link className="btn" href="/">Go to the start</Link></p></>} /></Route>
+      <Route><Missing /></Route>
     </Switch>
   </Suspense></Boundary></StrictMode>,
 );

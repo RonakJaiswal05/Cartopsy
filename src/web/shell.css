@@ -1,0 +1,80 @@
+/*
+ * What the React shell adds to the design system: the phone menu of the bar, the mark drawn with tokens,
+ * the frame a page's children sit in, and a few form parts the old pages and the new ones share.
+ * Tokens only. No colour is written out here.
+ */
+
+/* ---------- The mark ---------- */
+.brand__mark { overflow: visible; }
+.brand__tag { fill: var(--hot); stroke: var(--ink); }
+.brand__peel { fill: var(--sheet); stroke: var(--ink); }
+.brand__one { fill: var(--on-tag); }
+
+/* ---------- The bar ---------- */
+.bar__menu { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; background: var(--sheet); color: var(--ink); border: var(--line) solid var(--ink); border-radius: var(--r-1); font: 700 1.1875rem/1 var(--display); letter-spacing: .05em; text-transform: uppercase; cursor: pointer; }
+.bar__menu i { position: relative; width: 20px; height: 2.5px; background: currentColor; transition: background var(--fast); }
+.bar__menu i::before, .bar__menu i::after { content: ''; position: absolute; inset: 0; background: var(--ink); transition: translate var(--base) var(--out), rotate var(--base) var(--out); }
+.bar__menu i::before { translate: 0 -7px; }
+.bar__menu i::after { translate: 0 7px; }
+.bar__menu[aria-expanded='true'] { background: var(--ink); color: var(--paper); }
+.bar__menu[aria-expanded='true'] i { background: transparent; }
+.bar__menu[aria-expanded='true'] i::before { translate: 0; rotate: 45deg; background: var(--paper); }
+.bar__menu[aria-expanded='true'] i::after { translate: 0; rotate: -45deg; background: var(--paper); }
+.bar nav .bar__out { font: 600 var(--t-small) var(--text); letter-spacing: 0; text-transform: none; text-decoration: underline; }
+.bar nav .bar__out:hover { background: none; color: var(--ink); text-decoration-thickness: 3px; }
+
+/* On a phone the links are a menu: a sheet under the bar, one big link a line. */
+@media (max-width: 899px) {
+  .bar nav { display: none; }
+  .bar[data-open] nav { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; position: absolute; inset: 100% calc(var(--gutter) * -1) auto; margin: 0; padding: var(--s2) var(--gutter) var(--s5); max-height: calc(100svh - 60px); overflow-y: auto; background: var(--paper); border-bottom: var(--thick) solid var(--ink); box-shadow: 0 18px 0 -10px var(--hot); }
+  .bar[data-open] nav a:not(.bar__out) { min-height: 54px; padding: 0 var(--s2); font-size: 2rem; border-radius: 0; border-bottom: 2px dashed var(--hair); }
+  .bar[data-open] nav a[aria-current='page'] { rotate: none; box-shadow: none; border-bottom-color: transparent; }
+  .bar[data-open] nav .bar__out { justify-self: start; min-height: 48px; margin-top: var(--s3); padding-inline: var(--s2); }
+}
+/* A narrow bar with a credits chip: the name stays whole, the chip and the button give way. */
+@media (max-width: 479px) {
+  .bar { gap: 0 var(--s2); }
+  .bar:has(.bar__credits) .brand { font-size: 1.25rem; gap: 7px; }
+  .bar:has(.bar__credits) .brand svg { width: 28px; height: 28px; }
+  .bar:has(.bar__credits) .bar__menu { padding: 0 11px; }
+  .bar:has(.bar__credits) .bar__menu span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+@media (max-width: 359px) { .bar__word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
+@media (min-width: 900px) {
+  .bar__menu { display: none; }
+  .bar nav { flex-wrap: wrap; align-items: center; }
+  .bar nav .bar__out { margin-left: var(--s2); }
+  .bar__side:empty, .bar__side:not(:has(.bar__credits)) { display: none; }
+}
+@media (min-width: 900px) and (max-width: 1179px) { .bar nav a { padding-inline: 7px; font-size: 1.0625rem; } }
+
+/* ---------- The page under its opening ---------- */
+main { display: block; min-height: 60svh; }
+.inner { padding-block: var(--s7) var(--s9); }
+.inner > section + section, .inner > section + .card, .inner > .card + section { margin-top: var(--s8); }
+.opener > .eyebrow + h1 { margin-top: 0; }
+.opener > p:last-child, .opener > :last-child { margin-bottom: 0; }
+.opener .row { margin-top: var(--s5); }
+main > .frame > .waiting, main > .frame > .problem { margin-block: var(--s6); }
+
+/* ---------- Form parts ---------- */
+fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+legend { padding: 0; margin-bottom: 6px; font: 600 var(--t-micro)/1.3 var(--mono); letter-spacing: .08em; text-transform: uppercase; }
+.numbox { display: flex; align-items: center; gap: 8px; }
+.numbox input { min-width: 0; }
+/* A choice of one, made of radio buttons: the chosen one is inked. */
+.seg > label { position: relative; display: inline-flex; align-items: center; }
+.seg > label > input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.seg > label:has(:checked) { background: var(--ink); color: var(--paper); }
+.seg > label:has(:focus-visible) { outline: 3px solid var(--focus); outline-offset: -5px; }
+
+/* Lists of what you get and what you do not. The mark is drawn, the words say it. */
+.haves, .nots { list-style: none; margin: 0 0 var(--s4); padding: 0; display: grid; gap: 8px; }
+.haves > li, .nots > li { position: relative; padding-left: 28px; max-width: none; }
+.haves > li::before { content: ''; position: absolute; left: 2px; top: .42em; width: 14px; height: 8px; border: solid var(--mint-ink); border-width: 0 0 3px 3px; rotate: -45deg; }
+.nots > li::before { content: ''; position: absolute; left: 2px; top: .7em; width: 14px; height: 3px; background: var(--ink-2); }
+
+/* Hidden text must not count as a region that scrolls, however big its face is. */
+.sr { overflow: clip; }
+/* Asked for less motion: nothing moves at all, not even for a hundredth of a millisecond. */
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: 0s !important; animation-duration: 0s !important; } }

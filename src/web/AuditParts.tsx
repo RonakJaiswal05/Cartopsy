@@ -54,10 +54,10 @@ export function Issues({ a, x, inside }: { a: Audit; x: Inspection; inside: bool
   return (
     <>
       <div className="inspect">
-        <section className="sheet mat" aria-label="Screenshots with the issues marked">
+        <section className="sheet ink-band" aria-label="Screenshots with the issues marked">
           <div className="sheet__tools">
-            <div className="tabs" role="group" aria-label="Page">{kinds.map((k) => <button key={k} aria-pressed={k === at.page} onClick={() => setAt({ ...at, page: k })}>{{ home: 'Home', collection: 'Collection', product: 'Product', cart: 'Cart' }[k]}</button>)}</div>
-            <div className="tabs" role="group" aria-label="Device">{(['phone', 'desktop'] as const).map((d) => <button key={d} aria-pressed={d === at.device} onClick={() => setAt({ ...at, device: d })}>{d === 'phone' ? 'Phone' : 'Desktop'}</button>)}</div>
+            <div className="seg" role="group" aria-label="Page">{kinds.map((k) => <button key={k} aria-pressed={k === at.page} onClick={() => setAt({ ...at, page: k })}>{{ home: 'Home', collection: 'Collection', product: 'Product', cart: 'Cart' }[k]}</button>)}</div>
+            <div className="seg" role="group" aria-label="Device">{(['phone', 'desktop'] as const).map((d) => <button key={d} aria-pressed={d === at.device} onClick={() => setAt({ ...at, device: d })}>{d === 'phone' ? 'Phone' : 'Desktop'}</button>)}</div>
           </div>
           {shot ? <Drawing file={shot.file} w={shot.w} h={shot.h} device={at.device} regions={regions} active={open} onPick={(id) => { const i = a.issues.find((y) => y.id === id); if (i) show(i, true); }} alt={`${pageName[at.page]} on a ${at.device}`} /> : <p className="empty pad">No screenshot of this page.</p>}
         </section>
@@ -85,7 +85,7 @@ export function Issues({ a, x, inside }: { a: Audit; x: Inspection; inside: bool
         </section>
       </div>
       <div className="twocol">
-        {a.strengths.length > 0 && <section className="sheet-card"><h2>Keep these</h2><ul className="keep" role="list">{a.strengths.map((s) => <li key={s.title}><b>{s.title}</b>{s.quote && <q>{s.quote}</q>}<span>{s.detail}</span> <small><PageLink p={s.page} /></small></li>)}</ul></section>}
+        {a.strengths.length > 0 && <section className="card"><h2>Keep these</h2><ul className="keep" role="list">{a.strengths.map((s) => <li key={s.title}><b>{s.title}</b>{s.quote && <q>{s.quote}</q>}<span>{s.detail}</span> <small><PageLink p={s.page} /></small></li>)}</ul></section>}
         <Checked a={a} x={x} />
       </div>
     </>
@@ -95,7 +95,7 @@ export function Issues({ a, x, inside }: { a: Audit; x: Inspection; inside: bool
 function Checked({ a, x }: { a: Audit; x: Inspection }) {
   const { claims, held, dropped } = a.checked;
   return (
-    <section className="sheet-card">
+    <section className="card">
       <h2>How we checked Claude</h2>
       <p>Claude can be wrong. So a program looked up everything it quoted, and searched for everything it said was missing. <b>{held} of {claims} claims held up.</b> {dropped.length ? `${dropped.length} did not, and ${dropped.length === 1 ? 'was' : 'were'} left out.` : 'Nothing had to be left out.'}</p>
       {dropped.length > 0 && <details><summary>See what was left out</summary><ul className="dropped">{dropped.map((d, i) => <li key={i}><b>{d.what}</b> {d.reason}</li>)}</ul></details>}
@@ -111,9 +111,9 @@ export const Rewrites = ({ a }: { a: Audit }) => (
     <h2 id="rw-h">Words to paste in</h2>
     <p className="under">Written from facts we found in the shop. A <mark className="gap">[gap]</mark> is something only you know.</p>
     <ol className="rewrites" role="list">{a.rewrites.map((r, i) => (
-      <li key={i} className="sheet-card">
+      <li key={i} className="card">
         <header><h3>{r.place}</h3><small><PageLink p={r.page} /></small></header>
-        <div className="swap"><div><h4>Now</h4><p>{r.before}</p></div><div><h4>Instead</h4><p className="lines"><Gaps text={r.after} /></p></div></div>
+        <div className="oldswap"><div><h4>Now</h4><p>{r.before}</p></div><div><h4>Instead</h4><p className="lines"><Gaps text={r.after} /></p></div></div>
         <Unsure figures={r.unsure} />
         <footer><p>{r.why}</p><CopyButton text={r.after} className="btn">Copy the new text</CopyButton></footer>
       </li>))}</ol>
@@ -128,8 +128,8 @@ export function Doubts({ a }: { a: Audit }) {
     <section aria-labelledby="db-h">
       <h2 id="db-h">What shoppers ask themselves before they pay</h2>
       <p className="under">{order.map((o) => `${a.doubts.filter((d) => d.answer === o).length} ${o}`).join(', ')}.</p>
-      <ul className="doubts" role="list">{sorted.map((d) => (
-        <li key={d.question} className="sheet-card">
+      <ul className="olddoubts" role="list">{sorted.map((d) => (
+        <li key={d.question} className="card">
           <span className={`pill pill--${state[d.answer][0]}`}>{state[d.answer][1]}</span>
           <h3>{d.question}</h3>
           {d.quote && d.page && <p><q>{d.quote}</q> <small><PageLink p={d.page} /></small></p>}
@@ -145,7 +145,7 @@ export const TestIdeas = ({ a, inside }: { a: Audit; inside: boolean }) => (
     <h2 id="ti-h">Worth testing</h2>
     <p className="under">Changes that could go either way. Everything else in this audit is safe to just do.</p>
     <ul className="ideas" role="list">{a.tests.map((t) => (
-      <li key={t.name} className="sheet-card">
+      <li key={t.name} className="card">
         <h3>{t.name}</h3>
         <p>{t.because}</p>
         <dl><div><dt>Change</dt><dd>{t.change}</dd></div><div><dt>What should happen</dt><dd>{t.expect}</dd></div><div><dt>Count</dt><dd>Visitors who {t.measure === 'cart' ? 'add something to the cart' : 'order'}</dd></div></dl>

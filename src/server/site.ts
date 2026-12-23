@@ -71,12 +71,13 @@ const PRIVATE: [name: string, pattern: RegExp][] = [
 ];
 /** Answered by the API, not by a page. They are marked so that a link to one of them is never indexed. */
 const NOT_PAGES = /^\/(api|shots|demo-cdn|collect|login|hooks|preview-frame|site)(\/|$)|^\/r\/[\w-]+\/report\.pdf$/;
-const ICONS = { svg: ['/brand/favicon.svg', '/brand/icon.svg', '/icon.svg'], png192: ['/brand/icon-192.png'], png512: ['/brand/icon-512.png'], apple: ['/brand/apple-touch-icon.png'], mask: ['/brand/icon-maskable.png'] };
-const SOCIAL = '/brand/social.png';
+const ICONS = { svg: ['/brand/favicon.svg', '/brand/icon.svg', '/icon.svg'], png192: ['/brand/icon-192.png'], png512: ['/brand/icon-512.png'], apple: ['/brand/apple-touch-icon.png'], mask: ['/brand/icon-maskable-512.png', '/brand/icon-maskable.png'] };
+/** The picture a shared link shows, 1200 by 630. The first of these that exists is used. */
+const SOCIALS = ['/brand/og.jpg', '/brand/social.png'];
 /** Browsers all start with Mozilla/. Programs mostly say what they are. */
 const BOT = /bot|crawl|spider|slurp|preview|monitor|uptime|curl|wget|python|headless|lighthouse|http|scrap|fetch/i;
 /** Hidden for browsers that run scripts, so the app does not flash the plain version first. A reader without scripts gets it as it is. */
-const STYLE = '<style>@media (scripting:enabled){[data-static=app]{visibility:hidden}}[data-static]{max-width:46rem;margin:0 auto;padding:1.25rem 1rem 4rem}[data-static] nav a{display:inline-block;margin:0 1rem .4rem 0}</style>';
+const STYLE = '<style>@media (scripting:enabled){[data-static=app]{visibility:hidden}}[data-static]{max-width:80rem;margin:0 auto;padding:1.25rem 1rem 4rem}[data-static] nav a{display:inline-block;margin:0 1rem .4rem 0}</style>';
 
 const sectionLabel = (file: string) => (file === 'sw-faq' ? 'questions and answers' : file.replace(/^sw-/, '').replace(/-/g, ' '));
 const xml = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -150,12 +151,27 @@ export function site(o: SiteOptions): Site {
   const publicPaths = () => { const { facts, pages } = current(); return [...appPages(facts), ...pages].map((p) => p.path).filter((p) => find(p).kind === 'public'); };
 
   /* ---------- the head ---------- */
-  const pngSize = (path: string): [number, number] | null => { try { const b = readFileSync(join(o.assets!, `.${path}`)); return b.subarray(1, 4).toString() === 'PNG' ? [b.readUInt32BE(16), b.readUInt32BE(20)] : null; } catch { return null; } };
+  /** Width and height of a PNG or a JPEG, read from the file itself. */
+  const imageSize = (path: string): [number, number] | null => {
+    try {
+      const b = readFileSync(join(o.assets!, `.${path}`));
+      if (b.subarray(1, 4).toString() === 'PNG') return [b.readUInt32BE(16), b.readUInt32BE(20)];
+      if (b[0] !== 0xff || b[1] !== 0xd8) return null;
+      for (let i = 2; i + 9 < b.length;) { // JPEG: walk the segments to the frame header, which holds the size.
+        if (b[i] !== 0xff) return null;
+        const m = b[i + 1]!;
+        if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) return [b.readUInt16BE(i + 7), b.readUInt16BE(i + 5)];
+        i += 2 + b.readUInt16BE(i + 2);
+      }
+      return null;
+    } catch { return null; }
+  };
+  const social = () => first(SOCIALS);
   const verify = (v: string | undefined) => (v && /^[\w-]{6,120}$/.test(v) ? v : null);
   const head = (found: Found, path: string, template: string): string => {
     const { facts } = current(), p = found.page, indexed = found.kind === 'public';
     const title = !p ? facts.brand : p.slug === 'home' ? p.title : `${p.title} | ${facts.brand}`, description = p?.description ?? '';
-    const url = origin + (path === '/' ? '/' : path), image = origin + SOCIAL, size = has(SOCIAL) ? pngSize(SOCIAL) : null;
+    const url = origin + (path === '/' ? '/' : path), shown = social(), image = origin + (shown ?? SOCIALS.at(-1)!), size = shown ? imageSize(shown) : null;
     const meta = (name: string, content: string, key = 'name') => `<meta ${key}="${name}" content="${esc(content)}">`;
     const lines = [
       `<title>${esc(title)}</title>`,
@@ -176,10 +192,10 @@ export function site(o: SiteOptions): Site {
     if (!/rel=["']manifest["']/i.test(template)) lines.push('<link rel="manifest" href="/site.webmanifest">');
     if (!/name=["']theme-color["']/i.test(template)) lines.push(meta('theme-color', themeOf(template)));
     lines.push(STYLE);
-    if (indexed && p) lines.push(ldScript(graph(facts, { page: found.text ? p : undefined, path, name: p.title, description, logo: first(ICONS.png512) ?? png ?? svg, image: has(SOCIAL) ? SOCIAL : null })));
+    if (indexed && p) lines.push(ldScript(graph(facts, { page: found.text ? p : undefined, path, name: p.title, description, logo: first(ICONS.png512) ?? png ?? svg, image: social() })));
     return lines.join('\n    ');
   };
-  const themeOf = (template: string) => template.match(/<meta\s+name=["']theme-color["']\s+content=["'](#[0-9a-f]{3,8})["']/i)?.[1] ?? '#0e5445';
+  const themeOf = (template: string) => template.match(/<meta\s+name=["']theme-color["']\s+content=["'](#[0-9a-f]{3,8})["']/i)?.[1] ?? '#f2f1ea';
 
   /* ---------- the body for readers without scripts ---------- */
   const body = (found: Found): string => {
@@ -270,7 +286,7 @@ export function site(o: SiteOptions): Site {
   const securityContact = () => { const v = clean(env.SECURITY_CONTACT, 200); return v && /^(https:\/\/|mailto:)[^\s]+$/.test(v) ? v : mailOk ? `mailto:${email}` : null; };
   const manifest = (template: string | null) => {
     const { facts: f } = current(), icons = [[first(ICONS.png192), '192x192', 'image/png', 'any'], [first(ICONS.png512), '512x512', 'image/png', 'any'], [first(ICONS.mask), '512x512', 'image/png', 'maskable'], [first(ICONS.svg), 'any', 'image/svg+xml', 'any']] as const;
-    return JSON.stringify({ name: f.brand, short_name: f.brand, description: describe(f), id: '/', start_url: '/', scope: '/', display: 'minimal-ui', lang: 'en', theme_color: themeOf(template ?? ''), background_color: '#ffffff', icons: icons.filter(([src]) => src).map(([src, sizes, type, purpose]) => ({ src, sizes, type, purpose })) });
+    return JSON.stringify({ name: f.brand, short_name: f.brand, description: describe(f), id: '/', start_url: '/', scope: '/', display: 'minimal-ui', lang: 'en', theme_color: themeOf(template ?? ''), background_color: '#f2f1ea', icons: icons.filter(([src]) => src).map(([src, sizes, type, purpose]) => ({ src, sizes, type, purpose })) });
   };
   const templateNow = () => { try { return o.assets ? readFileSync(join(o.assets, 'index.html'), 'utf8') : null; } catch { return null; } };
 

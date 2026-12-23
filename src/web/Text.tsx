@@ -3,12 +3,12 @@
  * The words are not here. They live in src/server/site/content.ts, and the server has already written
  * them into the page, as HTML for readers without scripts and as data next to it. This draws the same
  * blocks with the same markup, so what a crawler reads and what a person sees cannot drift apart.
- * Plain structure on purpose: the look is the design's business (text.css holds only what reading needs).
+ * The look comes from the design system (.opener, .toc.receipt, .prose, .faq, .steps, .table); text.css only fits them together.
  */
 import { Fragment, useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'wouter';
 import { BRAND } from '../brand.ts';
-import { pieces, type Block, type Page } from '../server/site/content.ts';
+import { contents, pieces, plain, type Block, type Page } from '../server/site/content.ts';
 import { Problem, Shell, Waiting } from './ui.tsx';
 import './text.css';
 
@@ -41,15 +41,30 @@ export function Blocks({ blocks }: { blocks: Block[] }) {
       case 'h2': return <h2 key={i} id={b.id}><Inline text={b.text} /></h2>;
       case 'h3': return <h3 key={i} id={b.id}><Inline text={b.text} /></h3>;
       case 'p': return <p key={i}><Inline text={b.text} /></p>;
-      case 'note': return <p key={i} className="note" role="note"><Inline text={b.text} /></p>;
+      case 'note': return <p key={i} className="note callout callout--sun" role="note"><Inline text={b.text} /></p>;
       case 'ul': return <ul key={i}>{b.items.map((x, n) => <li key={n}><Inline text={x} /></li>)}</ul>;
       case 'ol': return <ol key={i}>{b.items.map((x, n) => <li key={n}><Inline text={x} /></li>)}</ol>;
       case 'dl': return <dl key={i}>{b.items.map(([term, meaning], n) => <div key={n}><dt><Inline text={term} /></dt><dd><Inline text={meaning} /></dd></div>)}</dl>;
-      case 'steps': return <ol key={i} className="steps">{b.items.map((s, n) => <li key={n}><h3><Inline text={s.name} /></h3><p><Inline text={s.text} /></p></li>)}</ol>;
-      case 'qa': return <div key={i} className="qa">{b.items.map((x) => <section key={x.id} id={x.id}><h3><Inline text={x.q} /></h3><p><Inline text={x.a} /></p></section>)}</div>;
-      case 'table': return <div key={i} className="scroll"><table><caption><Inline text={b.caption} /></caption><thead><tr>{b.head.map((h, n) => (h ? <th key={n} scope="col"><Inline text={h} /></th> : <td key={n} />))}</tr></thead><tbody>{b.rows.map((r, n) => <tr key={n}>{r.map((c, k) => (k ? <td key={k}><Inline text={c} /></td> : <th key={k} scope="row"><Inline text={c} /></th>))}</tr>)}</tbody></table></div>;
+      case 'steps': return <ol key={i} className="steps">{b.items.map((s, n) => <li key={n}><div><h3><Inline text={s.name} /></h3><p><Inline text={s.text} /></p></div></li>)}</ol>;
+      case 'qa': return <div key={i} className="qa faq">{b.items.map((x) => <details key={x.id} id={x.id}><summary><h3><Inline text={x.q} /></h3></summary><p><Inline text={x.a} /></p></details>)}</div>;
+      case 'table': return <div key={i} className="scroll"><table className="table table--stack"><caption><Inline text={b.caption} /></caption><thead><tr>{b.head.map((h, n) => (h ? <th key={n} scope="col"><Inline text={h} /></th> : <td key={n} />))}</tr></thead><tbody>{b.rows.map((r, n) => <tr key={n}>{r.map((c, k) => (k ? <td key={k} data-label={plain(b.head[k] ?? '')}><Inline text={c} /></td> : <th key={k} scope="row"><Inline text={c} /></th>))}</tr>)}</tbody></table></div>;
     }
   })}</>;
+}
+/** The whole article, with the same markup as articleHtml in src/server/site/render.ts: the opening, the contents as a receipt, the text. */
+export function Article({ page, className = '' }: { page: Pick<Page, 'h1' | 'lead' | 'blocks'>; className?: string }) {
+  const parts = contents(page.blocks);
+  return (
+    <article className={`text ${className}`.trim()}>
+      <header className="opener"><h1><Inline text={page.h1} /></h1>{page.lead && <p className="lead"><Inline text={page.lead} /></p>}</header>
+      {parts.length > 1 ? (
+        <div className="grid text__body">
+          <aside className="span-4"><nav className="toc receipt" aria-label="On this page"><p className="receipt__title">Contents</p><hr /><ol>{parts.map((x) => <li key={x.id}><a href={`#${x.id}`}>{x.text}</a></li>)}</ol></nav></aside>
+          <div className="prose span-8"><Blocks blocks={page.blocks} /></div>
+        </div>
+      ) : <div className="prose text__body"><Blocks blocks={page.blocks} /></div>}
+    </article>
+  );
 }
 
 /** After moving here inside the app, the tab and what a share button reads should name this page, as the server does on a fresh load. */
@@ -59,8 +74,11 @@ function useHead(page?: Page) {
     document.title = `${page.title} | ${BRAND.name}`;
     document.querySelector('meta[name="description"]')?.setAttribute('content', page.description);
     document.querySelector('link[rel="canonical"]')?.setAttribute('href', location.origin + page.path);
-    const at = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1)));
-    if (at) at.scrollIntoView();
+    // A link to one question opens it and lands on it.
+    const land = () => { const at = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1))); if (!at) return; if (at instanceof HTMLDetailsElement) at.open = true; at.scrollIntoView(); };
+    land();
+    addEventListener('hashchange', land);
+    return () => removeEventListener('hashchange', land);
   }, [page]);
 }
 
@@ -68,14 +86,12 @@ export default function Text({ slug, className = '' }: { slug: TextSlug; classNa
   const { page, error } = usePage(slug);
   useHead(page);
   return (
-    <Shell>
-      {error ? <Problem>{error}</Problem> : !page ? <Waiting /> : (
-        <article className={`text ${className}`.trim()}>
-          <header><h1><Inline text={page.h1} /></h1>{page.lead && <p className="lead"><Inline text={page.lead} /></p>}</header>
-          <Blocks blocks={page.blocks} />
-        </article>
-      )}
-      <nav className="text-more" aria-label="About this site">{MORE.filter(([href]) => href !== `/${slug}`).map(([href, text]) => <Link key={href} href={href}>{text}</Link>)}</nav>
+    <Shell bare>
+      <div className="readbar" aria-hidden="true" />
+      <div className="frame text-page">
+        {error ? <Problem>{error}</Problem> : !page ? <Waiting /> : <Article page={page} className={className} />}
+        <nav className="text-more" aria-label="About this site"><span className="eyebrow">More to read</span>{MORE.filter(([href]) => href !== `/${slug}`).map(([href, text]) => <Link key={href} href={href}>{text}</Link>)}</nav>
+      </div>
     </Shell>
   );
 }

@@ -1,0 +1,114 @@
+/*
+ * Layout of the pages of wave 1: home, plans, after paying, the gates, sales, the 404 and the code card.
+ * Only how the parts of the design system sit together on these pages. Tokens only, no colour is written out.
+ */
+
+/* ---------- Home ---------- */
+.home__h { max-width: 16ch; margin-bottom: var(--s6); }
+.section > .frame > h2.h1 { margin-bottom: var(--s4); }
+.section > .frame > h2.home__h { margin-bottom: var(--s6); }
+.hero .lead { margin-bottom: var(--s2); }
+.hero .ask .note { margin: var(--s2) 0 0; max-width: 60ch; }
+.hero__stuck--a { right: 2%; top: 4%; max-width: min(21rem, 24vw); }
+.hero__stuck--b { right: 9%; top: 58%; }
+.story .receipt { justify-self: start; width: min(100%, 380px); }
+.story .todo { justify-self: start; }
+.story__step .lead { font-size: var(--t-body); }
+.home__more { margin: var(--s3) 0 0; }
+.home__get { margin-top: var(--s6); align-items: start; }
+.home__get > article { display: grid; gap: var(--s3); align-content: start; justify-items: start; }
+.home__get > article > p { margin: 0; }
+.home__get > article > :is(.swap, .doubts, .proof) { justify-self: stretch; }
+.home__get h3 { margin: 0; }
+.home__swap { padding: 0; border: 0; grid-template-columns: minmax(0, 1fr); }
+.home__get .doubts { gap: var(--s3); }
+.home__get .doubt__a p { margin: 0; }
+.home__rows { margin-top: var(--s5); }
+.home__rows .rows__item { align-items: center; padding-block: var(--s5); }
+.home__go { margin: var(--s4) 0 0; max-width: none; }
+.home__vs { margin-top: var(--s7); align-items: end; gap: var(--s5); }
+.home__vs h2 { margin-bottom: var(--s2); }
+.home__vs .lead { margin: 0; }
+.ink-band .duel .lead { margin: 0; }
+@media (min-width: 760px) { .ink-band .duel { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); } }
+
+/* ---------- Plans ---------- */
+.plans__opener { border-bottom: 0; padding-bottom: var(--s5); }
+.plans__opener h1 { max-width: 14ch; }
+.plans__note { margin: var(--s6) 0 0; max-width: 70ch; }
+.plans__error { margin: var(--s5) 0 0; }
+.plan__body .barcode { margin-top: auto; }
+.plan__body > .btn { margin-top: var(--s2); }
+.wallet { position: relative; max-width: 460px; }
+.wallet .receipt { max-width: none; }
+.wallet h2 { font-size: 2.25rem; }
+.wallet .wallet__h { margin: var(--s3) 0 var(--s2); font: 600 var(--t-micro)/1.3 var(--mono); letter-spacing: .08em; text-transform: uppercase; text-align: left; color: var(--ink-2); }
+.wallet__left { font-size: 1.5rem; }
+.wallet__left b { font-size: 2.25rem; }
+.wallet__do { margin: var(--s3) 0; gap: var(--s2); }
+.wallet__other { margin-top: var(--s3); padding-top: var(--s3); border-top: 2px dashed var(--hair); }
+.wallet__stamp { position: absolute; right: 6px; top: -16px; z-index: 1; margin: 0; pointer-events: none; }
+.wallet .codecard { margin-block: var(--s3); }
+.wallet .haves { font-family: var(--text); }
+.myaudits dt > span { display: grid; }
+.myaudits small { color: var(--ink-2); }
+.myaudits .is-bad { color: var(--hot-ink); font-weight: 700; }
+.codeform { display: grid; gap: var(--s2); margin-block: var(--s3); }
+.codeform > div { display: flex; flex-wrap: wrap; gap: var(--s2); }
+.codeform input { flex: 1 1 220px; font-family: var(--mono); text-transform: uppercase; }
+.differ { margin-top: var(--s5); align-items: start; }
+.differ .card { display: grid; gap: var(--s3); justify-items: start; }
+.differ .card h3 { font: 700 var(--t-4)/1.25 var(--text); text-transform: none; letter-spacing: 0; margin: var(--s2) 0 0; }
+.differ .card > :is(ul, p) { margin: 0; }
+
+/* ---------- The access code ---------- */
+.codecard pre { padding: var(--s5) var(--s4); white-space: normal; text-align: center; max-height: none; }
+.codecard code { font: 700 clamp(1.125rem, 4.6vw, 1.625rem)/1.5 var(--mono); letter-spacing: .06em; }
+.codecard code span { display: inline-block; }
+.codecard__foot { padding: 0 var(--s4) var(--s4); }
+
+/* ---------- After paying ---------- */
+.paid { padding-block: var(--s7) var(--s9); }
+.paid h1 { font-size: var(--t-2); margin-bottom: var(--s4); }
+.paid h2 { font-size: var(--t-3); margin-top: var(--s7); }
+.paid > .code, .paid > .problem { margin-block: var(--s5); }
+.done__paper { position: relative; display: grid; justify-items: center; margin-block: var(--s7) var(--s6); }
+.done__receipt { width: min(100%, 380px); margin-inline: auto; }
+.paid > .done__receipt { margin-block: var(--s6); }
+.done__receipt .skel { display: block; margin-block: var(--s3); }
+.done__pack { text-transform: capitalize; }
+.done__paid { position: absolute; right: max(-6px, 50% - 300px); bottom: -26px; font-size: clamp(2.75rem, 10vw, 4.5rem); pointer-events: none; }
+.done__stamp { margin: var(--s4) 0 var(--s6); }
+.orderid { margin-top: var(--s6); overflow-wrap: anywhere; }
+
+/* ---------- Gates ---------- */
+.gate__go { margin-top: var(--s5); }
+.gate .haves { margin: 0; }
+.gate:focus { outline: none; }
+.confirmshop { display: grid; padding: var(--s3) var(--s4); background: var(--wash); border-left: 8px solid var(--sun); overflow-wrap: anywhere; }
+
+/* ---------- Sales ---------- */
+.sales__top { display: grid; gap: var(--s5); align-items: start; }
+@media (min-width: 900px) { .sales__top { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); } }
+.sales__top .measures { margin: 0; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 479px) { .sales__top .measures { grid-template-columns: minmax(0, 1fr); } }
+.spent { display: grid; gap: var(--s3); }
+.spent p { margin: 0; }
+.spent__line { font-size: var(--t-lead); }
+.spent__line b { font: 900 2.5rem/1 var(--display); }
+.make { display: grid; gap: var(--s5); }
+@media (min-width: 900px) { .make { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); } }
+.make form { display: grid; gap: var(--s4); justify-items: start; }
+.make__two { display: grid; gap: var(--s4); width: 100%; }
+@media (min-width: 560px) { .make__two { grid-template-columns: 140px minmax(0, 1fr); } }
+.inner .table .row { gap: var(--s2); }
+.inner .table small { display: block; color: var(--ink-2); }
+.inner .table .stamp { font-size: .875rem; border-width: 2px; padding: 2px 6px 3px; margin-left: 6px; }
+.inner .table tr.is-off > :not(:last-child) { color: var(--ink-2); }
+
+/* ---------- Nothing here, and a page that broke ---------- */
+.oops .sticker { justify-self: start; }
+.oops h1 { font-size: var(--t-2); }
+.oops .lead { margin: 0; }
+.oops .code { max-width: 720px; }
+@media (max-width: 639px) { .inner .table--stack td:not([data-label]) { display: block; text-align: left; } .inner .table--stack td:not([data-label]) .row { margin-top: var(--s2); } }

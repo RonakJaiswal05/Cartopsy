@@ -179,10 +179,10 @@ export function ScoreChart({ name, runs }: { name: string; runs: WatchRun[] }) {
     <details className="watch__table">
       <summary>Show the scores as a table<span className="sr"> for {name}</span></summary>
       <Scroll>
-        <table className="list">
+        <table className="table">
           <caption className="sr">Scores of {name} at every check, newest first</caption>
-          <thead><tr><th scope="col">Checked on</th><th scope="col" className="n">Score out of 100</th><th scope="col" className="n">Problems</th><th scope="col">Report</th></tr></thead>
-          <tbody>{[...runs].reverse().map((r) => <tr key={r.id}><th scope="row">{fmtDate(r.at)}</th><td className="n">{r.checks}</td><td className="n">{r.findings}</td><td><Link href={`/i/${r.id}`}>Open<span className="sr"> the report of {fmtDate(r.at)}</span></Link></td></tr>)}</tbody>
+          <thead><tr><th scope="col">Checked on</th><th scope="col" className="num-col">Score out of 100</th><th scope="col" className="num-col">Problems</th><th scope="col">Report</th></tr></thead>
+          <tbody>{[...runs].reverse().map((r) => <tr key={r.id}><th scope="row">{fmtDate(r.at)}</th><td className="num-col">{r.checks}</td><td className="num-col">{r.findings}</td><td><Link href={`/i/${r.id}`}>Open<span className="sr"> the report of {fmtDate(r.at)}</span></Link></td></tr>)}</tbody>
         </table>
       </Scroll>
     </details>

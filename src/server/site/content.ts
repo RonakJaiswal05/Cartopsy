@@ -68,6 +68,8 @@ export function pieces(text: string): Piece[] {
 }
 /** A text as plain words, for descriptions and structured data. A gap stays visible. */
 export const plain = (text: string) => pieces(text).map((p) => (typeof p === 'string' ? p : 'a' in p ? p.text : 'b' in p ? p.b : 'code' in p ? p.code : `[${p.gap}]`)).join('');
+/** The parts of a page that a list of contents can point to: its second-level headings that have an id. */
+export const contents = (blocks: Block[]) => blocks.flatMap((b) => (b.t === 'h2' && b.id ? [{ id: b.id, text: plain(b.text) }] : []));
 const and = (names: string[]) => names.join(', ').replace(/, ([^,]*)$/, ' and $1');
 const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 /** Every text of a block, whatever its shape. */

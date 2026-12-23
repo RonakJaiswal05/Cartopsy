@@ -4,6 +4,7 @@ import http from 'node:http';
 import { rmSync } from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
+import { BRAND } from '../src/brand.ts';
 
 const PORT = 5390, HOME = `http://localhost:${PORT}`, PASSWORD = 'a long test password', DATA = 'test-results/hosted-data';
 let server: ChildProcess, output = '';
@@ -26,7 +27,7 @@ test('bad addresses do not stop it', async () => {
 test('asks for the password, then works, and a client report needs none', async ({ page, browser }) => {
   test.setTimeout(150_000);
   await page.goto(HOME);
-  await expect(page.getByRole('heading', { name: 'Log in to Storewright' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: `Log in to ${BRAND.name}` })).toBeVisible();
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   await page.getByLabel('Password').fill('not the password');
   await page.getByRole('button', { name: 'Log in' }).click();

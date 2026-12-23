@@ -12,7 +12,8 @@ import { useInspect } from './Home.tsx';
 import OpenShop, { Padlock } from './OpenShop.tsx';
 import ShareDialog from './Share.tsx';
 import { loadWallet } from './wallet.ts';
-import { CopyButton, DownTicks, fmtBytes, fmtMs, fmtTime, NumberBox, num, pageName, pct, Problem, Prose, Shell, Ticks, useAccess, useTitle, Waiting, Scroll } from './ui.tsx';
+import { DownTicks, Ticks } from './legacy.tsx';
+import { CopyButton, fmtBytes, fmtMs, fmtTime, NumberBox, num, pageName, pct, Problem, Prose, Shell, useAccess, useTitle, Waiting, Scroll } from './ui.tsx';
 
 /** Someone without a credit gets most findings with their title and weight only. The rest never leaves the server. */
 export type Seen = Inspection & { locked?: number };
@@ -40,7 +41,7 @@ function Progress({ job }: { job: Job }) {
       <h1>Reading {job.host}</h1>
       <p className="lead">{job.status === 'queued' ? 'Waiting for its turn.' : 'This takes one to three minutes. Pages are opened one at a time, so the shop does not notice.'}</p>
       <div className="measuring__track"><div className="measuring__tape" style={{ width: `${share * 100}%` }}><Ticks length={2400} height={46} /></div></div>
-      <ol className="steps" aria-live="polite">{job.steps.slice(-9).map((s, i) => <li key={Math.max(0, n - 9) + i}>{s.step}{s.detail && <small>{s.detail}</small>}</li>)}</ol>
+      <ol className="oldsteps" aria-live="polite">{job.steps.slice(-9).map((s, i) => <li key={Math.max(0, n - 9) + i}>{s.step}{s.detail && <small>{s.detail}</small>}</li>)}</ol>
     </section>
   );
 }
@@ -167,10 +168,10 @@ function Findings({ job, x, inside, studio, compare, offer, history }: { job: Jo
       </div>
       {!x.browser && <div className="problem">Chrome or Chromium was not found on this computer, so speed, contrast and layout were not measured. {x.skipped.length} checks were skipped.</div>}
       <div className="inspect">
-        <section className="sheet mat" aria-label="Screenshots with the findings marked">
+        <section className="sheet ink-band" aria-label="Screenshots with the findings marked">
           <div className="sheet__tools">
-            <div className="tabs" role="group" aria-label="Page">{kinds.map((k) => <button key={k} aria-pressed={k === page} onClick={() => setPage(k)}>{{ home: 'Home', collection: 'Collection', product: 'Product', cart: 'Cart' }[k]}</button>)}</div>
-            <div className="tabs" role="group" aria-label="Device"><button aria-pressed={device === 'phone'} onClick={() => setDevice('phone')}>Phone</button><button aria-pressed={device === 'desktop'} onClick={() => setDevice('desktop')}>Desktop</button></div>
+            <div className="seg" role="group" aria-label="Page">{kinds.map((k) => <button key={k} aria-pressed={k === page} onClick={() => setPage(k)}>{{ home: 'Home', collection: 'Collection', product: 'Product', cart: 'Cart' }[k]}</button>)}</div>
+            <div className="seg" role="group" aria-label="Device"><button aria-pressed={device === 'phone'} onClick={() => setDevice('phone')}>Phone</button><button aria-pressed={device === 'desktop'} onClick={() => setDevice('desktop')}>Desktop</button></div>
           </div>
           {shot ? <Drawing file={shot.file} w={shot.w} h={shot.h} device={device} regions={regions} active={open} onPick={(id) => { const f = x.findings.find((y) => y.id === id); if (f) show(f, true); }} alt={`${pageName[page]} on a ${device}`} /> : <p className="empty">No screenshot of this page.</p>}
         </section>
@@ -202,15 +203,15 @@ function Findings({ job, x, inside, studio, compare, offer, history }: { job: Jo
         <h2 id="num-h">Lab measurements</h2>
         <p className="under">One load per page on a simulated mid-range phone: a 4× slower processor and a fast 4G connection. Real shoppers vary, and these move a little every time.</p>
         {x.metrics.some((m) => m.lcpMs != null) && <ul className="speeds" role="list">{x.metrics.map((m) => <li key={m.page}>{pageName[m.page]}<b>{m.lcpMs == null ? 'Not seen' : fmtMs(m.lcpMs)}</b><div className="zone" aria-hidden="true"><i /><i /><i />{m.lcpMs != null && <em style={{ left: `${Math.min(99, (m.lcpMs / 6000) * 100)}%` }} />}</div><small>{m.lcpMs == null ? 'The main picture did not appear' : `until the main picture. ${m.lcpMs <= 2500 ? 'Good' : m.lcpMs > 4000 ? 'Poor' : 'So-so'}`}</small></li>)}</ul>}
-        <Scroll><table className="list"><thead><tr><th>Page</th><th className="n">Main picture shown</th><th className="n">Layout movement</th><th className="n">Page frozen</th><th className="n">Downloaded</th><th className="n">Scripts</th><th className="n">Pictures</th><th className="n">Requests</th></tr></thead>
-          <tbody>{x.metrics.map((m) => <tr key={m.page}><td>{pageName[m.page]}</td><Grade v={m.lcpMs} good={2500} poor={4000} f={fmtMs} /><Grade v={m.cls} good={0.1} poor={0.25} f={(n) => n.toFixed(2)} /><Grade v={m.longTaskMs} good={300} poor={900} f={fmtMs} /><td className="n">{fmtBytes(m.transferBytes)}</td><td className="n">{fmtBytes(m.scriptBytes)}</td><td className="n">{fmtBytes(m.imageBytes)}</td><td className="n">{m.requests}</td></tr>)}</tbody></table></Scroll>
+        <Scroll><table className="table"><thead><tr><th>Page</th><th className="num-col">Main picture shown</th><th className="num-col">Layout movement</th><th className="num-col">Page frozen</th><th className="num-col">Downloaded</th><th className="num-col">Scripts</th><th className="num-col">Pictures</th><th className="num-col">Requests</th></tr></thead>
+          <tbody>{x.metrics.map((m) => <tr key={m.page}><td>{pageName[m.page]}</td><Grade v={m.lcpMs} good={2500} poor={4000} f={fmtMs} /><Grade v={m.cls} good={0.1} poor={0.25} f={(n) => n.toFixed(2)} /><Grade v={m.longTaskMs} good={300} poor={900} f={fmtMs} /><td className="num-col">{fmtBytes(m.transferBytes)}</td><td className="num-col">{fmtBytes(m.scriptBytes)}</td><td className="num-col">{fmtBytes(m.imageBytes)}</td><td className="num-col">{m.requests}</td></tr>)}</tbody></table></Scroll>
         <p className="note">Main picture shown is Largest Contentful Paint: good is under 2.5 s, poor is over 4 s. Layout movement is Cumulative Layout Shift: good is under 0.1, poor is over 0.25. Page frozen is time in long tasks. Our own marks there are 300 and 900 ms.</p>
         {x.apps.length > 0 && <><h3>Apps found in the page</h3><ul className="apps" role="list">{x.apps.map((a) => <li key={a.name}><span>{a.name}</span><i style={{ width: `${Math.max(2, (a.bytes / Math.max(...x.apps.map((b) => b.bytes))) * 100)}%` }} /><b>{fmtBytes(a.bytes)}</b></li>)}</ul></>}
       </section>
 
       <div className="twocol">
         <WhatIf currency={x.profile.currency} inside={inside} />
-        <section className="sheet-card">
+        <section className="card">
           <h2>{x.passed.length} checks passed</h2>
           <ul className="passed">{x.passed.map((p) => <li key={p.id}>{p.title}</li>)}</ul>
           {x.skipped.length > 0 && <details><summary>{x.skipped.length} not checked</summary><p>{x.skipped.join('. ')}. A page these need was missing, or no browser was available.</p></details>}
@@ -218,7 +219,7 @@ function Findings({ job, x, inside, studio, compare, offer, history }: { job: Jo
         </section>
       </div>
       {inside && <DemoPanel host={x.host} />}
-      {history && history.runs.length > 1 && <section><h2>Every audit of this shop</h2><Scroll><table className="list"><thead><tr><th>When</th><th className="n">Findings</th><th className="n">Main picture, product page</th>{compare && <th>Compare</th>}</tr></thead><tbody>{history.runs.map((r, i) => <tr key={r.id} aria-current={r.id === job.id ? 'true' : undefined}><td><Link href={`/i/${r.id}`}>{fmtTime(r.started)}</Link>{r.id === job.id && <small>You are here</small>}</td><td className="n">{r.findings}</td><td className="n">{r.lcpMs ? fmtMs(r.lcpMs) : 'Not measured'}</td>{compare && <td>{history.runs[i + 1] ? <Link href={`/compare/${history.runs[i + 1].id}/${r.id}`}>With the one before</Link> : 'The first one'}</td>}</tr>)}</tbody></table></Scroll></section>}
+      {history && history.runs.length > 1 && <section><h2>Every audit of this shop</h2><Scroll><table className="table"><thead><tr><th>When</th><th className="num-col">Findings</th><th className="num-col">Main picture, product page</th>{compare && <th>Compare</th>}</tr></thead><tbody>{history.runs.map((r, i) => <tr key={r.id} aria-current={r.id === job.id ? 'true' : undefined}><td><Link href={`/i/${r.id}`}>{fmtTime(r.started)}</Link>{r.id === job.id && <small>You are here</small>}</td><td className="num-col">{r.findings}</td><td className="num-col">{r.lcpMs ? fmtMs(r.lcpMs) : 'Not measured'}</td>{compare && <td>{history.runs[i + 1] ? <Link href={`/compare/${history.runs[i + 1].id}/${r.id}`}>With the one before</Link> : 'The first one'}</td>}</tr>)}</tbody></table></Scroll></section>}
     </>
   );
 }
@@ -229,7 +230,7 @@ function summary(x: Inspection) {
   if (!high.length) return `No serious obstacles. ${x.findings.length} smaller things are worth tidying.`;
   return `${high.length === 1 ? 'One thing stands' : `${high.length} things stand`} out. ${quick.length ? `${quick.length === high.length ? (high.length === 1 ? 'It takes' : 'All of them take') : quick.length === 1 ? 'One takes' : `${quick.length} take`} minutes to fix.` : 'None is a quick fix.'} Start with number one: ${high[0].title.charAt(0).toLowerCase()}${high[0].title.slice(1)}.`;
 }
-const Grade = ({ v, good, poor, f }: { v: number | null; good: number; poor: number; f: (n: number) => string }) => <td className={`n ${v == null ? '' : v <= good ? 'good' : v > poor ? 'poor' : 'mid'}`}>{v == null ? 'Not seen' : <>{f(v)} <small>{v <= good ? 'good' : v > poor ? 'poor' : 'so-so'}</small></>}</td>;
+const Grade = ({ v, good, poor, f }: { v: number | null; good: number; poor: number; f: (n: number) => string }) => <td className={`num-col ${v == null ? '' : v <= good ? 'good' : v > poor ? 'poor' : 'mid'}`}>{v == null ? 'Not seen' : <>{f(v)} <small>{v <= good ? 'good' : v > poor ? 'poor' : 'so-so'}</small></>}</td>;
 
 /** The height of the screens the inspector opens pages on. */
 const FOLD = { phone: 844, desktop: 900 };
@@ -249,7 +250,7 @@ export function Drawing({ file, w, h, device, regions, active, onPick, alt }: { 
   const placed = [...regions].sort((a, b) => a.box.y - b.box.y).map((r) => { const y = Math.max(r.box.y + Math.min(r.box.h / 2, 60), last + gap); last = y; return { ...r, by: y }; });
   const p = (v: number, total: number) => `${(v / total) * 100}%`;
   return (
-    <div className={`drawing mat drawing--${device}`} ref={scroller} tabIndex={0} role="group" aria-label={alt}>
+    <div className={`drawing ink-band drawing--${device}`} ref={scroller} tabIndex={0} role="group" aria-label={alt}>
       <div className="drawing__page">
         <div className="vtape"><DownTicks length={h} unit={device === 'phone' ? 1 : 1280 / 390} /></div>
         <img src={`/shots/${file}`} width={w} height={h} alt={alt} />
@@ -272,7 +273,7 @@ export function FindingBody({ f, host, forClient }: { f: Finding; host?: string;
       {f.evidence.map((e, i) => <EvidenceView key={i} e={e} forClient={forClient} />)}
       <h4>What to do</h4>
       <p><Prose html={f.fix} /></p>
-      {f.code && !forClient && <div className="code"><pre>{f.code}</pre><CopyButton text={f.code} /></div>}
+      {f.code && !forClient && <div className="code oldcode"><pre>{f.code}</pre><CopyButton text={f.code} /></div>}
       {f.section && host && <p><Link className="btn" href={`/studio/${f.section}?shop=${encodeURIComponent(host)}`}>Build the fix in the studio</Link></p>}
       {!forClient && <p className="sum">Score {f.score} = impact {f.impact} of 5 × reach {pct(f.reach, 0)} × confidence {pct(f.confidence, 0)} × extent {pct(0.6 + 0.4 * f.extent, 0)}. <span>Why impact {f.impact}: {f.impactReason}</span></p>}
     </div>
@@ -281,7 +282,7 @@ export function FindingBody({ f, host, forClient }: { f: Finding; host?: string;
 export function EvidenceView({ e, forClient }: { e: Evidence; forClient?: boolean }) {
   if (e.type === 'region') return null;
   if (e.type === 'snippet') return forClient ? null : <figure className="ev"><figcaption>{e.label ?? 'In the page'}{e.selector && <code>{e.selector}</code>}</figcaption><pre>{e.code}</pre></figure>;
-  if (e.type === 'table') return <figure className="ev"><figcaption>{e.label}</figcaption><Scroll><table className="list"><thead><tr>{e.columns.map((c) => <th key={c}>{c}</th>)}</tr></thead><tbody>{e.rows.slice(0, forClient ? 4 : 12).map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j}>{c}</td>)}</tr>)}</tbody></table></Scroll></figure>;
+  if (e.type === 'table') return <figure className="ev"><figcaption>{e.label}</figcaption><Scroll><table className="table"><thead><tr>{e.columns.map((c) => <th key={c}>{c}</th>)}</tr></thead><tbody>{e.rows.slice(0, forClient ? 4 : 12).map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j}>{c}</td>)}</tr>)}</tbody></table></Scroll></figure>;
   const top = Math.max(e.value, e.poor) * 1.15, at = (v: number) => `${Math.min(100, (v / top) * 100)}%`;
   return (
     <figure className="gauge">
@@ -302,7 +303,7 @@ function WhatIf({ currency, inside }: { currency: string; inside: boolean }) {
   const show = ok ? money : (n: number) => `${num(n)} ${currency}`;
   const now = v.visits * (v.rate / 100), then = now * (1 + v.lift / 100);
   return (
-    <section className="sheet-card">
+    <section className="card">
       <h2>What if it worked?</h2>
       <p className="under">Your numbers in, simple arithmetic out. We cannot know what a fix will earn, so replace these examples with your own.</p>
       <div className="whatif">
@@ -333,7 +334,7 @@ function DemoPanel({ host }: { host: string }) {
     setWanted(null);
   };
   return (
-    <section className="bench-panel mat" aria-labelledby="bench-h">
+    <section className="bench-panel ink-band" aria-labelledby="bench-h">
       <h2 id="bench-h">Repair this practice shop</h2>
       <p className="under">Sections from the studio can be installed here. These switches do the theme work a section cannot. Then inspect again and compare.</p>
       <ul className="switches" role="list">{demo.data.repairs.map((r) => <li key={r.id}><label><input type="checkbox" checked={chosen.includes(r.id)} onChange={(e) => void toggle(r.id, e.target.checked)} /><span><b>{r.label}</b>{r.detail}</span></label></li>)}</ul>

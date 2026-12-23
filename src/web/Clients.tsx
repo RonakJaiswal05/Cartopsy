@@ -157,14 +157,14 @@ function Detail({ client: c, limits, put, drop }: { client: ClientView; limits: 
       <section className="client-shops" aria-labelledby="client-shops-title">
         <h3 id="client-shops-title">Shops</h3>
         {c.shops.length === 0 ? <p className="empty">No shops yet. Add the address of a shop this client runs.</p> : (
-          <table className="list client-shops__table">
-            <thead><tr><th scope="col">Shop</th><th scope="col" className="n">Score now</th><th scope="col">Since the first reading</th><th scope="col" className="n">Readings</th><th scope="col"><span className="sr">Remove</span></th></tr></thead>
+          <table className="table client-shops__table">
+            <thead><tr><th scope="col">Shop</th><th scope="col" className="num-col">Score now</th><th scope="col">Since the first reading</th><th scope="col" className="num-col">Readings</th><th scope="col"><span className="sr">Remove</span></th></tr></thead>
             <tbody>{c.shops.map((s) => (
               <tr key={s.host}>
                 <th scope="row">{s.latest ? <Link href={`/i/${s.latest.id}`}>{s.name}</Link> : s.name}{s.name !== s.host && <small>{s.host}</small>}</th>
-                <td className="n" data-label="Score now">{s.latest ? <>{s.latest.checks}<span className="sr"> out of 100</span></> : <span className="note">No reading yet</span>}</td>
+                <td className="num-col" data-label="Score now">{s.latest ? <>{s.latest.checks}<span className="sr"> out of 100</span></> : <span className="note">No reading yet</span>}</td>
                 <td data-label="Since the first reading">{s.latest ? <span className="client-change" data-change={s.change == null ? 'none' : s.change > 0 ? 'up' : s.change < 0 ? 'down' : 'same'}>{changeWord(s.change)}</span> : <Link href="/">Audit it from the start page</Link>}{s.first && s.change != null && <small>From {s.first.checks} on {fmtDate(s.first.at)}</small>}</td>
-                <td className="n" data-label="Readings">{s.readings}</td>
+                <td className="num-col" data-label="Readings">{s.readings}</td>
                 <td><button className="btn quiet small" disabled={!!busy} aria-label={`Remove ${s.host}`} onClick={() => void run('shops', () => save({ shops: hosts.filter((h) => h !== s.host) }))}>Remove</button></td>
               </tr>
             ))}</tbody>

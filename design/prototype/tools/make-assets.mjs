@@ -74,6 +74,6 @@ const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
   await page.close();
 }
 // 4. The manifest.
-writeFileSync(resolve(out, 'site.webmanifest'), JSON.stringify({ name: BRAND.name, short_name: BRAND.name, description: BRAND.line, start_url: '/', display: 'standalone', background_color: '#f2f1ea', theme_color: '#f2f1ea', icons: [{ src: '/brand/icon-192.png', sizes: '192x192', type: 'image/png' }, { src: '/brand/icon-512.png', sizes: '512x512', type: 'image/png' }, { src: '/brand/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }] }, null, 1));
+// The manifest is not a file: the server writes /site.webmanifest itself (src/server/site.ts), from the same name and these icons.
 await browser.close();
 console.log('made', BRAND.name);

@@ -9,7 +9,8 @@ import { buildExperiment, pixelCode } from '../studio/experiment.ts';
 import { dress, openShop, slotOf, type Frame, type StudioShop } from '../studio/preview.ts';
 import { Glyph } from './glyphs.tsx';
 import SchemaForm from './SchemaForm.tsx';
-import { CopyButton, Dialog, Tape } from './ui.tsx';
+import { Tape } from './legacy.tsx';
+import { CopyButton, Dialog } from './ui.tsx';
 
 export interface SectionFile { name: string; source: string }
 export interface TestSetup { key: string; name: string; control: 'variant' | 'nothing'; shareB: number }
@@ -77,19 +78,19 @@ function Bench({ sections, shops, file, current: shop, onSection, onShop, frame,
   const slot = slotOf(file.name);
 
   return (
-    <div className="studio">
+    <div className="oldstudio">
       <h1 className="sr">Section studio</h1>
-      <aside className="shelf-list" aria-label="Sections">
+      <aside className="shelf-list ink-band" aria-label="Sections">
         <label className="field"><span>Shop</span><select value={shop.host} onChange={(e) => onShop(e.target.value)}>{shops.map((s) => <option key={s.host} value={s.host}>{s.name}</option>)}</select></label>
-        <label className="field only-narrow"><span>Section</span><select value={file.name} onChange={(e) => pickSection(e.target.value)}>{sections.map((s) => <option key={s.name} value={s.name}>{splitSection(s.source).schema.name}</option>)}</select></label>
+        <label className="field shelf-pick"><span>Section</span><select value={file.name} onChange={(e) => pickSection(e.target.value)}>{sections.map((s) => <option key={s.name} value={s.name}>{splitSection(s.source).schema.name}</option>)}</select></label>
         <ul role="list">{sections.map((s) => <li key={s.name}><button aria-current={s.name === file.name ? 'true' : undefined} onClick={() => pickSection(s.name)}><Glyph name={s.name} /><span>{splitSection(s.source).schema.name}<small>{blurb[s.name]}</small></span></button></li>)}</ul>
       </aside>
 
-      <section className="stage mat" aria-label="Preview">
+      <section className="oldstage ink-band" aria-label="Preview">
         <div className="stage__tools">
-          <div className="tabs" role="group" aria-label="View"><button aria-pressed={view === 'preview'} onClick={() => setView('preview')}>Preview</button><button aria-pressed={view === 'code'} onClick={() => setView('code')}>Code</button></div>
+          <div className="seg" role="group" aria-label="View"><button aria-pressed={view === 'preview'} onClick={() => setView('preview')}>Preview</button><button aria-pressed={view === 'code'} onClick={() => setView('code')}>Code</button></div>
           {view === 'preview' && <>
-            <div className="tabs" role="group" aria-label="Screen size"><button aria-pressed={width === 390} onClick={() => setWidth(390)}>Phone</button><button aria-pressed={width === 1280} onClick={() => setWidth(1280)}>Desktop</button></div>
+            <div className="seg" role="group" aria-label="Screen size"><button aria-pressed={width === 390} onClick={() => setWidth(390)}>Phone</button><button aria-pressed={width === 1280} onClick={() => setWidth(1280)}>Desktop</button></div>
             {slot === 'cart' ? <label className="inline">Cart <select value={cart} onChange={(e) => setCart(Number(e.target.value))}><option value={0}>empty</option><option value={1}>one item</option><option value={2}>two items</option><option value={4}>four items</option></select></label>
               : <label className="inline"><span className="sr">Product</span> <select value={product} onChange={(e) => setProduct(e.target.value)}>{shop.products.map((x) => <option key={x.handle} value={x.handle}>{x.title}</option>)}</select></label>}
             {locales.length > 1 && <label className="inline"><span className="sr">Language</span> <select value={locale} onChange={(e) => setLocale(e.target.value)}>{locales.map((l) => <option key={l} value={l}>{l.toUpperCase()}</option>)}</select></label>}
@@ -101,11 +102,11 @@ function Bench({ sections, shops, file, current: shop, onSection, onShop, frame,
         {view === 'code' && <CodeEditor value={source} changed={draft.source != null} onChange={(v) => change({ source: v === file.source ? null : v })} onReset={() => change({ source: null })} />}
       </section>
 
-      <aside className="panel" aria-label="Settings">
+      <aside className="oldpanel" aria-label="Settings">
         <header><h2>{schema.name}</h2><button className="link" onClick={() => { save(key(shop.host, file.name), null); setTouched(false); setDraft(fresh()); setVariant('a'); setNotice('Back to the start.'); }}>Start over</button><p>{blurb[file.name]}</p></header>
         {testing && (
           <div className="ab">
-            <div className="tabs" role="group" aria-label="Variant"><button aria-pressed={variant === 'a'} onClick={() => setVariant('a')}>Variant A</button><button aria-pressed={variant === 'b'} onClick={() => setVariant('b')}>Variant B</button></div>
+            <div className="seg" role="group" aria-label="Variant"><button aria-pressed={variant === 'a'} onClick={() => setVariant('a')}>Variant A</button><button aria-pressed={variant === 'b'} onClick={() => setVariant('b')}>Variant B</button></div>
             {variant === 'a' && <label className="check"><input type="checkbox" checked={draft.control === 'nothing'} onChange={(e) => change({ control: e.target.checked ? 'nothing' : 'variant' })} /> A is the page without this section</label>}
             <p className="note">{variant === 'b' ? 'Change what you want to test. Both variants share the same blocks.' : 'What shoppers get today.'}</p>
             <button className="btn quiet small" onClick={() => { setVariant('a'); change({ b: null }); }}>Stop testing, keep A</button>
@@ -207,7 +208,7 @@ function ExportDialog({ file, source, draft, canDownload, collector, shop, creat
       <p className="note">{(new Blob([built.source]).size / 1024).toFixed(1)} KB, no libraries. Your settings are saved as the section's defaults.</p>
       <h3>How to install it</h3>
       <ol className="steps-list">{steps.map((s) => <li key={s}>{s}</li>)}</ol>
-      {isTest && <><h3>pixel.js, for counting orders</h3><div className="code"><pre>{pixelCode(address)}</pre><CopyButton text={pixelCode(address)} /></div>{test && <p><a href={`/tests/${test.key}`}>Plan the size of the test and see results</a></p>}</>}
+      {isTest && <><h3>pixel.js, for counting orders</h3><div className="code oldcode"><pre>{pixelCode(address)}</pre><CopyButton text={pixelCode(address)} /></div>{test && <p><a href={`/tests/${test.key}`}>Plan the size of the test and see results</a></p>}</>}
     </Dialog>
   );
 }

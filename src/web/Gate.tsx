@@ -3,7 +3,7 @@ import { Link } from 'wouter';
 import type { Feature, PlansView } from '../plans/types.ts';
 import { useApi } from './api.ts';
 import type { StoreRow } from './Home.tsx';
-import { Shell, useAccess, useTitle, Waiting } from './ui.tsx';
+import { Arrow, Shell, useAccess, useTitle, Waiting } from './ui.tsx';
 
 const what: Record<Feature, [title: string, text: string]> = {
   compare: ['Which shop would you buy from?', 'Put your shop next to one you compete with, or next to itself from last month.'],
@@ -21,9 +21,10 @@ export function Gate({ feature, children }: { feature: Feature; children?: React
   useTitle(what[feature][0]);
   return (
     <Shell band={<>
+      <span className="eyebrow">Comes with a pack</span>
       <h1>{what[feature][0]}</h1>
       <p className="lead">{what[feature][1]} {packs.length > 0 && `This comes with ${and(packs)}.`}</p>
-      <p className="row gate__go"><Link className="btn" href="/plans">See the plans</Link>{!wallet && <Link className="btn quiet" href="/plans#have-h">I have a code</Link>}</p>
+      <p className="row gate__go"><Link className="btn btn--hot" href="/plans">See the plans <Arrow /></Link>{!wallet && <Link className="btn btn--quiet" href="/plans#have-h">I have a code</Link>}</p>
     </>}>{children}</Shell>
   );
 }
@@ -42,9 +43,9 @@ export function PracticePairs() {
   if (!pairs.length) return stores.data || stores.error ? null : <Waiting />;
   return (
     <section aria-labelledby="try-h">
+      <span className="eyebrow">Invented shops with full audits. Free to look at.</span>
       <h2 id="try-h">Try it with our practice shops</h2>
-      <p className="under">Invented shops with full audits. Free to look at.</p>
-      <ul className="pairs" role="list">{pairs.map(([a, b]) => <li key={a.id + b.id}><div aria-hidden="true">{[a, b].map((s) => (s.shot ? <img key={s.id} src={`/shots/${s.shot.file}`} alt="" /> : <span key={s.id} />))}</div><Link href={`/versus/${a.id}/${b.id}`}>{a.name} next to {b.name}</Link></li>)}</ul>
+      <ul className="rows" role="list">{pairs.map(([a, b]) => <li key={a.id + b.id}><Link className="rows__item" href={`/versus/${a.id}/${b.id}`}><span className="rows__title">{a.name} next to {b.name}</span><Arrow /></Link></li>)}</ul>
     </section>
   );
 }

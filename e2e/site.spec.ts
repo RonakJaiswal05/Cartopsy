@@ -27,7 +27,7 @@ test('every public page answers a reader without JavaScript: head, words and dat
     const title = html.match(/<title>([^<]*)<\/title>/)![1]; titles.add(title);
     expect(html.match(/<title>/g), path).toHaveLength(1); expect(metaOf(html, 'description')!.length, path).toBeGreaterThan(40);
     expect(canonicalOf(html), path).toBe(origin + path);
-    expect(metaOf(html, 'og:url')).toBe(origin + path); expect(metaOf(html, 'og:image')).toBe(`${origin}/brand/social.png`); expect(metaOf(html, 'twitter:card')).toBe('summary_large_image');
+    expect(metaOf(html, 'og:url')).toBe(origin + path); expect(metaOf(html, 'og:image')).toBe(`${origin}/brand/og.jpg`); expect(metaOf(html, 'twitter:card')).toBe('summary_large_image');
     const indexed = metaOf(html, 'robots')!.startsWith('index');
     if (!open) expect(indexed, path).toBe(false);
     expect(h['x-robots-tag'], path).toBe(indexed ? undefined : 'noindex');
@@ -96,7 +96,7 @@ for (const path of TEXT) {
     await page.goto(path);
     await expect(page.locator('[data-static]')).toHaveCount(0); // React has taken over
     await expect(page.locator('main h1')).toHaveCount(1); await expect(page.locator('article.text')).toHaveCount(1);
-    const h1 = await page.locator('main h1').innerText();
+    const h1 = (await page.locator('main h1').textContent()) ?? ''; // the words, not the capitals the style sheet sets them in
     const seen = await page.evaluate(() => (window as unknown as { seen: string[] }).seen);
     expect(seen.length).toBeGreaterThan(0); expect([...new Set(seen)]).toEqual([h1]);
     expect(words(await page.locator('article.text').innerHTML())).toBe(words(article.slice(article.indexOf('>') + 1)));
@@ -115,7 +115,7 @@ test('moving between text pages inside the app fetches the words and renames the
   await expect(page).toHaveURL(/\/how-it-works$/); await expect(page.locator('main h1')).toContainText('works'); await expect(page.locator('ol.steps > li').first()).toBeVisible();
   await expect(page).toHaveTitle(/^How it works \| /);
   expect(await page.locator('link[rel="canonical"]').getAttribute('href')).toMatch(/\/how-it-works$/);
-  await page.goBack(); await expect(page.locator('main h1')).toHaveText('Questions and answers'); await expect(page.locator('.qa section').first()).toBeVisible();
+  await page.goBack(); await expect(page.locator('main h1')).toHaveText('Questions and answers'); await expect(page.locator('.qa details').first()).toBeVisible();
   // A link to one question lands on it.
   await page.goto('/faq#score'); await expect(page.locator('#score')).toBeInViewport();
 });
